@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en" data-theme="light">
 <head>
@@ -599,7 +598,7 @@ border-radius:9px;overflow:hidden;margin-top:1rem
 .bar i{
 display:block;height:100%;width:100%;
 background:var(--rose);transform-origin:left;
-animation:drain 7s linear forwards
+animation:drain 5s linear forwards
 }
 
 .paused .bar i{animation-play-state:paused}
@@ -617,9 +616,9 @@ animation:up .5s cubic-bezier(.16,1,.3,1) forwards;
 transition:.2s
 }
 
-.ar:nth-child(1){animation-delay:.1s}
-.ar:nth-child(2){animation-delay:.22s}
-.ar:nth-child(3){animation-delay:.34s}
+.ar:nth-child(1){animation-delay:.05s}
+.ar:nth-child(2){animation-delay:.12s}
+.ar:nth-child(3){animation-delay:.19s}
 .ar:hover{border-color:var(--br);translate:0 -2px}
 .ar b{font-family:var(--fh);font-size:1.15rem}
 .ar small{display:block;color:var(--mu);font-size:.72rem}
@@ -666,26 +665,29 @@ animation:ti .45s cubic-bezier(.2,.8,.2,1)
 
 @keyframes ti{from{opacity:0;translate:40px}}
 
-/* Advertisement image */
+/* Advertisement image — preserves original aspect ratio and fits any device */
 
 .ad-image-link{
-display:block;width:100%;margin:14px 0;
+display:flex;justify-content:center;align-items:center;
+width:100%;margin:14px 0;
 overflow:hidden;border-radius:16px;
 border:1px solid var(--ln);background:var(--sf2)
 }
 
 .ad-image{
-display:block;width:100%;height:auto;
-aspect-ratio:16/9;object-fit:cover;
+display:block;width:100%;max-width:100%;
+height:auto;max-height:42svh;
+object-fit:contain;
 transition:transform .3s ease
 }
 
-.ad-image-link:hover .ad-image{transform:scale(1.025)}
+.ad-image-link:hover .ad-image{transform:scale(1.02)}
 
 .ad-image-link:focus-visible{
 outline:3px solid var(--br);outline-offset:3px
 }
 
+#noticeDlg{max-width:min(460px,calc(100% - 1.5rem))}
 #noticeDlg .db{padding:1.2rem}
 #noticeDlg .ad{margin:.8rem 0 1rem}
 
@@ -703,6 +705,7 @@ outline:3px solid var(--br);outline-offset:3px
 .fl.q{bottom:92px!important}
 #noticeDlg{width:calc(100% - 1.2rem)}
 #noticeDlg .db{padding:1rem}
+.ad-image{max-height:36svh}
 }
 
 @media(prefers-reduced-motion:reduce){
@@ -984,7 +987,7 @@ Contact Admin on WhatsApp
 📢 CEE MEDICO NEPAL
 </span>
 <span id="countdown" style="font-size:.74rem;font-weight:700;color:var(--rose)">
-Closing in 7s
+Closing in 5s
 </span>
 </div>
 
@@ -1312,20 +1315,19 @@ pw.addEventListener('blur',()=>{
 /* ========================================
    PROMOTIONAL ADVERTISEMENT SYSTEM
 
-   Frequency: EVERY PAGE LOAD
-   Delay: 2 seconds
-   Auto close: 7 seconds
-   Pause on hover/focus
+   Frequency: EVERY PAGE LOAD (Immediate)
+   Auto close: 5 seconds if not interacted with
+   Pause when user hovers/taps/focuses to view
 ======================================== */
 
-window.addEventListener('load',()=>{
+(function initImmediateAd(){
 
   const dialog=$('#noticeDlg');
   const countdown=$('#countdown');
 
   if(!dialog||!countdown)return;
 
-  let remaining=7;
+  let remaining=5;
   let paused=false;
   let interval=null;
 
@@ -1334,7 +1336,12 @@ window.addEventListener('load',()=>{
     dialog.classList.toggle('paused',value);
   };
 
+  // Keep ad open if user shows interest (hover, touch/tap, or keyboard focus)
   dialog.addEventListener('pointerenter',()=>{
+    pause(true);
+  });
+
+  dialog.addEventListener('pointerdown',()=>{
     pause(true);
   });
 
@@ -1363,32 +1370,24 @@ window.addEventListener('load',()=>{
     }
   };
 
-  // Show on every page load.
-  // No sessionStorage restriction.
-
-  setTimeout(()=>{
-
+  const openAd=()=>{
     if(dialog.open)return;
 
     dialog.showModal();
-
     countdown.textContent=`Closing in ${remaining}s`;
 
     interval=setInterval(()=>{
-
       if(paused||!dialog.open)return;
 
       remaining--;
 
-      countdown.textContent=`Closing in ${remaining}s`;
-
       if(remaining<=0){
         closeAd();
+      }else{
+        countdown.textContent=`Closing in ${remaining}s`;
       }
-
     },1000);
-
-  },2000);
+  };
 
   dialog.addEventListener('close',()=>{
     if(interval){
@@ -1397,7 +1396,13 @@ window.addEventListener('load',()=>{
     }
   },{once:true});
 
-});
+  if(document.readyState==='loading'){
+    document.addEventListener('DOMContentLoaded',openAd,{once:true});
+  }else{
+    openAd();
+  }
+
+})();
 
 /* EXPOSE UI FUNCTIONS */
 
