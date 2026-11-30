@@ -164,7 +164,7 @@
                     <input type="file" id="jsonFile" accept=".json" class="absolute inset-0 opacity-0 cursor-pointer">
                     <div class="text-3xl text-slate-400 mb-2"><i class="fa-solid fa-file-code"></i></div>
                     <span class="block text-sm font-bold text-slate-700" id="jsonFileNameDisplay">Click to Select or Drop JSON File</span>
-                    <span class="block text-[11px] text-slate-400 mt-1">Must strictly follow the specified clinical array format</span>
+                    <span class="block text-[11px] text-slate-400 mt-1">Accepts "correct" or "correctIndex" (0 = first option)</span>
                 </div>
 
                 <!-- Template preview model trigger -->
@@ -301,7 +301,7 @@
                         <h2 class="text-sm uppercase tracking-wider font-extrabold text-slate-400">Database System Registry</h2>
                         <h3 class="text-lg font-black text-slate-800">Available Quizzes</h3>
                     </div>
-                    <span id="quizCountBadge" class="bg-indigo-50 text-indigo-700 text-xs font-bold px-2.5 py-1 rounded-lg border border-indigo-100">0 Quizzes</span>
+                    <div class="flex items-center gap-2"><button id="exportAllBtn" class="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-200" title="Download all quizzes as one backup file">Backup</button><label class="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-200 cursor-pointer" title="Restore from a backup file">Restore<input type="file" id="restoreFile" accept=".json" class="hidden"></label><span id="quizCountBadge" class="bg-indigo-50 text-indigo-700 text-xs font-bold px-2.5 py-1 rounded-lg border border-indigo-100">0 Quizzes</span></div>
                 </div>
 
                 <div id="quizInventoryList" class="space-y-3 max-h-72 overflow-y-auto pr-1">
@@ -383,6 +383,23 @@
         const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
         const enc=s=>encodeURIComponent(s||'').replace(/'/g,'%27');
         const slug=s=>s.trim().toLowerCase().replace(/[^a-z0-9\u0900-\u097f]+/g,'_').replace(/^_+|_+$/g,'')||('item_'+Date.now());
+                // ── Flexible import (correct / correctIndex / answer, 0-based, A-D or option text) ──
+        function normalizeQuiz(raw){
+            let a=raw; if(a&&!Array.isArray(a)) a=a.questions||a.quizData||a.data||a.mcqs;
+            if(!Array.isArray(a)||!a.length) return {error:'JSON must be a non-empty list of questions (or {"questions":[...]}).'};
+            const out=[];
+            for(let i=0;i<a.length;i++){
+                const q=a[i]||{},n=i+1,text=q.question??q.q??q.text,opts=q.options??q.choices;
+                if(typeof text!=='string'||!text.trim()) return {error:`Question ${n}: missing "question" text.`};
+                if(!Array.isArray(opts)||opts.length<2) return {error:`Question ${n}: "options" needs at least 2 choices.`};
+                let c=q.correctIndex??q.correct??q.answer??q.correctAnswer??q.answerIndex;
+                if(typeof c==='string'){const t=c.trim();c=/^\d+$/.test(t)?+t:/^[A-Za-z]$/.test(t)?t.toUpperCase().charCodeAt(0)-65:opts.findIndex(o=>String(o).trim().toLowerCase()===t.toLowerCase());}
+                if(!Number.isInteger(c)||c<0||c>=opts.length) return {error:`Question ${n}: correct answer must be 0 to ${opts.length-1} (or A-D).`};
+                out.push({question:text.trim(),options:opts.map(String),correctIndex:c,explanation:String(q.explanation??q.rationale??'').trim()});
+            }
+            return {data:out};
+        }
+
         function validateQuiz(a){
             if(!Array.isArray(a)||!a.length)return 'JSON must be a non-empty list of questions.';
             for(let i=0;i<a.length;i++){const q=a[i];
@@ -623,7 +640,7 @@
 
             // Populate Questions array
             if (quiz.quizData && Array.isArray(quiz.quizData)) {
-                quiz.quizData.forEach(q => {
+                (normalizeQuiz(quiz.quizData).data || quiz.quizData).forEach(q => {
                     addQuestionToBuilderList(q);
                 });
             } else {
@@ -864,8 +881,7 @@
 
             try {
                 const text = await file.text();
-                let quizData = JSON.parse(text); if (quizData && Array.isArray(quizData.questions)) quizData = quizData.questions;
-                const vErr = validateQuiz(quizData); if (vErr) { showToast(vErr, "error"); return; }
+                let quizData = JSON.parse(text); const nz = normalizeQuiz(quizData); if (nz.error) { showToast(nz.error, 'error'); return; } quizData = nz.data;
 
                 // Verify basic structure logic
                 if (!Array.isArray(quizData) || quizData.length === 0) {
@@ -996,6 +1012,7 @@
                         <span class="text-[10px] text-slate-400 font-semibold flex items-center gap-1 mt-0.5"><i class="fa-solid fa-clipboard-question"></i> ${mcqCount} Questions</span>
                     </div>
                     <div class="flex items-center gap-1">
+                        <button onclick="exportQuizRecord('${data.path}', '${data.docId}')" class="text-emerald-600 hover:text-emerald-800 p-2 rounded-lg hover:bg-emerald-50 transition" title="Export as JSON"><i class="fa-solid fa-download"></i></button>
                         <button onclick="editQuizRecord('${data.path}', '${data.docId}')" class="text-indigo-500 hover:text-indigo-700 p-2 rounded-lg hover:bg-indigo-50 transition" title="Edit Quiz Record">
                             <i class="fa-solid fa-pen-to-square"></i>
                         </button>
@@ -1226,8 +1243,8 @@
             const title=$('weeklyTitle').value.trim(),subject=$('weeklySubject').value.trim()||'Weekly Test',open=$('weeklyOpen').value,close=$('weeklyClose').value,f=$('weeklyFile').files[0];
             if(!title||!open||!close||!f){showToast('Fill title, open/close time and choose a JSON file.','error');return;}
             if(new Date(close)<=new Date(open)){showToast('Closing time must be after opening time.','error');return;}
-            let data;try{data=JSON.parse(await f.text());if(data&&Array.isArray(data.questions))data=data.questions;}catch(e){showToast('Invalid JSON file: '+e.message,'error');return;}
-            const err=validateQuiz(data);if(err){showToast(err,'error');return;}
+            let data;try{data=JSON.parse(await f.text());}catch(e){showToast('Invalid JSON file: '+e.message,'error');return;}
+            const nz=normalizeQuiz(data);if(nz.error){showToast(nz.error,'error');return;}data=nz.data;
             const id='weekly_'+slug(title);
             triggerConfirmationModal({title:'Schedule weekly test?',message:`'${title}' with ${data.length} questions opens ${open.replace('T',' ')}.`,iconClass:'fa-solid fa-trophy text-amber-500',iconBgClass:'bg-amber-50 border border-amber-100',primaryText:'Schedule',primaryClass:'bg-amber-500 hover:bg-amber-600',
                 onPrimary:async()=>{const b=writeBatch(db);
@@ -1236,7 +1253,24 @@
                     await b.commit();showToast(`Weekly test '${title}' scheduled!`,'success');$('weeklyTitle').value='';$('weeklyFile').value='';$('weeklyFileName').textContent='Choose weekly test JSON';}});
         };
 
+                // ── Export / backup / restore ──
+        const dl=(name,obj)=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(obj,null,2)],{type:'application/json'}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1500);};
+        const exportRows=q=>(normalizeQuiz(q.quizData).data||[]).map(x=>({question:x.question,options:x.options,correct:x.correctIndex,explanation:x.explanation}));
+        window.exportQuizRecord=(path,id)=>{const q=cachedQuizzes.get(`${path}_${id}`);if(!q){showToast('Quiz not found.','error');return;}dl(`${slug(q.subject||'quiz')}_${slug(q.chapter)}.json`,exportRows(q));showToast(`Exported '${q.chapter}' (re-importable)`,'success');};
+        $('exportAllBtn').onclick=()=>{const all=[...cachedQuizzes.values()].map(q=>({subject:q.subject,chapter:q.chapter,weekly:!!q.weekly,questions:exportRows(q)}));if(!all.length){showToast('No quizzes to back up.','error');return;}dl(`quiz-backup-${new Date().toLocaleDateString('en-CA')}.json`,all);showToast(`Backed up ${all.length} quizzes`,'success');};
+        $('restoreFile').onchange=async e=>{
+            const f=e.target.files[0];e.target.value='';if(!f)return;
+            let arr;try{arr=JSON.parse(await f.text());}catch(x){showToast('Invalid JSON: '+x.message,'error');return;}
+            if(!Array.isArray(arr)||!arr.every(x=>x&&x.chapter&&x.questions)){showToast('Not a backup file (each quiz needs chapter + questions).','error');return;}
+            const items=[];
+            for(const x of arr){const nz=normalizeQuiz(x.questions);if(nz.error){showToast(`${x.chapter}: ${nz.error}`,'error');return;}
+                items.push({id:(x.weekly?'weekly_':'')+slug(x.chapter),data:{subject:x.subject||'General',chapter:x.chapter,quizData:nz.data,...(x.weekly?{weekly:true}:{}),timestamp:Date.now()}});}
+            triggerConfirmationModal({title:'Restore backup?',message:`${items.length} quizzes will be written to your workspace (same names are overwritten). Schedules are not restored.`,iconClass:'fa-solid fa-upload text-brand-600',iconBgClass:'bg-indigo-50 border border-indigo-100',primaryText:'Restore',primaryClass:'bg-brand-600 hover:bg-brand-700',
+                onPrimary:async()=>{const b=writeBatch(db);items.forEach(i=>b.set(doc(db,`${nsPath()}/quizzes`,i.id),i.data));await b.commit();showToast(`Restored ${items.length} quizzes!`,'success');}});
+        };
+
         // Execution kickoff on DOM Ready
+
 
         window.addEventListener('DOMContentLoaded', () => {
             // Add initial empty quiz builder card to start
