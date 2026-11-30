@@ -1152,7 +1152,7 @@
 
                 loadedQuizDoc = snap.data();
                 originalQuizId = id;
-                currentQuizData = loadedQuizDoc.quizData;
+                currentQuizData = (Array.isArray(loadedQuizDoc.quizData) ? loadedQuizDoc.quizData : []).map(q => ({ ...q, correctIndex: Number(q.correctIndex ?? q.correct ?? q.answer ?? 0), explanation: q.explanation ?? q.rationale ?? "" }));
                 if (!Array.isArray(currentQuizData) || !currentQuizData.length) { window.showToast("This quiz has no valid questions yet.", "error"); return; }
 
                 // Wipe active states cleanly to prevent recalculation points leaking
@@ -1192,7 +1192,7 @@
 
             // Score tracking
             calculateActiveScore();
-            scoreBox.innerText = `Score: ${score}`;
+            { const answered = userResponses.filter(x => x !== -1).length; scoreBox.innerHTML = `<span class="text-emerald-700"><i class="fa-solid fa-check"></i> ${score}</span> <span class="text-slate-300">|</span> <span class="text-red-600"><i class="fa-solid fa-xmark"></i> ${answered - score}</span>`; }
 
             // Handle Previous navigation button states
             prevBtn.disabled = currentQuestionIndex === 0;
@@ -1265,7 +1265,9 @@
             }
 
             html += `</div>`;
-            questionArea.innerHTML = html;
+            const nav = `<div class="flex flex-wrap gap-1.5 mb-5">${currentQuizData.map((_, i) => { const r = userResponses[i]; const c = r === -1 ? 'bg-slate-100 text-slate-500' : r === currentQuizData[i].correctIndex ? 'bg-emerald-500 text-white' : 'bg-red-500 text-white'; return `<button data-jump="${i}" title="Question ${i + 1}" class="w-7 h-7 rounded-lg text-[11px] font-bold ${c} ${i === currentQuestionIndex ? 'ring-2 ring-medical-500 ring-offset-1' : ''}">${i + 1}</button>`; }).join('')}</div>`;
+            questionArea.innerHTML = nav + html;
+            questionArea.querySelectorAll('[data-jump]').forEach(b => b.onclick = () => { currentQuestionIndex = +b.dataset.jump; updateQuizDisplayState(); });
 
             // Set up click events on active options
             const choices = document.querySelectorAll('.option-node');
