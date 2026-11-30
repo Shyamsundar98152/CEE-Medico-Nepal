@@ -1220,10 +1220,11 @@
             if(!y||!mo||!d)throw new Error('startDate must look like 2026-12-01');
             const skip=j.skipWeekdays||[],out=[],day=new Date(y,mo-1,d,hh,mm);
             for(const q of j.quizzes){
-                const quiz=cachedQuizzes.get(`${nsPath()}/quizzes_${q.quizId}`);
-                if(!quiz)throw new Error(`Quiz "${q.quizId}" not found in your workspace.`);
+                const all=[...cachedQuizzes.values()].filter(x=>x.path===`${nsPath()}/quizzes`);
+                const quiz=all.find(x=>x.docId===q.quizId)||all.find(x=>slug(x.chapter)===slug(q.topic||q.quizId))||all.find(x=>slug(x.chapter)===slug(q.quizId));
+                if(!quiz)throw new Error(`Quiz "${q.topic||q.quizId}" not found in your workspace. Restore the backup first.`);
                 let g=0;while(skip.includes(day.getDay())&&g++<7)day.setDate(day.getDate()+1);
-                out.push({id:`daily_${day.toLocaleDateString('en-CA')}_${slug(q.quizId)}`,data:{subject:q.subject||quiz.subject,topic:q.topic||quiz.chapter,openTime:fmt(day),closeTime:fmt(new Date(+day+dur*6e4)),quizId:q.quizId,auto:true,createdAt:Date.now()}});
+                out.push({id:`daily_${day.toLocaleDateString('en-CA')}_${slug(quiz.docId)}`,data:{subject:q.subject||quiz.subject,topic:q.topic||quiz.chapter,openTime:fmt(day),closeTime:fmt(new Date(+day+dur*6e4)),quizId:quiz.docId,auto:true,createdAt:Date.now()}});
                 day.setDate(day.getDate()+1);
             }
             return out;
