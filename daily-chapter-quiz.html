@@ -475,9 +475,7 @@
                 </div>
 
                 <div class="pt-4 flex flex-col sm:flex-row gap-3">
-                    <button onclick="restartQuizSession()" class="flex-1 bg-medical-500 hover:bg-medical-600 text-white font-bold py-3.5 px-6 rounded-xl transition shadow-md shadow-medical-500/10 flex items-center justify-center gap-2">
-                        <i class="fa-solid fa-arrows-rotate"></i> Retake This Quiz
-                    </button>
+                    
                     <button onclick="returnToDashboard()" class="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold py-3.5 px-6 rounded-xl transition border border-slate-200 flex items-center justify-center gap-2">
                         <i class="fa-solid fa-house"></i> Back to Dashboard
                     </button>
@@ -991,6 +989,7 @@
                 // Match with active or closed schedule logic (Only Scheduled Quizzes are playable/unlockable)
                 const isLive = allSchedules.some(s => getStatus(s.data) === 'live' && (s.data.quizId === id || s.id === id));
                 const isClosed = allSchedules.some(s => getStatus(s.data) === 'closed' && (s.data.quizId === id || s.id === id));
+                const doneToday = loadStore().attempts.some(a => a.quizId === id && (!a.day || a.day === dayKey(Date.now())));
 
                 if (isLive) {
                     // Quiz is Active and Scheduled LIVE NOW
@@ -1013,7 +1012,7 @@
                         <div class="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between">
                             <span class="text-[11px] text-slate-400"><i class="fa-regular fa-clock"></i> ~${questionsCount * 1} min practice</span>
                             <button onclick="startQuiz('${id}')" class="bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-bold px-4 py-2.5 rounded-xl transition-all flex items-center gap-1 shadow-md shadow-emerald-500/10 active:scale-95">
-                                Start Quiz <i class="fa-solid fa-chevron-right text-[10px]"></i>
+                                ${doneToday ? 'Attempted Today' : 'Start Quiz'} <i class="fa-solid ${doneToday ? 'fa-check' : 'fa-chevron-right'} text-[10px]"></i>
                             </button>
                         </div>
                     </div>`;
@@ -1141,6 +1140,9 @@
                 }
 
                 // Instantly show inline progress loader
+                const prev = loadStore().attempts.slice().reverse().find(a => a.quizId === id && (!a.day || a.day === dayKey(Date.now())));
+                if (prev) { showPreviousAttempt(prev); return; }
+
                 window.showToast("Loading questions from MedAcademy database registry...", "info");
                 
                 const ref = doc(db, QUIZ_PATH, id);
@@ -1427,7 +1429,7 @@
                 // ── Device-only study data: attempts, mistakes, Saturday report ──
         function recordAttempt(elapsed){
             const s=loadStore(),subj=loadedQuizDoc.subject||'General',chap=loadedQuizDoc.chapter||originalQuizId,now=Date.now();
-            s.attempts.push({quizId:originalQuizId,subject:subj,chapter:chap,score,total:currentQuizData.length,time:elapsed,date:now});
+            s.attempts.push({quizId:originalQuizId,subject:subj,chapter:chap,score,total:currentQuizData.length,time:elapsed,date:now,day:dayKey(now),answers:[...userResponses]});
             s.attempts=s.attempts.slice(-300);
             currentQuizData.forEach((q,i)=>{
                 const idx=s.mistakes.findIndex(m=>m.quizId===originalQuizId&&m.q===q.question);
@@ -1493,6 +1495,33 @@
                 q('s').textContent=String(Math.floor(diff%6e4/1e3)).padStart(2,'0');
             });
             if(re&&allSchedules.length){renderSchedules();renderChapters();}
+        }
+
+        function showPreviousAttempt(a) {
+            const qz = allQuizzes.find(x => x.id === a.quizId);
+            const qs = qz && Array.isArray(qz.data.quizData) ? qz.data.quizData : [];
+            const pct = a.total ? Math.round((a.score / a.total) * 100) : 0;
+            const when = new Date(a.date).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
+            const review = (a.answers && qs.length) ? qs.map((q, i) => {
+                const ci = Number(q.correctIndex ?? q.correct ?? q.answer ?? 0);
+                const ch = a.answers[i];
+                const ok = ch === ci;
+                return `<div class="border ${ok ? 'border-emerald-100 bg-emerald-50/30' : 'border-red-100 bg-red-50/30'} rounded-xl p-3 mb-2 text-xs space-y-1">
+                    <p class="font-bold text-slate-800">Q${i + 1}. ${esc(q.question)}</p>
+                    <p class="${ok ? 'text-emerald-700' : 'text-red-700'}">Your answer: <b>${ch > -1 ? esc(q.options[ch]) : 'Unanswered'}</b></p>
+                    ${ok ? '' : `<p class="text-emerald-700">Correct: <b>${esc(q.options[ci])}</b></p>`}
+                </div>`;
+            }).join('') : '';
+            openPanel('✅ Already Attempted Today', `
+                <div class="bg-amber-50 border border-amber-200 text-amber-800 rounded-xl p-3 text-sm font-semibold mb-4">
+                    <i class="fa-solid fa-lock mr-1"></i> You have already attempted this quiz today on this device. Same-day retakes are not allowed.
+                </div>
+                <div class="grid grid-cols-3 gap-3 mb-4 text-center">
+                    <div class="bg-slate-50 rounded-xl p-3"><div class="text-xl font-black text-medical-600">${a.score}/${a.total}</div><div class="text-[10px] font-bold text-slate-400 uppercase">Score</div></div>
+                    <div class="bg-slate-50 rounded-xl p-3"><div class="text-xl font-black text-emerald-600">${pct}%</div><div class="text-[10px] font-bold text-slate-400 uppercase">Percent</div></div>
+                    <div class="bg-slate-50 rounded-xl p-3"><div class="text-xl font-black text-slate-700">${esc(a.time)}</div><div class="text-[10px] font-bold text-slate-400 uppercase">Time</div></div>
+                </div>
+                <p class="text-[11px] text-slate-400 mb-3">Attempted: ${when}</p>${review}`);
         }
 
         // ── Execution kickoff ──
