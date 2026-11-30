@@ -40,9 +40,8 @@
                     <p class="text-xs text-slate-500 font-semibold uppercase tracking-wider">Medical Quiz & Scheduling Manager</p>
                 </div>
             </div>
-            <a href="daily-chapter-quiz.html" target="_blank" class="text-xs bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-700 font-bold px-4 py-2 rounded-xl transition flex items-center gap-1.5 shadow-sm">
-                <i class="fa-solid fa-eye"></i> Preview Student Portal
-            </a>
+            <div class="flex items-center gap-2"><button id="signOutBtn" class="hidden text-xs bg-white hover:bg-slate-100 border border-slate-200 text-slate-600 font-bold px-3 py-2 rounded-xl"><i class="fa-solid fa-right-from-bracket"></i> Sign out</button><a href="daily-chapter-quiz.html" target="_blank" class="text-xs bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-700 font-bold px-4 py-2 rounded-xl transition flex items-center gap-1.5 shadow-sm">
+                <i class="fa-solid fa-eye"></i> Preview Student Portal </a></div>
         </div>
     </nav>
 
@@ -343,11 +342,22 @@
         </div>
     </div>
 
+    <div id="loginGate" class="fixed inset-0 z-[100] bg-slate-100 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-xl p-8 max-w-sm w-full text-center space-y-4">
+            <div class="w-14 h-14 mx-auto rounded-2xl bg-gradient-to-tr from-brand-700 to-indigo-500 text-white flex items-center justify-center text-2xl"><i class="fa-solid fa-lock"></i></div>
+            <h2 class="text-xl font-black text-slate-900">Admin Sign-in</h2>
+            <p class="text-xs text-slate-500">Only the administrator account can create, edit or delete quizzes and schedules.</p>
+            <button id="googleSignInBtn" class="w-full bg-brand-600 hover:bg-brand-700 text-white font-bold py-3 rounded-xl flex items-center justify-center gap-2"><i class="fa-brands fa-google"></i> Sign in with Google</button>
+            <p id="gateMsg" class="text-xs font-semibold text-red-600 min-h-[1rem]"></p>
+        </div>
+    </div>
+
     <!-- Toast Notification Tray -->
     <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2"></div>
 
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
         import { getFirestore, doc, setDoc, collection, deleteDoc, onSnapshot, writeBatch } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
         // Firebase Configuration Matching Specification
@@ -363,6 +373,20 @@
 
         const app = initializeApp(firebaseConfig);
         const db = getFirestore(app);
+        // ── Admin sign-in (matches firestore.rules isAdmin) ──
+        const auth = getAuth(app), ADMIN_EMAIL = "avik96045@gmail.com";
+        const gate = document.getElementById('loginGate'), gateMsg = document.getElementById('gateMsg'), outBtn = document.getElementById('signOutBtn');
+        document.getElementById('googleSignInBtn').onclick = async () => {
+            gateMsg.textContent = '';
+            try { await signInWithPopup(auth, new GoogleAuthProvider()); }
+            catch (e) { gateMsg.textContent = e.code === 'auth/unauthorized-domain' ? 'Add this website domain in Firebase Console > Authentication > Settings > Authorized domains.' : e.code === 'auth/operation-not-allowed' ? 'Enable Google sign-in in Firebase Console > Authentication > Sign-in method.' : e.code === 'auth/popup-closed-by-user' ? '' : (e.message || 'Sign-in failed.'); }
+        };
+        outBtn.onclick = () => signOut(auth);
+        onAuthStateChanged(auth, async u => {
+            const ok = !!u && u.email === ADMIN_EMAIL && u.emailVerified;
+            if (u && !ok) { gateMsg.textContent = `${u.email} is not the admin account.`; await signOut(auth); return; }
+            gate.classList.toggle('hidden', ok); outBtn.classList.toggle('hidden', !ok);
+        });
         
         const customAppId = "daily-quiz-a29e8";
         const defaultAppId = "default-app-id";
