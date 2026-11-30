@@ -43,6 +43,19 @@ gtag('config','G-EEKWY5Y4G3');
 })();
 </script>
 
+<!-- AUTO-LOGIN HINT: hide login page while Firebase confirms an existing session -->
+<script>
+(function(){
+  try{
+    if(localStorage.getItem('cm_auth')==='1'||sessionStorage.getItem('cm_auth')==='1'){
+      document.documentElement.classList.add('chk');
+      // safety: never leave the page hidden if auth hangs
+      setTimeout(function(){document.documentElement.classList.remove('chk')},4000);
+    }
+  }catch(e){}
+})();
+</script>
+
 <style>
 :root{
 --bg:#f5faff;--sf:#fff;--sf2:#e8f4fe;--ink:#0b2540;
@@ -66,6 +79,15 @@ color-scheme:dark
 *{
 margin:0;padding:0;box-sizing:border-box;
 -webkit-tap-highlight-color:transparent
+}
+
+/* Auto-login check: hide page + show spinner */
+html.chk body{visibility:hidden}
+html.chk::after{
+content:"";position:fixed;top:50%;left:50%;
+width:34px;height:34px;margin:-17px 0 0 -17px;
+border:3px solid var(--ln);border-top-color:var(--br);
+border-radius:50%;animation:rot .7s linear infinite;z-index:99999
 }
 
 body{
@@ -1360,6 +1382,8 @@ pw.addEventListener('blur',()=>{
    Frequency: EVERY PAGE LOAD (Immediate)
    Auto close: 5 seconds if not interacted with
    Pause when user hovers/taps/focuses to view
+   Skipped while an existing session is being
+   checked; shown only once confirmed as guest
 ======================================== */
 
 (function initImmediateAd(){
@@ -1439,10 +1463,19 @@ pw.addEventListener('blur',()=>{
     }
   },{once:true});
 
+  const start=()=>{
+    if(document.documentElement.classList.contains('chk')){
+      // existing session being verified: wait until confirmed guest
+      window.addEventListener('cm:guest',openAd,{once:true});
+    }else{
+      openAd();
+    }
+  };
+
   if(document.readyState==='loading'){
-    document.addEventListener('DOMContentLoaded',openAd,{once:true});
+    document.addEventListener('DOMContentLoaded',start,{once:true});
   }else{
-    openAd();
+    start();
   }
 
 })();
@@ -1605,6 +1638,23 @@ let fails=0;
 let redirecting=false;
 let busy=false;
 
+/* AUTO-LOGIN: already signed in on this device → go straight to dashboard */
+
+(async()=>{
+  try{
+    await auth.authStateReady();          // waits for the stored session to load
+    if(auth.currentUser && !busy){
+      redirecting=true;
+      location.replace(DASHBOARD);        // replace → Back button won't loop
+      return;
+    }
+  }catch(e){}
+  // guest: clear hint, reveal login page
+  try{localStorage.removeItem('cm_auth');sessionStorage.removeItem('cm_auth')}catch{}
+  document.documentElement.classList.remove('chk');
+  window.dispatchEvent(new Event('cm:guest'));
+})();
+
 const lockLeft=()=>{
 
   try{
@@ -1707,6 +1757,13 @@ async function checkApproval(user){
         email:user.email||data.email||''
 
       });
+
+      // remember this device is signed in (for instant redirect next visit)
+      try{
+        const store=$('#remember').checked?localStorage:sessionStorage;
+        localStorage.removeItem('cm_auth');sessionStorage.removeItem('cm_auth');
+        store.setItem('cm_auth','1');
+      }catch{}
 
       redirecting=true;
 
