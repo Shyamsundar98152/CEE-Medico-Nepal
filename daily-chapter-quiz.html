@@ -289,6 +289,7 @@
                 <button class="filter-tab text-xs font-bold px-4 py-1.5 rounded-full border border-slate-200 bg-white text-slate-600" data-filter="live">🟢 Live Now</button>
                 <button class="filter-tab text-xs font-bold px-4 py-1.5 rounded-full border border-slate-200 bg-white text-slate-600" data-filter="upcoming">🟡 Upcoming</button>
                 <button class="filter-tab text-xs font-bold px-4 py-1.5 rounded-full border border-slate-200 bg-white text-slate-600" data-filter="closed">⚫ Closed</button>
+                <button class="filter-tab text-xs font-bold px-4 py-1.5 rounded-full border border-slate-200 bg-white text-slate-600" data-filter="weekly">🏆 Weekly Tests</button>
             </div>
         </div>
     </section>
@@ -344,7 +345,22 @@
                 <div id="scheduleGrid" class="hidden grid gap-4 sm:grid-cols-2"></div>
             </section>
 
-            <!-- Chapter Quiz Selection Grid -->
+                        <!-- My Study Hub (device-only data) -->
+            <section id="hubSection" class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-3">
+                <div id="weeklyBanner" class="hidden flex items-center justify-between gap-3 bg-rose-50 border border-rose-200 text-rose-800 rounded-xl px-4 py-3 text-sm font-bold">
+                    <span><i class="fa-solid fa-chart-line mr-2"></i>It's Saturday – your weekly report is ready!</span>
+                    <button onclick="openReport()" class="bg-rose-500 hover:bg-rose-600 text-white text-xs px-3 py-1.5 rounded-lg">View</button>
+                </div>
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <div><h2 class="text-lg font-extrabold text-slate-800"><i class="fa-solid fa-user-graduate text-medical-500 mr-2"></i>My Study Hub</h2><p id="hubStats" class="text-xs text-slate-400 font-medium"></p></div>
+                    <div class="flex gap-2">
+                        <button onclick="openReport()" class="text-xs font-bold px-4 py-2.5 rounded-xl bg-medical-500 hover:bg-medical-600 text-white">Weekly Report</button>
+                        <button onclick="openMistakes()" class="text-xs font-bold px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-700">My Mistakes <span id="mistakeCount" class="ml-1 bg-red-500 text-white rounded-full px-1.5">0</span></button>
+                    </div>
+                </div>
+            </section>
+
+<!-- Chapter Quiz Selection Grid -->
             <section id="catalogSection">
                 <div class="mb-5 border-b border-slate-100 pb-3">
                     <h2 class="text-xl font-extrabold text-slate-800 tracking-tight flex items-center gap-2">
@@ -565,7 +581,14 @@
         </div>
     </div>
 
-    <!-- Toast Container -->
+        <div id="panelModal" class="hidden fixed inset-0 z-[60] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4" onclick="if(event.target===this)closePanel()">
+        <div class="bg-white rounded-2xl w-full max-w-2xl max-h-[90vh] flex flex-col shadow-2xl">
+            <div class="flex items-center justify-between px-5 py-4 border-b border-slate-100"><h3 id="panelTitle" class="font-extrabold text-slate-900"></h3><button onclick="closePanel()" aria-label="Close" class="text-slate-400 hover:text-slate-700"><i class="fa-solid fa-xmark text-lg"></i></button></div>
+            <div id="panelBody" class="p-5 overflow-y-auto"></div>
+        </div>
+    </div>
+
+<!-- Toast Container -->
     <div id="toastContainer" class="fixed bottom-20 right-5 z-50 flex flex-col gap-2"></div>
 
 
@@ -629,7 +652,7 @@
     <!-- Firebase SDKs + Integrated Engine -->
     <script type="module">
         import { initializeApp }   from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-        import { getFirestore, collection, onSnapshot, doc, getDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+        import { initializeFirestore, persistentLocalCache, collection, onSnapshot, doc, getDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
         // ── Firebase config ──
         const firebaseConfig = {
@@ -643,11 +666,20 @@
         };
 
         const app     = initializeApp(firebaseConfig);
-        const db      = getFirestore(app);
+        let db; try { db = initializeFirestore(app,{localCache:persistentLocalCache()}); } catch(e){ db = initializeFirestore(app,{}); }
         const appId   = "daily-quiz-a29e8";
         
         const SCHEDULE_PATH = `artifacts/${appId}/public/data/schedules`;
         const QUIZ_PATH = `artifacts/${appId}/public/data/quizzes`;
+
+        const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+        let lastRender=0,schedulesReady=false,quizzesReady=false;
+        const LS_KEY='ceeStudy_v1';
+        const blank=()=>({attempts:[],mistakes:[],lastReport:''});
+        const loadStore=()=>{try{return Object.assign(blank(),JSON.parse(localStorage.getItem(LS_KEY))||{})}catch(e){return blank()}};
+        const saveStore=s=>{try{localStorage.setItem(LS_KEY,JSON.stringify(s))}catch(e){console.warn('Storage blocked/full',e)}};
+        const dayKey=d=>new Date(d).toLocaleDateString('en-CA');
+
 
         // ── State Registry ──
         let allSchedules   = [];   // Real-time schedules array
@@ -783,7 +815,7 @@
                 <div class="flex items-start justify-between gap-2 mb-3">
                     <span class="flex items-center gap-1.5 text-xs font-bold px-2.5 py-1 rounded-lg border ${style.bg} ${style.text} ${style.border}">
                         <i class="fa-solid ${style.icon} text-[10px]"></i>
-                        ${data.subject || 'Medical'}
+                        ${esc(data.subject || 'Medical')}${data.weekly ? '<b class="ml-1 text-[9px] bg-rose-500 text-white px-1.5 py-0.5 rounded">WEEKLY</b>' : ''}
                     </span>
                     <span class="flex items-center gap-1 text-[10px] px-2.5 py-1 rounded-full border font-extrabold uppercase tracking-widest ${statusConfig.badge}">
                         <i class="fa-solid ${statusConfig.icon} text-[9px]"></i> ${statusConfig.label}
@@ -791,8 +823,8 @@
                 </div>
 
                 <!-- Topic title -->
-                <h3 class="text-base font-bold text-slate-800 leading-snug mb-1">${data.topic}</h3>
-                ${data.description ? `<p class="text-xs text-slate-400 font-medium mb-3 leading-relaxed">${data.description}</p>` : ''}
+                <h3 class="text-base font-bold text-slate-800 leading-snug mb-1">${esc(data.topic)}</h3>
+                ${data.description ? `<p class="text-xs text-slate-400 font-medium mb-3 leading-relaxed">${esc(data.description)}</p>` : ''}
 
                 <!-- Time info -->
                 <div class="mt-auto pt-3 border-t border-slate-100 space-y-1.5 font-sans">
@@ -871,6 +903,7 @@
 
         // ── Render Schedules Dashboard ──
         function renderSchedules() {
+            lastRender = Date.now();
             let liveCount   = 0, upcomingCount = 0, closedCount = 0;
 
             // Sort: live first, then upcoming (by open time), then closed (by close time desc)
@@ -907,7 +940,7 @@
             }
 
             // Filter
-            const filtered = activeFilter === 'all' ? sorted : sorted.filter(({ data }) => getStatus(data) === activeFilter);
+            let u=0,c=0; const filtered = activeFilter === 'weekly' ? sorted.filter(({ data }) => data.weekly) : activeFilter === 'all' ? sorted.filter(({ data }) => { const st=getStatus(data); if(st==='upcoming') return ++u<=6; if(st==='closed') return ++c<=6; return true; }) : sorted.filter(({ data }) => getStatus(data) === activeFilter);
 
             if (filtered.length === 0) {
                 scheduleGrid.classList.add('hidden');
@@ -920,26 +953,7 @@
             scheduleGrid.classList.remove('hidden');
             scheduleGrid.innerHTML = filtered.map(({ id, data }) => buildCard(id, data, getStatus(data))).join('');
 
-            // Start countdown timers for upcoming sessions
-            sorted.filter(({ data }) => getStatus(data) === 'upcoming').forEach(({ id, data }) => {
-                const open = new Date(data.openTime);
-                const tick = () => {
-                    const diff = open - new Date();
-                    if (diff <= 0) { renderSchedules(); return; }
-                    const hEl = document.querySelector(`.countdown-h-${id}`);
-                    const mEl = document.querySelector(`.countdown-m-${id}`);
-                    const sEl = document.querySelector(`.countdown-s-${id}`);
-                    if (!hEl) return; // Card may have been filtered away
-                    hEl.textContent = String(Math.floor(diff / 3_600_000)).padStart(2, '0');
-                    mEl.textContent = String(Math.floor((diff % 3_600_000) / 60_000)).padStart(2, '0');
-                    sEl.textContent = String(Math.floor((diff % 60_000) / 1_000)).padStart(2, '0');
-                };
-                tick();
-                setInterval(tick, 1000);
-            });
-
-            // Re-render every minute for live→closed transitions
-            setTimeout(renderSchedules, 60_000);
+            
         }
 
         // ── Filter button logic ──
@@ -987,12 +1001,12 @@
                         </div>
                         <div>
                             <div class="flex items-center justify-between mb-2">
-                                <span class="text-xs font-bold text-medical-600 bg-medical-50 px-2.5 py-1 rounded-lg uppercase tracking-wide">${data.subject || 'General'}</span>
+                                <span class="text-xs font-bold text-medical-600 bg-medical-50 px-2.5 py-1 rounded-lg uppercase tracking-wide">${esc(data.subject || 'General')}</span>
                                 <span class="text-xs font-semibold text-slate-400 flex items-center gap-1">
                                     <i class="fa-solid fa-clipboard-question text-medical-400"></i> ${questionsCount} MCQ${questionsCount !== 1 ? 's' : ''}
                                 </span>
                             </div>
-                            <h3 class="text-xl font-extrabold text-slate-950 group-hover:text-medical-600 transition-colors leading-tight mb-2">${data.chapter}</h3>
+                            <h3 class="text-xl font-extrabold text-slate-950 group-hover:text-medical-600 transition-colors leading-tight mb-2">${esc(data.chapter)}</h3>
                             <p class="text-slate-500 text-xs font-medium">This scheduled session is currently active. Click below to enter the examination cockpit.</p>
                         </div>
                         
@@ -1012,12 +1026,12 @@
                         </div>
                         <div>
                             <div class="flex items-center justify-between mb-2">
-                                <span class="text-xs font-bold text-slate-500 bg-slate-100 px-2.5 py-1 rounded-lg uppercase tracking-wide">${data.subject || 'General'}</span>
+                                <span class="text-xs font-bold text-slate-500 bg-slate-100 px-2.5 py-1 rounded-lg uppercase tracking-wide">${esc(data.subject || 'General')}</span>
                                 <span class="text-xs font-semibold text-slate-400 flex items-center gap-1">
                                     <i class="fa-solid fa-clipboard-question text-slate-400"></i> ${questionsCount} MCQ${questionsCount !== 1 ? 's' : ''}
                                 </span>
                             </div>
-                            <h3 class="text-xl font-extrabold text-slate-700 leading-tight mb-2">${data.chapter}</h3>
+                            <h3 class="text-xl font-extrabold text-slate-700 leading-tight mb-2">${esc(data.chapter)}</h3>
                             <p class="text-slate-500 text-xs font-medium">This scheduled window is now closed. Click below to review performance analytics.</p>
                         </div>
                         
@@ -1037,12 +1051,12 @@
                         </div>
                         <div>
                             <div class="flex items-center justify-between mb-2">
-                                <span class="text-xs font-bold text-slate-400 bg-slate-100 px-2.5 py-1 rounded-lg uppercase tracking-wide">${data.subject || 'General'}</span>
+                                <span class="text-xs font-bold text-slate-400 bg-slate-100 px-2.5 py-1 rounded-lg uppercase tracking-wide">${esc(data.subject || 'General')}</span>
                                 <span class="text-xs font-semibold text-slate-400 flex items-center gap-1">
                                     <i class="fa-solid fa-clipboard-question text-slate-300"></i> ${questionsCount} MCQ${questionsCount !== 1 ? 's' : ''}
                                 </span>
                             </div>
-                            <h3 class="text-xl font-extrabold text-slate-400 leading-tight mb-2">${data.chapter}</h3>
+                            <h3 class="text-xl font-extrabold text-slate-400 leading-tight mb-2">${esc(data.chapter)}</h3>
                             <p class="text-slate-400 text-xs font-medium">This module is currently locked. It will become active automatically when scheduled by your instructors.</p>
                         </div>
                         
@@ -1069,8 +1083,7 @@
                     } else {
                         allQuizzes = snap.docs.map(d => ({ id: d.id, data: d.data() }));
                     }
-                    renderChapters();
-                    checkDirectUrlTrigger();
+                    quizzesReady = true; renderChapters(); checkDirectUrlTrigger();
                 }, (error) => {
                     console.error("Quiz retrieval engine failed: ", error);
                     chapterContainer.innerHTML = `<div class="col-span-full text-center text-red-500 p-6 bg-red-50 rounded-xl">Error fetching modules: ${error.message}</div>`;
@@ -1084,7 +1097,7 @@
         // ── Direct URL parameter landing check ──
         let urlCheckDone = false;
         function checkDirectUrlTrigger() {
-            if (urlCheckDone) return;
+            if (urlCheckDone || !schedulesReady || !quizzesReady) return;
             const params = new URLSearchParams(window.location.search);
             const targetId = params.get('id') || params.get('quizId');
             if (targetId) {
@@ -1140,6 +1153,7 @@
                 loadedQuizDoc = snap.data();
                 originalQuizId = id;
                 currentQuizData = loadedQuizDoc.quizData;
+                if (!Array.isArray(currentQuizData) || !currentQuizData.length) { window.showToast("This quiz has no valid questions yet.", "error"); return; }
 
                 // Wipe active states cleanly to prevent recalculation points leaking
                 userResponses = new Array(currentQuizData.length).fill(-1);
@@ -1199,7 +1213,7 @@
             <div>
                 <div class="text-lg md:text-xl font-bold text-slate-900 leading-snug mb-6 flex items-start gap-1">
                     <span class="inline-block bg-slate-100 text-slate-700 w-8 h-8 rounded-lg text-center leading-8 mr-2 text-sm shrink-0">Q${currentQuestionIndex + 1}</span>
-                    <span class="pt-0.5">${currentQuestion.question}</span>
+                    <span class="pt-0.5">${esc(currentQuestion.question)}</span>
                 </div>
                 <div class="grid gap-3">
             `;
@@ -1229,7 +1243,7 @@
                 <div class="border rounded-2xl p-4 cursor-pointer transition-all duration-200 flex items-center justify-between gap-3 option-node group ${choiceStyles}" data-index="${index}">
                     <div class="flex items-center gap-3">
                         <span class="w-8 h-8 rounded-lg flex items-center justify-center font-bold text-sm transition-all duration-200 ${badgeStyles}">${charCode}</span>
-                        <span class="font-semibold text-slate-800 text-sm md:text-base leading-snug">${opt}</span>
+                        <span class="font-semibold text-slate-800 text-sm md:text-base leading-snug">${esc(opt)}</span>
                     </div>
                     <div>${checkIcon}</div>
                 </div>
@@ -1245,7 +1259,7 @@
                     <div class="text-indigo-600 text-lg pt-0.5"><i class="fa-solid fa-circle-info"></i></div>
                     <div>
                         <span class="font-bold text-indigo-900 block mb-1">Clinical Rationale:</span>
-                        ${currentQuestion.explanation}
+                        ${esc(currentQuestion.explanation)}
                     </div>
                 </div>`;
             }
@@ -1304,8 +1318,7 @@
 
         // ── Compile Performance Summary Dashboard ──
         function completeQuizSession() {
-            const elapsed = stopQuizTimer();
-            calculateActiveScore();
+            const elapsed = stopQuizTimer(); calculateActiveScore(); recordAttempt(elapsed);
 
             // Clear active indicators and hide cockpit canvas
             quizArea.classList.add('hidden');
@@ -1345,15 +1358,15 @@
                 reviewHtml += `
                 <div class="p-4 rounded-xl border ${isCorrect ? 'border-emerald-100 bg-emerald-50/30' : 'border-red-100 bg-red-50/30'} space-y-2">
                     <div class="flex items-start justify-between gap-2">
-                        <span class="font-bold text-slate-800 text-sm flex-1 leading-snug">Q${qIdx + 1}. ${q.question}</span>
+                        <span class="font-bold text-slate-800 text-sm flex-1 leading-snug">Q${qIdx + 1}. ${esc(q.question)}</span>
                         <span class="text-xs font-bold px-2 py-0.5 rounded-md ${isCorrect ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-800'}">
                             ${isCorrect ? 'Correct' : 'Incorrect'}
                         </span>
                     </div>
                     
                     <div class="text-xs space-y-1 font-medium">
-                        <div class="text-slate-500"><i class="fa-solid fa-user-pen mr-1"></i> Your Answer: <span class="${isCorrect ? 'text-emerald-700' : 'text-red-700'} font-bold">${studentText}</span></div>
-                        ${!isCorrect ? `<div class="text-emerald-700"><i class="fa-solid fa-circle-check mr-1"></i> Correct Answer: <span class="font-bold">${correctText}</span></div>` : ''}
+                        <div class="text-slate-500"><i class="fa-solid fa-user-pen mr-1"></i> Your Answer: <span class="${isCorrect ? 'text-emerald-700' : 'text-red-700'} font-bold">${esc(studentText)}</span></div>
+                        ${!isCorrect ? `<div class="text-emerald-700"><i class="fa-solid fa-circle-check mr-1"></i> Correct Answer: <span class="font-bold">${esc(correctText)}</span></div>` : ''}
                     </div>
                 </div>
                 `;
@@ -1409,6 +1422,77 @@
         };
 
 
+                // ── Device-only study data: attempts, mistakes, Saturday report ──
+        function recordAttempt(elapsed){
+            const s=loadStore(),subj=loadedQuizDoc.subject||'General',chap=loadedQuizDoc.chapter||originalQuizId,now=Date.now();
+            s.attempts.push({quizId:originalQuizId,subject:subj,chapter:chap,score,total:currentQuizData.length,time:elapsed,date:now});
+            s.attempts=s.attempts.slice(-300);
+            currentQuizData.forEach((q,i)=>{
+                const idx=s.mistakes.findIndex(m=>m.quizId===originalQuizId&&m.q===q.question);
+                if(userResponses[i]===q.correctIndex){ if(idx>-1)s.mistakes.splice(idx,1); }
+                else{
+                    const m={quizId:originalQuizId,subject:subj,chapter:chap,q:q.question,options:q.options,correct:q.correctIndex,chosen:userResponses[i],exp:q.explanation||'',date:now,times:1};
+                    if(idx>-1){m.times=(s.mistakes[idx].times||1)+1;s.mistakes[idx]=m;}else s.mistakes.push(m);
+                }
+            });
+            s.mistakes=s.mistakes.slice(-500);
+            saveStore(s);renderHub();
+        }
+        function renderHub(){
+            const s=loadStore(),$=id=>document.getElementById(id);
+            $('mistakeCount').textContent=s.mistakes.length;
+            const wk=s.attempts.filter(a=>a.date>Date.now()-7*864e5).length;
+            $('hubStats').textContent=`${s.attempts.length} quizzes taken · ${wk} this week · saved privately on this device`;
+            $('weeklyBanner').classList.toggle('hidden',new Date().getDay()!==6);
+        }
+        window.openPanel=(t,h)=>{document.getElementById('panelTitle').textContent=t;document.getElementById('panelBody').innerHTML=h;document.getElementById('panelModal').classList.remove('hidden');};
+        window.closePanel=()=>document.getElementById('panelModal').classList.add('hidden');
+        function buildReport(){
+            const s=loadStore(),from=Date.now()-7*864e5,wk=s.attempts.filter(a=>a.date>=from);
+            if(!wk.length)return `<p class="text-sm text-slate-500 text-center py-8">No quizzes in the last 7 days yet. Take a quiz and your report will build here.</p>`;
+            const tot=wk.reduce((a,x)=>a+x.total,0),ok=wk.reduce((a,x)=>a+x.score,0),by={};
+            wk.forEach(a=>{const b=by[a.subject]||(by[a.subject]={s:0,t:0,n:0});b.s+=a.score;b.t+=a.total;b.n++;});
+            const rows=Object.entries(by).map(([k,v])=>[k,Math.round(v.s/v.t*100),v.n]).sort((a,b)=>a[1]-b[1]);
+            const wc={};s.mistakes.filter(m=>m.date>=from).forEach(m=>wc[m.chapter]=(wc[m.chapter]||0)+1);
+            const weak=Object.entries(wc).sort((a,b)=>b[1]-a[1]).slice(0,3);
+            const col=p=>p<50?'bg-red-500':p<75?'bg-amber-500':'bg-emerald-500';
+            const box=(v,l)=>`<div class="bg-slate-50 border border-slate-100 rounded-xl p-3 text-center"><div class="text-xl font-black text-medical-600">${v}</div><div class="text-[10px] font-bold text-slate-400 uppercase">${l}</div></div>`;
+            return `<div class="grid grid-cols-3 gap-3 mb-5">${box(wk.length,'Quizzes')}${box(Math.round(ok/tot*100)+'%','Accuracy')}${box(new Set(wk.map(a=>dayKey(a.date))).size+'/7','Study days')}</div>
+            <h4 class="text-xs font-extrabold uppercase text-slate-400 mb-2">By subject (weakest first)</h4>
+            <div class="space-y-2 mb-5">${rows.map(([k,p,n])=>`<div><div class="flex justify-between text-xs font-bold text-slate-700"><span>${esc(k)} <span class="text-slate-400">· ${n} quiz${n>1?'zes':''}</span></span><span>${p}%</span></div><div class="h-2 bg-slate-100 rounded-full"><div class="h-2 rounded-full ${col(p)}" style="width:${p}%"></div></div></div>`).join('')}</div>
+            ${weak.length?`<h4 class="text-xs font-extrabold uppercase text-slate-400 mb-2">Revise these chapters</h4><ul class="mb-5 space-y-1">${weak.map(([c,n])=>`<li class="text-sm text-slate-700"><i class="fa-solid fa-triangle-exclamation text-amber-500 mr-2"></i>${esc(c)} — ${n} mistake${n>1?'s':''}</li>`).join('')}</ul>`:''}
+            <p class="text-sm font-semibold bg-medical-50 border border-medical-100 text-medical-700 rounded-xl p-3 mb-4">Focus next week on <b>${esc(rows[0][0])}</b> (${rows[0][1]}%). ${s.mistakes.length} mistake${s.mistakes.length!==1?'s':''} waiting for review.</p>
+            <button onclick="openMistakes()" class="w-full bg-medical-500 hover:bg-medical-600 text-white font-bold py-3 rounded-xl text-sm">Review my mistakes</button>
+            <p class="text-[10px] text-slate-400 text-center mt-3">Calculated only from data saved in this browser.</p>`;
+        }
+        window.openReport=()=>openPanel('📊 Your Weekly Report',buildReport());
+        window.openMistakes=()=>{
+            const s=loadStore();
+            const items=s.mistakes.map((m,i)=>({m,i})).reverse().map(({m,i})=>`<div class="border border-slate-200 rounded-xl p-4 mb-3 space-y-2">
+              <div class="flex justify-between gap-2"><span class="text-[10px] font-bold uppercase text-medical-600 bg-medical-50 px-2 py-0.5 rounded">${esc(m.subject)} · ${esc(m.chapter)}</span>${m.times>1?`<span class="text-[10px] font-bold text-red-600">missed ${m.times}×</span>`:''}</div>
+              <p class="text-sm font-bold text-slate-800">${esc(m.q)}</p>
+              <p class="text-xs text-red-700"><i class="fa-solid fa-xmark mr-1"></i>You chose: <b>${m.chosen>-1?esc(m.options[m.chosen]):'Unanswered'}</b></p>
+              <p class="text-xs text-emerald-700"><i class="fa-solid fa-check mr-1"></i>Correct: <b>${esc(m.options[m.correct])}</b></p>
+              ${m.exp?`<p class="text-xs text-slate-600 bg-indigo-50/60 rounded-lg p-2">${esc(m.exp)}</p>`:''}
+              <button onclick="dismissMistake(${i})" class="text-[11px] font-bold text-slate-500 hover:text-emerald-600">✓ I've learned this — remove</button></div>`).join('');
+            openPanel(`My Mistakes (${s.mistakes.length})`,items||`<p class="text-sm text-slate-500 text-center py-8">No mistakes saved. Questions you get wrong appear here automatically, and disappear when you answer them correctly later.</p>`);
+        };
+        window.dismissMistake=i=>{const s=loadStore();s.mistakes.splice(i,1);saveStore(s);renderHub();openMistakes();};
+        function tick(){
+            const now=Date.now();let re=now-lastRender>60000;
+            allSchedules.forEach(({id,data})=>{
+                if(getStatus(data)!=='upcoming')return;
+                const diff=new Date(data.openTime)-now;
+                if(diff<=0){re=true;return;}
+                const q=k=>document.querySelector(`.countdown-${k}-${id}`),h=q('h');
+                if(!h)return;
+                h.textContent=String(Math.floor(diff/36e5)).padStart(2,'0');
+                q('m').textContent=String(Math.floor(diff%36e5/6e4)).padStart(2,'0');
+                q('s').textContent=String(Math.floor(diff%6e4/1e3)).padStart(2,'0');
+            });
+            if(re&&allSchedules.length){renderSchedules();renderChapters();}
+        }
+
         // ── Execution kickoff ──
         window.addEventListener('DOMContentLoaded', () => {
             // Real-time listener for Schedules
@@ -1417,7 +1501,7 @@
                 loadingState.classList.add('hidden');
 
                 if (snap.empty) {
-                    emptyState.classList.remove('hidden');
+                    allSchedules = []; schedulesReady = true; renderChapters(); emptyState.classList.remove('hidden');
                     emptyState.classList.add('flex');
                     statsBar.classList.add('hidden');
                     return;
@@ -1427,8 +1511,7 @@
                 allSchedules = snap.docs.map(d => ({ id: d.id, data: d.data() }));
                 renderSchedules();
                 
-                // Keep the locked statuses on chapters fully synced in real-time as schedules transition
-                renderChapters();
+                renderChapters(); schedulesReady = true; checkDirectUrlTrigger();
 
             }, (error) => {
                 loadingState.classList.add('hidden');
@@ -1438,6 +1521,11 @@
 
             // Load General Quiz Chapters Catalog
             loadChapters();
+            renderHub();
+            setInterval(tick,1000);
+            const st=loadStore();
+            if(new Date().getDay()===6&&st.attempts.length&&st.lastReport!==dayKey(Date.now())){st.lastReport=dayKey(Date.now());saveStore(st);setTimeout(openReport,1200);}
+
         });
     </script>
 
