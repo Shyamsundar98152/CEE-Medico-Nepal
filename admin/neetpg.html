@@ -148,6 +148,7 @@
   .badge-green { background: var(--success-lt); color: #1a7a40; }
   .badge-yellow { background: var(--warning-lt); color: #7a5a00; }
   .badge-purple { background: var(--purple-lt); color: #5a2a7a; }
+  .badge-danger { background: var(--danger-lt); color: #a91f1f; }
 
   .btn-icon { width: 34px; height: 34px; border: none; border-radius: var(--radius-sm); display: flex; align-items: center; justify-content: center; font-size: .82rem; cursor: pointer; transition: var(--transition); }
   .btn-icon-danger { background: var(--danger-lt); color: var(--danger); }
@@ -180,13 +181,45 @@
   .option-input:focus { border-color: var(--primary); }
   .option-input.correct-option { border-color: var(--success); background: var(--success-lt); }
 
-  /* ── Upload ── */
+  /* ── Upload & Bulk Queue ── */
   .drop-zone { border: 2px dashed var(--border); border-radius: var(--radius); padding: 28px; text-align: center; cursor: pointer; transition: var(--transition); margin-bottom: 16px; background: #fafbfc; }
   .drop-zone:hover, .drop-zone.dragover { border-color: var(--primary); background: var(--primary-lt); }
   .drop-zone i { font-size: 2rem; color: var(--text-muted); margin-bottom: 10px; display: block; }
   .drop-zone p { color: var(--text-muted); font-size: .88rem; }
   .drop-zone strong { color: var(--primary); }
   .drop-zone input[type=file] { display: none; }
+
+  .bulk-queue-header {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 10px; flex-wrap: wrap; margin-bottom: 12px;
+    padding: 10px 14px; background: var(--bg); border-radius: var(--radius-sm);
+  }
+  .bulk-queue-list {
+    display: flex; flex-direction: column; gap: 12px;
+    max-height: 440px; overflow-y: auto; padding-right: 4px; margin-bottom: 12px;
+  }
+  .bulk-item {
+    background: #fafbfc; border: 1.5px solid var(--border); border-radius: var(--radius);
+    padding: 14px; transition: var(--transition);
+  }
+  .bulk-item.invalid { border-color: var(--danger); background: #fff8f8; }
+  .bulk-item.uploaded { border-color: var(--success); background: #f4fdf7; }
+  .bulk-item-top {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 8px; margin-bottom: 10px; padding-bottom: 8px; border-bottom: 1px solid var(--border);
+  }
+  .bulk-item-file {
+    font-size: .8rem; font-weight: 800; color: var(--secondary);
+    display: flex; align-items: center; gap: 6px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .bulk-item-fields {
+    display: grid; grid-template-columns: 1.3fr 1fr; gap: 10px;
+  }
+  .bulk-item-fields .form-group { margin-bottom: 0; }
+  .bulk-item-fields label { font-size: .7rem; margin-bottom: 4px; }
+  .bulk-item-fields input, .bulk-item-fields select { padding: 8px 10px; font-size: .86rem; background: var(--white); }
+  .bulk-item-error { font-size: .78rem; color: var(--danger); font-weight: 700; margin-top: 6px; }
+
   .tab-row { display: flex; gap: 4px; margin-bottom: 20px; background: #f0f4f8; padding: 4px; border-radius: var(--radius-sm); }
   .tab-btn { flex: 1; padding: 8px 12px; border: none; border-radius: 5px; font-family: var(--font-body); font-size: .83rem; font-weight: 700; cursor: pointer; background: transparent; color: var(--text-muted); transition: var(--transition); }
   .tab-btn.active { background: var(--white); color: var(--primary); box-shadow: 0 1px 4px rgba(0,0,0,.1); }
@@ -197,7 +230,7 @@
   .upload-status.success { background: var(--success-lt); color: #1a7a40; }
   .upload-status.error { background: var(--danger-lt); color: #a91f1f; }
   .upload-status.info { background: var(--primary-lt); color: var(--primary-dk); }
-  .preview-box { background: #f8f9fa; border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 14px; font-size: .78rem; font-family: 'Courier New', monospace; color: var(--text-md); max-height: 160px; overflow-y: auto; margin-top: 10px; display: none; }
+  .preview-box { background: #f8f9fa; border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 14px; font-size: .78rem; font-family: 'Courier New', monospace; color: var(--text-md); max-height: 180px; overflow-y: auto; margin-top: 10px; display: none; white-space: pre-wrap; }
   .preview-box.show { display: block; }
 
   /* ── Modal ── */
@@ -250,10 +283,14 @@
   .filter-row input:focus, .filter-row select:focus { border-color: var(--primary); }
   .filter-row input { flex: 1; min-width: 180px; }
 
-  @media (max-width: 900px) { .stats-bar { grid-template-columns: repeat(2, 1fr); } }
+  @media (max-width: 900px) {
+    .stats-bar { grid-template-columns: repeat(2, 1fr); }
+    .upload-grid { grid-template-columns: 1fr !important; }
+  }
   @media (max-width: 640px) {
     .stats-bar { grid-template-columns: repeat(2, 1fr); gap: 10px; }
     .options-grid { grid-template-columns: 1fr; }
+    .bulk-item-fields { grid-template-columns: 1fr; }
     .nav-tab span { display: none; }
   }
   </style>
@@ -456,67 +493,114 @@
 
     <!-- PANEL: UPLOAD -->
     <div class="nav-panel" id="panel-upload">
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:24px;">
+      <div class="upload-grid" style="display:grid;grid-template-columns:1.25fr 0.75fr;gap:24px;">
         <div class="card">
           <div class="card-header">
-            <div class="card-title"><i class="fas fa-cloud-upload-alt"></i> Upload Question Set</div>
+            <div class="card-title"><i class="fas fa-cloud-upload-alt"></i> Upload Question Set(s)</div>
           </div>
           <div class="tab-row">
-            <button class="tab-btn active" data-utab="utab-file">📁 JSON File</button>
+            <button class="tab-btn active" data-utab="utab-file">📁 Bulk / Single JSON Files</button>
             <button class="tab-btn" data-utab="utab-paste">📋 Paste JSON</button>
           </div>
+
+          <!-- TAB 1: BULK / SINGLE FILE UPLOAD -->
           <div class="upload-tab-content active" id="utab-file">
             <div class="drop-zone" id="drop-zone">
-              <input type="file" id="json-file-input" accept=".json">
+              <input type="file" id="json-file-input" accept=".json" multiple>
               <i class="fas fa-cloud-upload-alt"></i>
-              <p><strong>Click to browse</strong> or drag &amp; drop</p>
-              <p style="font-size:.75rem;margin-top:4px;">Supports array or {name,subject,questions:[]} format</p>
+              <p><strong>Click to browse</strong> or drag &amp; drop one or multiple <code>.json</code> files</p>
+              <p style="font-size:.75rem;margin-top:4px;">Supports bulk upload — assign Set Name &amp; Subject manually per file</p>
+            </div>
+
+            <!-- Staged Bulk Queue -->
+            <div id="bulk-queue-wrap" style="display:none;">
+              <div class="bulk-queue-header">
+                <span id="bulk-queue-count" style="font-size:.83rem;font-weight:800;color:var(--secondary);">0 files queued</span>
+                <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                  <select id="bulk-apply-subject" style="padding:5px 10px;border:1.5px solid var(--border);border-radius:var(--radius-sm);font-size:.78rem;font-family:var(--font-body);outline:none;">
+                    <option value="">Apply Subject to All…</option>
+                    <optgroup label="Basic Medical Sciences">
+                      <option value="Anatomy">Anatomy</option>
+                      <option value="Physiology">Physiology</option>
+                      <option value="Biochemistry">Biochemistry</option>
+                      <option value="Pathology">Pathology</option>
+                      <option value="Pharmacology">Pharmacology</option>
+                      <option value="Microbiology">Microbiology</option>
+                      <option value="Forensic Medicine">Forensic Medicine</option>
+                      <option value="Community Medicine">Community Medicine</option>
+                    </optgroup>
+                    <optgroup label="Major Clinical Subjects">
+                      <option value="Internal Medicine">Internal Medicine</option>
+                      <option value="General Surgery">General Surgery</option>
+                      <option value="Obs & Gynaecology">Obs &amp; Gynaecology</option>
+                      <option value="Paediatrics">Paediatrics</option>
+                    </optgroup>
+                    <optgroup label="Allied Clinical Subjects">
+                      <option value="Orthopaedics">Orthopaedics</option>
+                      <option value="Ophthalmology">Ophthalmology</option>
+                      <option value="ENT">ENT</option>
+                      <option value="Psychiatry">Psychiatry</option>
+                      <option value="Dermatology">Dermatology</option>
+                      <option value="Radiology">Radiology</option>
+                      <option value="Anaesthesia">Anaesthesia</option>
+                      <option value="Emergency Medicine">Emergency Medicine</option>
+                      <option value="Dentistry">Dentistry</option>
+                    </optgroup>
+                    <option value="Mixed">Mixed</option>
+                  </select>
+                  <button type="button" class="btn btn-light btn-xs" id="btn-clear-queue" title="Clear all files"><i class="fas fa-trash-alt"></i> Clear</button>
+                </div>
+              </div>
+              <div id="bulk-queue-list" class="bulk-queue-list"></div>
             </div>
           </div>
+
+          <!-- TAB 2: PASTE JSON -->
           <div class="upload-tab-content" id="utab-paste">
             <div class="form-group">
               <label>Paste JSON Content</label>
               <textarea id="json-paste" rows="7" placeholder='[{"question":"...","options":["A","B","C","D"],"correct":0}]' style="font-family:monospace;font-size:.8rem;"></textarea>
             </div>
+            <div class="form-group">
+              <label>Set Name <span style="color:var(--danger)">*</span></label>
+              <input type="text" id="set-name-input" placeholder="e.g. Anatomy Set 1 — Upper Limb">
+            </div>
+            <div class="form-group">
+              <label>Subject</label>
+              <select id="set-subject-input">
+                <option value="">— Select —</option>
+                <optgroup label="Basic Medical Sciences">
+                  <option value="Anatomy">Anatomy</option>
+                  <option value="Physiology">Physiology</option>
+                  <option value="Biochemistry">Biochemistry</option>
+                  <option value="Pathology">Pathology</option>
+                  <option value="Pharmacology">Pharmacology</option>
+                  <option value="Microbiology">Microbiology</option>
+                  <option value="Forensic Medicine">Forensic Medicine</option>
+                  <option value="Community Medicine">Community Medicine</option>
+                </optgroup>
+                <optgroup label="Major Clinical Subjects">
+                  <option value="Internal Medicine">Internal Medicine</option>
+                  <option value="General Surgery">General Surgery</option>
+                  <option value="Obs & Gynaecology">Obs &amp; Gynaecology</option>
+                  <option value="Paediatrics">Paediatrics</option>
+                </optgroup>
+                <optgroup label="Allied Clinical Subjects">
+                  <option value="Orthopaedics">Orthopaedics</option>
+                  <option value="Ophthalmology">Ophthalmology</option>
+                  <option value="ENT">ENT</option>
+                  <option value="Psychiatry">Psychiatry</option>
+                  <option value="Dermatology">Dermatology</option>
+                  <option value="Radiology">Radiology</option>
+                  <option value="Anaesthesia">Anaesthesia</option>
+                  <option value="Emergency Medicine">Emergency Medicine</option>
+                  <option value="Dentistry">Dentistry</option>
+                </optgroup>
+                <option value="Mixed">Mixed</option>
+              </select>
+            </div>
           </div>
-          <div class="form-group">
-            <label>Set Name <span style="color:var(--danger)">*</span></label>
-            <input type="text" id="set-name-input" placeholder="e.g. Anatomy Set 1 — Upper Limb">
-          </div>
-          <div class="form-group">
-            <label>Subject</label>
-            <select id="set-subject-input">
-              <option value="">— Select —</option>
-              <optgroup label="Basic Medical Sciences">
-                <option value="Anatomy">Anatomy</option>
-                <option value="Physiology">Physiology</option>
-                <option value="Biochemistry">Biochemistry</option>
-                <option value="Pathology">Pathology</option>
-                <option value="Pharmacology">Pharmacology</option>
-                <option value="Microbiology">Microbiology</option>
-                <option value="Forensic Medicine">Forensic Medicine</option>
-                <option value="Community Medicine">Community Medicine</option>
-              </optgroup>
-              <optgroup label="Major Clinical Subjects">
-                <option value="Internal Medicine">Internal Medicine</option>
-                <option value="General Surgery">General Surgery</option>
-                <option value="Obs & Gynaecology">Obs &amp; Gynaecology</option>
-                <option value="Paediatrics">Paediatrics</option>
-              </optgroup>
-              <optgroup label="Allied Clinical Subjects">
-                <option value="Orthopaedics">Orthopaedics</option>
-                <option value="Ophthalmology">Ophthalmology</option>
-                <option value="ENT">ENT</option>
-                <option value="Psychiatry">Psychiatry</option>
-                <option value="Dermatology">Dermatology</option>
-                <option value="Radiology">Radiology</option>
-                <option value="Anaesthesia">Anaesthesia</option>
-                <option value="Emergency Medicine">Emergency Medicine</option>
-                <option value="Dentistry">Dentistry</option>
-              </optgroup>
-              <option value="Mixed">Mixed</option>
-            </select>
-          </div>
+
           <div id="json-preview" class="preview-box"></div>
           <div id="upload-status" class="upload-status"></div>
           <div style="display:flex;gap:10px;margin-top:16px;">
@@ -687,6 +771,14 @@ const db = firebase.database();
 
 /* ── Admin password — change this ── */
 const ADMIN_PASSWORD = 'ceemedicoadmin2026';
+const SUBJECT_OPTIONS = [
+  'Anatomy','Physiology','Biochemistry','Pathology',
+  'Pharmacology','Microbiology','Forensic Medicine','Community Medicine',
+  'Internal Medicine','General Surgery','Obs & Gynaecology','Paediatrics',
+  'Orthopaedics','Ophthalmology','ENT','Psychiatry',
+  'Dermatology','Radiology','Anaesthesia','Emergency Medicine',
+  'Dentistry','Mixed'
+];
 
 /* ── Helpers ── */
 const $ = id => document.getElementById(id);
@@ -1069,42 +1161,214 @@ $('export-all-csv').addEventListener('click',()=>{
 
 document.addEventListener('click',e=>{ if(!e.target.closest('.dropdown-wrap')) document.querySelectorAll('.dropdown-menu').forEach(m=>m.classList.remove('open')); });
 
-/* ── Upload ── */
-let selectedFile=null;
-const dropZone=$('drop-zone');
+/* ── Bulk & Single Upload ── */
+let stagedFiles = []; // [{ id, fileName, sizeKB, setName, subject, questions, error, uploaded }]
+const dropZone = $('drop-zone');
+
 document.querySelectorAll('.tab-btn').forEach(btn=>{
   btn.addEventListener('click',()=>{
     document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
     document.querySelectorAll('.upload-tab-content').forEach(c=>c.classList.remove('active'));
-    btn.classList.add('active'); $(btn.dataset.utab).classList.add('active');
+    btn.classList.add('active');
+    $(btn.dataset.utab).classList.add('active');
+    $('json-preview').className='preview-box';
+    $('upload-status').className='upload-status';
+    updateUploadBtnLabel();
   });
 });
+
 dropZone.addEventListener('click',()=>$('json-file-input').click());
 dropZone.addEventListener('dragover',e=>{e.preventDefault();dropZone.classList.add('dragover');});
 dropZone.addEventListener('dragleave',()=>dropZone.classList.remove('dragover'));
-dropZone.addEventListener('drop',e=>{e.preventDefault();dropZone.classList.remove('dragover');if(e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]);});
-$('json-file-input').addEventListener('change',()=>{ if($('json-file-input').files[0]) handleFile($('json-file-input').files[0]); });
+dropZone.addEventListener('drop',e=>{
+  e.preventDefault();
+  dropZone.classList.remove('dragover');
+  if(e.dataTransfer.files && e.dataTransfer.files.length) handleFiles(e.dataTransfer.files);
+});
+$('json-file-input').addEventListener('change',()=>{
+  if($('json-file-input').files && $('json-file-input').files.length) {
+    handleFiles($('json-file-input').files);
+    $('json-file-input').value='';
+  }
+});
 
-function handleFile(file){
-  if(!file.name.endsWith('.json')){toast('Please select a .json file','error');return;}
-  selectedFile=file;
-  dropZone.querySelector('p').innerHTML=`<strong>${file.name}</strong> (${(file.size/1024).toFixed(1)} KB) ready`;
-  dropZone.querySelector('i').className='fas fa-check-circle';
-  dropZone.style.borderColor='var(--success)';
+function formatDefaultSetName(fileName) {
+  return fileName
+    .replace(/\.json$/i, '')
+    .replace(/[_-]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
-function getJsonContent(){
+function matchSubjectOption(rawSub) {
+  if (!rawSub) return '';
+  const match = SUBJECT_OPTIONS.find(s => s.toLowerCase() === String(rawSub).trim().toLowerCase());
+  return match || '';
+}
+
+function readFileAsText(file) {
   return new Promise((res,rej)=>{
-    const active=document.querySelector('.tab-btn.active').dataset.utab;
-    if(active==='utab-file'){
-      if(!selectedFile){rej(new Error('No file selected'));return;}
-      const r=new FileReader(); r.onload=e=>res(e.target.result); r.onerror=()=>rej(new Error('Read failed')); r.readAsText(selectedFile);
-    } else {
-      const text=$('json-paste').value.trim();
-      if(!text){rej(new Error('No JSON pasted'));return;}
-      res(text);
-    }
+    const r=new FileReader();
+    r.onload=e=>res(e.target.result);
+    r.onerror=()=>rej(new Error('Read failed'));
+    r.readAsText(file);
   });
+}
+
+async function handleFiles(fileList) {
+  const files = Array.from(fileList);
+  let ignored = 0;
+
+  for (const file of files) {
+    if (!file.name.toLowerCase().endsWith('.json')) {
+      ignored++;
+      continue;
+    }
+    const id = 'f_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
+    try {
+      const text = await readFileAsText(file);
+      const { questions, meta } = parseAndValidate(text);
+      stagedFiles.push({
+        id,
+        fileName: file.name,
+        sizeKB: (file.size / 1024).toFixed(1),
+        setName: meta.name ? String(meta.name).trim() : formatDefaultSetName(file.name),
+        subject: matchSubjectOption(meta.subject),
+        questions,
+        error: null,
+        uploaded: false
+      });
+    } catch (err) {
+      stagedFiles.push({
+        id,
+        fileName: file.name,
+        sizeKB: (file.size / 1024).toFixed(1),
+        setName: formatDefaultSetName(file.name),
+        subject: '',
+        questions: [],
+        error: err.message,
+        uploaded: false
+      });
+    }
+  }
+
+  if (ignored > 0) toast(`Skipped ${ignored} non-JSON file(s)`, 'warning');
+  renderBulkQueue();
+}
+
+function renderBulkQueue() {
+  const wrap = $('bulk-queue-wrap');
+  const list = $('bulk-queue-list');
+
+  if (!stagedFiles.length) {
+    wrap.style.display = 'none';
+    dropZone.querySelector('p').innerHTML = '<strong>Click to browse</strong> or drag &amp; drop one or multiple <code>.json</code> files';
+    dropZone.querySelector('i').className = 'fas fa-cloud-upload-alt';
+    dropZone.style.borderColor = '';
+    updateUploadBtnLabel();
+    return;
+  }
+
+  wrap.style.display = 'block';
+  const totalQs = stagedFiles.reduce((acc, f) => acc + (f.error ? 0 : f.questions.length), 0);
+
+  dropZone.querySelector('p').innerHTML = `<strong>${stagedFiles.length} file(s) staged</strong> (${totalQs} total questions) — drop more to add`;
+  dropZone.querySelector('i').className = 'fas fa-layer-group';
+  dropZone.style.borderColor = 'var(--primary)';
+
+  $('bulk-queue-count').textContent = `${stagedFiles.length} file(s) queued · ${totalQs} questions`;
+  list.innerHTML = '';
+
+  stagedFiles.forEach((item, idx) => {
+    const div = document.createElement('div');
+    div.className = `bulk-item ${item.error ? 'invalid' : ''} ${item.uploaded ? 'uploaded' : ''}`;
+
+    const subjectOptsHtml = SUBJECT_OPTIONS.map(sub =>
+      `<option value="${sub}" ${item.subject === sub ? 'selected' : ''}>${sub}</option>`
+    ).join('');
+
+    const badgeHtml = item.error
+      ? `<span class="badge badge-danger">Invalid JSON</span>`
+      : item.uploaded
+        ? `<span class="badge badge-green"><i class="fas fa-check"></i> Uploaded</span>`
+        : `<span class="badge badge-green">${item.questions.length} Qs</span>`;
+
+    div.innerHTML = `
+      <div class="bulk-item-top">
+        <div class="bulk-item-file" title="${escHtml(item.fileName)}">
+          <span style="color:var(--primary);">#${idx + 1}</span>
+          <i class="fas fa-file-code" style="color:var(--text-muted);"></i>
+          <span>${escHtml(item.fileName)}</span>
+          <span style="color:var(--text-muted);font-weight:600;">(${item.sizeKB} KB)</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+          ${badgeHtml}
+          <button type="button" class="btn-icon btn-icon-danger" style="width:26px;height:26px;font-size:.75rem;" title="Remove file" onclick="removeStagedFile('${item.id}')">
+            <i class="fas fa-times"></i>
+          </button>
+        </div>
+      </div>
+      ${item.error ? `<div class="bulk-item-error"><i class="fas fa-exclamation-triangle"></i> ${escHtml(item.error)}</div>` : `
+      <div class="bulk-item-fields">
+        <div class="form-group">
+          <label>Set Name <span style="color:var(--danger)">*</span></label>
+          <input type="text" value="${escHtml(item.setName)}" placeholder="Enter Set Name…" oninput="updateStagedField('${item.id}', 'setName', this.value)" ${item.uploaded ? 'disabled' : ''}>
+        </div>
+        <div class="form-group">
+          <label>Subject</label>
+          <select onchange="updateStagedField('${item.id}', 'subject', this.value)" ${item.uploaded ? 'disabled' : ''}>
+            <option value="">— Select Subject —</option>
+            ${subjectOptsHtml}
+          </select>
+        </div>
+      </div>
+      `}
+    `;
+    list.appendChild(div);
+  });
+
+  updateUploadBtnLabel();
+}
+
+function updateStagedField(id, field, val) {
+  const item = stagedFiles.find(f => f.id === id);
+  if (item) item[field] = val;
+}
+
+function removeStagedFile(id) {
+  stagedFiles = stagedFiles.filter(f => f.id !== id);
+  renderBulkQueue();
+}
+
+$('btn-clear-queue').addEventListener('click', () => {
+  stagedFiles = [];
+  $('json-preview').className = 'preview-box';
+  $('upload-status').className = 'upload-status';
+  renderBulkQueue();
+});
+
+$('bulk-apply-subject').addEventListener('change', function() {
+  const chosen = this.value;
+  if (!chosen) return;
+  stagedFiles.forEach(item => {
+    if (!item.error && !item.uploaded) item.subject = chosen;
+  });
+  renderBulkQueue();
+  toast(`Applied "${chosen}" to all queued sets`, 'info');
+  this.value = '';
+});
+
+function updateUploadBtnLabel() {
+  const activeTab = document.querySelector('.tab-btn.active').dataset.utab;
+  const btn = $('btn-upload');
+  if (activeTab === 'utab-file') {
+    const pendingCount = stagedFiles.filter(f => !f.error && !f.uploaded).length;
+    btn.innerHTML = pendingCount > 1
+      ? `<i class="fas fa-cloud-upload-alt"></i> Upload All ${pendingCount} Sets to Firebase`
+      : `<i class="fas fa-cloud-upload-alt"></i> Upload to Firebase`;
+  } else {
+    btn.innerHTML = `<i class="fas fa-cloud-upload-alt"></i> Upload to Firebase`;
+  }
 }
 
 function parseAndValidate(text){
@@ -1113,7 +1377,7 @@ function parseAndValidate(text){
   let questions,meta={};
   if(Array.isArray(parsed)) questions=parsed;
   else if(parsed&&Array.isArray(parsed.questions)){questions=parsed.questions;meta={name:parsed.name,subject:parsed.subject};}
-  else if(parsed&&typeof parsed==='object'){const vals=Object.values(parsed);if(vals.every(v=>v.question))questions=vals;else throw new Error('Unrecognized JSON format');}
+  else if(parsed&&typeof parsed==='object'){const vals=Object.values(parsed);if(vals.every(v=>v&&v.question))questions=vals;else throw new Error('Unrecognized JSON format');}
   else throw new Error('Unrecognized JSON format');
   if(!questions.length) throw new Error('No questions found');
   questions.forEach((q,i)=>{
@@ -1127,21 +1391,119 @@ function parseAndValidate(text){
 function setUploadStatus(msg,type){const el=$('upload-status');el.textContent=msg;el.className=`upload-status ${type} show`;}
 
 $('btn-preview-json').addEventListener('click', async()=>{
+  const active = document.querySelector('.tab-btn.active').dataset.utab;
+  const box = $('json-preview');
+
+  if (active === 'utab-file') {
+    if (!stagedFiles.length) {
+      box.className = 'preview-box';
+      setUploadStatus('Please select one or more JSON files first.', 'error');
+      return;
+    }
+    const lines = stagedFiles.map((f, i) => {
+      if (f.error) return `#${i+1} [ERROR] ${f.fileName}: ${f.error}`;
+      const sampleQ = f.questions[0] ? ` | Q1: ${f.questions[0].question.slice(0, 50)}…` : '';
+      return `#${i+1} [OK] Set: "${f.setName || '(MISSING SET NAME)'}" | Subject: ${f.subject || '(none)'} | ${f.questions.length} Qs${sampleQ}`;
+    });
+    const invalidCount = stagedFiles.filter(f => f.error).length;
+    box.textContent = lines.join('\n');
+    box.className = 'preview-box show';
+    if (invalidCount) {
+      setUploadStatus(`Preview: ${stagedFiles.length - invalidCount} valid, ${invalidCount} invalid file(s).`, 'error');
+    } else {
+      setUploadStatus(`Preview OK — ${stagedFiles.length} file(s) ready for bulk upload.`, 'success');
+    }
+    return;
+  }
+
   try{
-    const text=await getJsonContent();
+    const text = $('json-paste').value.trim();
+    if (!text) throw new Error('No JSON pasted');
     const{questions,meta}=parseAndValidate(text);
-    const box=$('json-preview');
     box.textContent=`✅ ${questions.length} questions\nName: ${meta.name||'(not set)'}\nSubject: ${meta.subject||'(not set)'}\n\nQ1: ${questions[0].question}\nOptions: ${questions[0].options.join(' | ')}\nCorrect: ${questions[0].options[questions[0].correct]}`;
     box.className='preview-box show'; setUploadStatus(`Preview OK — ${questions.length} questions, no errors.`,'success');
   }catch(err){$('json-preview').className='preview-box'; setUploadStatus('Error: '+err.message,'error');}
 });
 
 $('btn-upload').addEventListener('click', async()=>{
+  const active = document.querySelector('.tab-btn.active').dataset.utab;
+
+  /* ── BULK / MULTI-FILE UPLOAD ── */
+  if (active === 'utab-file') {
+    if (!stagedFiles.length) {
+      setUploadStatus('Please select at least one JSON file.', 'error');
+      return;
+    }
+    const invalidFiles = stagedFiles.filter(f => f.error);
+    if (invalidFiles.length) {
+      setUploadStatus(`Remove or fix ${invalidFiles.length} invalid JSON file(s) before uploading.`, 'error');
+      return;
+    }
+    const pending = stagedFiles.filter(f => !f.uploaded);
+    if (!pending.length) {
+      setUploadStatus('All queued files have already been uploaded.', 'info');
+      return;
+    }
+    const missingName = pending.find(f => !f.setName || !f.setName.trim());
+    if (missingName) {
+      setUploadStatus(`Set Name * is required for "${missingName.fileName}".`, 'error');
+      return;
+    }
+
+    $('btn-upload').disabled = true;
+    let uploadedCount = 0;
+    let totalQsUploaded = 0;
+
+    try {
+      for (let i = 0; i < pending.length; i++) {
+        const item = pending[i];
+        const cleanName = item.setName.trim();
+        setUploadStatus(`Uploading (${i + 1}/${pending.length}): "${cleanName}"…`, 'info');
+
+        const key = `${slugify(cleanName)}_${Date.now()}_${i}`;
+        const payload = {
+          name: cleanName,
+          subject: item.subject || '',
+          uploadedAt: new Date().toISOString(),
+          questions: item.questions
+        };
+        await db.ref('neetpg_mcq_sets/' + key).set(payload);
+        allSets[key] = payload;
+        item.uploaded = true;
+        uploadedCount++;
+        totalQsUploaded += item.questions.length;
+        renderBulkQueue();
+      }
+
+      setUploadStatus(`✅ Successfully uploaded ${uploadedCount} set(s) (${totalQsUploaded} total questions)!`, 'success');
+      toast(`Uploaded ${uploadedCount} set(s)!`, 'success');
+      renderSetsGrid(Object.entries(allSets));
+      updateStats();
+
+      setTimeout(() => {
+        if (stagedFiles.every(f => f.uploaded)) {
+          stagedFiles = [];
+          $('json-preview').className = 'preview-box';
+          renderBulkQueue();
+        }
+      }, 1800);
+    } catch (err) {
+      setUploadStatus(`Uploaded ${uploadedCount}/${pending.length}. Error: ${err.message}`, 'error');
+      toast('Bulk upload interrupted: ' + err.message, 'error');
+    }
+
+    $('btn-upload').disabled = false;
+    updateUploadBtnLabel();
+    return;
+  }
+
+  /* ── PASTE JSON SINGLE UPLOAD ── */
   const name=$('set-name-input').value.trim();
   if(!name){setUploadStatus('Set name required','error');$('set-name-input').focus();return;}
   $('btn-upload').disabled=true; setUploadStatus('Uploading…','info');
   try{
-    const text=await getJsonContent();
+    const text = $('json-paste').value.trim();
+    if (!text) throw new Error('No JSON pasted');
     const{questions,meta}=parseAndValidate(text);
     const key=slugify(name)+'_'+Date.now();
     const payload={name,subject:$('set-subject-input').value||meta.subject||'',uploadedAt:new Date().toISOString(),questions};
@@ -1149,12 +1511,9 @@ $('btn-upload').addEventListener('click', async()=>{
     allSets[key]=payload;
     setUploadStatus(`✅ Uploaded "${name}" — ${questions.length} questions saved!`,'success');
     toast('Set uploaded!','success');
-    selectedFile=null; $('json-file-input').value=''; $('json-paste').value='';
+    $('json-paste').value='';
     $('set-name-input').value=''; $('set-subject-input').value='';
     $('json-preview').className='preview-box';
-    dropZone.querySelector('p').innerHTML='<strong>Click to browse</strong> or drag &amp; drop';
-    dropZone.querySelector('i').className='fas fa-cloud-upload-alt';
-    dropZone.style.borderColor='';
     renderSetsGrid(Object.entries(allSets)); updateStats();
   }catch(err){setUploadStatus('Error: '+err.message,'error'); toast('Upload failed: '+err.message,'error');}
   $('btn-upload').disabled=false;
