@@ -135,6 +135,7 @@
   .badge-green { background: var(--success-lt); color: #1a7a40; }
   .badge-yellow { background: var(--warning-lt); color: #7a5a00; }
   .badge-purple { background: var(--purple-lt); color: #5a2a7a; }
+  .badge-danger { background: var(--danger-lt); color: #a91f1f; }
 
   .btn-icon { width: 34px; height: 34px; border: none; border-radius: var(--radius-sm); display: flex; align-items: center; justify-content: center; font-size: .82rem; cursor: pointer; transition: var(--transition); }
   .btn-icon-danger { background: var(--danger-lt); color: var(--danger); }
@@ -176,13 +177,44 @@
   .option-input.correct-option { border-color: var(--success); background: var(--success-lt); }
   .q-save-btn { margin-top: 14px; }
 
-  /* ── Upload area ── */
+  /* ── Upload area & Bulk Queue ── */
   .drop-zone { border: 2px dashed var(--border); border-radius: var(--radius); padding: 28px; text-align: center; cursor: pointer; transition: var(--transition); margin-bottom: 16px; background: #fafbfc; }
   .drop-zone:hover, .drop-zone.dragover { border-color: var(--primary); background: var(--primary-lt); }
   .drop-zone i { font-size: 2rem; color: var(--text-muted); margin-bottom: 10px; display: block; }
   .drop-zone p { color: var(--text-muted); font-size: .88rem; }
   .drop-zone strong { color: var(--primary); }
   .drop-zone input[type=file] { display: none; }
+
+  .bulk-queue-header {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 10px; flex-wrap: wrap; margin-bottom: 12px;
+    padding: 10px 14px; background: var(--bg); border-radius: var(--radius-sm);
+  }
+  .bulk-queue-list {
+    display: flex; flex-direction: column; gap: 12px;
+    max-height: 440px; overflow-y: auto; padding-right: 4px; margin-bottom: 12px;
+  }
+  .bulk-item {
+    background: #fafbfc; border: 1.5px solid var(--border); border-radius: var(--radius);
+    padding: 14px; transition: var(--transition);
+  }
+  .bulk-item.invalid { border-color: var(--danger); background: #fff8f8; }
+  .bulk-item.uploaded { border-color: var(--success); background: #f4fdf7; }
+  .bulk-item-top {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 8px; margin-bottom: 10px; padding-bottom: 8px; border-bottom: 1px solid var(--border);
+  }
+  .bulk-item-file {
+    font-size: .8rem; font-weight: 800; color: var(--secondary);
+    display: flex; align-items: center; gap: 6px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .bulk-item-fields {
+    display: grid; grid-template-columns: 1.4fr 1fr; gap: 10px;
+  }
+  .bulk-item-fields .form-group { margin-bottom: 0; }
+  .bulk-item-fields label { font-size: .7rem; margin-bottom: 4px; }
+  .bulk-item-fields input, .bulk-item-fields select { padding: 8px 10px; font-size: .86rem; background: var(--white); }
+  .bulk-item-error { font-size: .78rem; color: var(--danger); font-weight: 700; margin-top: 6px; }
 
   .tab-row { display: flex; gap: 4px; margin-bottom: 20px; background: #f0f4f8; padding: 4px; border-radius: var(--radius-sm); }
   .tab-btn { flex: 1; padding: 8px 12px; border: none; border-radius: 5px; font-family: var(--font-body); font-size: .83rem; font-weight: 700; cursor: pointer; background: transparent; color: var(--text-muted); transition: var(--transition); }
@@ -196,7 +228,7 @@
   .upload-status.error { background: var(--danger-lt); color: #a91f1f; }
   .upload-status.info { background: var(--primary-lt); color: var(--primary-dk); }
 
-  .preview-box { background: #f8f9fa; border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 14px; font-size: .78rem; font-family: 'Courier New', monospace; color: var(--text-md); max-height: 160px; overflow-y: auto; margin-top: 10px; display: none; }
+  .preview-box { background: #f8f9fa; border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 14px; font-size: .78rem; font-family: 'Courier New', monospace; color: var(--text-md); max-height: 180px; overflow-y: auto; margin-top: 10px; display: none; white-space: pre-wrap; }
   .preview-box.show { display: block; }
 
   /* ── Modal overlay ── */
@@ -271,10 +303,12 @@
 
   @media (max-width: 900px) {
     .stats-bar { grid-template-columns: repeat(2, 1fr); }
+    .upload-grid { grid-template-columns: 1fr !important; }
   }
   @media (max-width: 640px) {
     .stats-bar { grid-template-columns: repeat(2, 1fr); gap: 10px; }
     .options-grid { grid-template-columns: 1fr; }
+    .bulk-item-fields { grid-template-columns: 1fr; }
     .nav-tab span { display: none; }
   }
   </style>
@@ -468,47 +502,74 @@
 
     <!-- ══ PANEL: UPLOAD ══ -->
     <div class="nav-panel" id="panel-upload">
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:24px;">
+      <div class="upload-grid" style="display:grid;grid-template-columns:1.25fr 0.75fr;gap:24px;">
         <div class="card">
           <div class="card-header">
-            <div class="card-title"><i class="fas fa-cloud-upload-alt"></i> Upload Question Set</div>
+            <div class="card-title"><i class="fas fa-cloud-upload-alt"></i> Upload Question Set(s)</div>
           </div>
           <div class="tab-row">
-            <button class="tab-btn active" data-utab="utab-file">📁 JSON File</button>
+            <button class="tab-btn active" data-utab="utab-file">📁 Bulk / Single JSON Files</button>
             <button class="tab-btn" data-utab="utab-paste">📋 Paste JSON</button>
           </div>
+
+          <!-- TAB 1: BULK / SINGLE FILE UPLOAD -->
           <div class="upload-tab-content active" id="utab-file">
             <div class="drop-zone" id="drop-zone">
-              <input type="file" id="json-file-input" accept=".json">
+              <input type="file" id="json-file-input" accept=".json" multiple>
               <i class="fas fa-cloud-upload-alt"></i>
-              <p><strong>Click to browse</strong> or drag &amp; drop</p>
-              <p style="font-size:.75rem;margin-top:4px;">Supports array or {name,subject,questions:[]} format</p>
+              <p><strong>Click to browse</strong> or drag &amp; drop one or multiple <code>.json</code> files</p>
+              <p style="font-size:.75rem;margin-top:4px;">Supports bulk upload — assign Set Name &amp; Subject manually per file</p>
+            </div>
+
+            <!-- Staged Files Container -->
+            <div id="bulk-queue-wrap" style="display:none;">
+              <div class="bulk-queue-header">
+                <span id="bulk-queue-count" style="font-size:.83rem;font-weight:800;color:var(--secondary);">0 files queued</span>
+                <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                  <select id="bulk-apply-subject" style="padding:5px 10px;border:1.5px solid var(--border);border-radius:var(--radius-sm);font-size:.78rem;font-family:var(--font-body);outline:none;">
+                    <option value="">Apply Subject to All…</option>
+                    <option value="Zoology">Zoology</option>
+                    <option value="Botany">Botany</option>
+                    <option value="Physics">Physics</option>
+                    <option value="Chemistry">Chemistry</option>
+                    <option value="Medical">Medical</option>
+                    <option value="IOE">IOE</option>
+                    <option value="Demo">Demo</option>
+                    <option value="CEE">CEE</option>
+                  </select>
+                  <button type="button" class="btn btn-light btn-xs" id="btn-clear-queue" title="Clear all files"><i class="fas fa-trash-alt"></i> Clear</button>
+                </div>
+              </div>
+              <div id="bulk-queue-list" class="bulk-queue-list"></div>
             </div>
           </div>
+
+          <!-- TAB 2: PASTE JSON -->
           <div class="upload-tab-content" id="utab-paste">
             <div class="form-group">
               <label>Paste JSON Content</label>
               <textarea id="json-paste" rows="7" placeholder='[{"question":"...","options":["A","B","C","D"],"correct":0}]' style="font-family:monospace;font-size:.8rem;"></textarea>
             </div>
+            <div class="form-group">
+              <label>Set Name <span style="color:var(--danger)">*</span></label>
+              <input type="text" id="set-name-input" placeholder="e.g. Zoology Set 1 — Cell Biology">
+            </div>
+            <div class="form-group">
+              <label>Subject</label>
+              <select id="set-subject-input">
+                <option value="">— Select —</option>
+                <option value="Zoology">Zoology</option>
+                <option value="Botany">Botany</option>
+                <option value="Physics">Physics</option>
+                <option value="Chemistry">Chemistry</option>
+                <option value="Medical">Medical</option>
+                <option value="IOE">IOE</option>
+                <option value="Demo">Demo</option>
+                <option value="CEE">CEE</option>
+              </select>
+            </div>
           </div>
-          <div class="form-group">
-            <label>Set Name <span style="color:var(--danger)">*</span></label>
-            <input type="text" id="set-name-input" placeholder="e.g. Zoology Set 1 — Cell Biology">
-          </div>
-          <div class="form-group">
-            <label>Subject</label>
-            <select id="set-subject-input">
-              <option value="">— Select —</option>
-              <option value="Zoology">Zoology</option>
-              <option value="Botany">Botany</option>
-              <option value="Physics">Physics</option>
-              <option value="Chemistry">Chemistry</option>
-              <option value="Medical">Medical</option>
-              <option value="IOE">IOE</option>
-              <option value="Demo">Demo</option>
-              <option value="CEE">CEE</option>
-            </select>
-          </div>
+
           <div id="json-preview" class="preview-box"></div>
           <div id="upload-status" class="upload-status"></div>
           <div style="display:flex;gap:10px;margin-top:16px;">
@@ -571,751 +632,4 @@
           </div>
           <div>
             <h3 style="font-family:var(--font-display);color:var(--secondary);font-size:.95rem;margin-bottom:10px;">Admin Controls Reference</h3>
-            <ul style="font-size:.85rem;color:var(--text-md);line-height:2;list-style:none;padding:0;">
-              <li><i class="fas fa-pencil-alt" style="color:var(--primary);width:20px;"></i> Open set in Question Editor</li>
-              <li><i class="fas fa-download" style="color:var(--success);width:20px;"></i> Export set as JSON or CSV</li>
-              <li><i class="fas fa-trash" style="color:var(--danger);width:20px;"></i> Permanently delete set</li>
-              <li><i class="fas fa-copy" style="color:var(--text-muted);width:20px;"></i> Copy Firebase key</li>
-              <li><i class="fas fa-plus-circle" style="color:var(--success);width:20px;"></i> Add question inside editor</li>
-              <li><i class="fas fa-check" style="color:var(--success);width:20px;"></i> Save individual question</li>
-              <li><i class="fas fa-cloud-upload-alt" style="color:var(--primary);width:20px;"></i> Push all edits to Firebase</li>
-              <li><i class="fas fa-times" style="color:var(--danger);width:20px;"></i> Delete a question</li>
-            </ul>
-          </div>
-        </div>
-      </div>
-    </div>
-
-  </div><!-- /admin-panel -->
-</div>
-</main>
-
-<!-- ══ RENAME / DELETE MODAL ══ -->
-<div class="modal-overlay" id="modal-rename">
-  <div class="modal">
-    <div class="modal-header">
-      <span class="modal-title">Rename Set</span>
-      <button class="btn-close-modal" onclick="closeModal('modal-rename')"><i class="fas fa-times"></i></button>
-    </div>
-    <div class="modal-body">
-      <div class="form-group">
-        <label>Set Name</label>
-        <input type="text" id="rename-name-input">
-      </div>
-      <div class="form-group">
-        <label>Subject</label>
-        <select id="rename-subject-input">
-          <option value="">— Select —</option>
-          <option value="Zoology">Zoology</option>
-          <option value="Botany">Botany</option>
-          <option value="Physics">Physics</option>
-          <option value="Chemistry">Chemistry</option>
-          <option value="Medical">Medical</option>
-          <option value="IOE">IOE</option>
-          <option value="Demo">Demo</option>
-          <option value="CEE">CEE</option>
-        </select>
-      </div>
-    </div>
-    <div class="modal-footer">
-      <button class="btn btn-light btn-sm" onclick="closeModal('modal-rename')">Cancel</button>
-      <button class="btn btn-primary btn-sm" id="btn-confirm-rename"><i class="fas fa-save"></i> Save</button>
-    </div>
-  </div>
-</div>
-
-<div class="toast" id="toast" role="alert"></div>
-
-<!-- Firebase SDKs -->
-<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-database-compat.js"></script>
-
-<script>
-/* ════════════════════════════════
-   FIREBASE CONFIG
-════════════════════════════════ */
-const firebaseConfig = {
-  apiKey: "AIzaSyDD5xBrSkX_YXzSnsKxjW8-K6W4rBfV3rg",
-  authDomain: "chapter-wise-backup.firebaseapp.com",
-  databaseURL: "https://chapter-wise-backup-default-rtdb.asia-southeast1.firebasedatabase.app",
-  projectId: "chapter-wise-backup",
-  storageBucket: "chapter-wise-backup.firebasestorage.app",
-  messagingSenderId: "864698641587",
-  appId: "1:864698641587:web:d0b550579c6eb7709ed4c6"
-};
-firebase.initializeApp(firebaseConfig);
-const db = firebase.database();
-
-/* ════════════════════════════════
-   CONFIG — CHANGE PASSWORD
-════════════════════════════════ */
-const ADMIN_PASSWORD = 'ceemedicoadmin2025';
-
-/* ════════════════════════════════
-   HELPERS
-════════════════════════════════ */
-const $  = id => document.getElementById(id);
-let toastTimer;
-function toast(msg, type='info') {
-  const el = $('toast');
-  el.textContent = msg;
-  el.className = `toast toast-${type} show`;
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.classList.remove('show'), 3500);
-}
-function slugify(s) {
-  return s.toLowerCase().trim().replace(/[^a-z0-9]+/g,'_').replace(/^_+|_+$/g,'');
-}
-function setEditorStatus(msg, type) {
-  const el = $('editor-save-status');
-  el.textContent = msg;
-  el.className = `upload-status ${type} show`;
-  if (type === 'success') setTimeout(() => el.className='upload-status', 3000);
-}
-function openModal(id) { $(id).classList.add('open'); }
-function closeModal(id) { $(id).classList.remove('open'); }
-
-/* ════════════════════════════════
-   LOGIN
-════════════════════════════════ */
-let isLoggedIn = sessionStorage.getItem('cee_admin') === '1';
-if (isLoggedIn) showPanel();
-
-$('btn-login').addEventListener('click', () => {
-  const pw = $('admin-pass').value;
-  if (pw === ADMIN_PASSWORD) {
-    sessionStorage.setItem('cee_admin','1');
-    showPanel();
-  } else {
-    $('login-error').textContent = 'Incorrect password.';
-    $('login-error').className = 'upload-status error show';
-    $('admin-pass').value = '';
-    $('admin-pass').focus();
-  }
-});
-$('admin-pass').addEventListener('keydown', e => { if (e.key==='Enter') $('btn-login').click(); });
-$('btn-admin-logout').addEventListener('click', () => { sessionStorage.removeItem('cee_admin'); location.reload(); });
-
-function showPanel() {
-  $('login-wall').style.display = 'none';
-  $('admin-panel').style.display = 'block';
-  $('btn-admin-logout').style.display = 'inline-flex';
-  loadSets();
-}
-
-/* ════════════════════════════════
-   NAV TABS
-════════════════════════════════ */
-document.querySelectorAll('.nav-tab').forEach(btn => {
-  btn.addEventListener('click', () => {
-    document.querySelectorAll('.nav-tab').forEach(b=>b.classList.remove('active'));
-    document.querySelectorAll('.nav-panel').forEach(p=>p.classList.remove('active'));
-    btn.classList.add('active');
-    $(btn.dataset.panel).classList.add('active');
-  });
-});
-
-/* ════════════════════════════════
-   STATE
-════════════════════════════════ */
-let allSets = {};       // {firebaseKey: {name,subject,questions,uploadedAt}}
-let currentKey = null;  // key of set being edited
-let editQuestions = []; // working copy
-let unsaved = false;
-
-/* ════════════════════════════════
-   LOAD SETS
-════════════════════════════════ */
-function loadSets() {
-  $('sets-loading').style.display = 'block';
-  $('sets-grid').style.display = 'none';
-  $('sets-empty').style.display = 'none';
-
-  db.ref('mcq_sets').once('value').then(snap => {
-    $('sets-loading').style.display = 'none';
-    allSets = snap.val() || {};
-    const entries = Object.entries(allSets);
-
-    if (!entries.length) { $('sets-empty').style.display = 'block'; updateStats(); return; }
-
-    // Populate subject filter
-    const subjects = [...new Set(entries.map(([,v])=>v.subject).filter(Boolean))];
-    const sf = $('sets-subject-filter');
-    sf.innerHTML = '<option value="">All Subjects</option>';
-    subjects.forEach(s => { const o=document.createElement('option'); o.value=s; o.textContent=s; sf.appendChild(o); });
-
-    renderSetsGrid(entries);
-    updateStats();
-  }).catch(err => {
-    $('sets-loading').style.display = 'none';
-    toast('Load failed: '+err.message,'error');
-  });
-}
-
-function getQs(val) {
-  if (!val.questions) return [];
-  return Array.isArray(val.questions) ? val.questions : Object.values(val.questions);
-}
-
-function renderSetsGrid(entries) {
-  const grid = $('sets-grid');
-  grid.innerHTML = '';
-  const search = $('sets-search').value.toLowerCase();
-  const subFilter = $('sets-subject-filter').value;
-
-  const filtered = entries.filter(([,v]) => {
-    const nameOk = !search || (v.name||'').toLowerCase().includes(search);
-    const subOk  = !subFilter || v.subject === subFilter;
-    return nameOk && subOk;
-  });
-
-  if (!filtered.length) {
-    grid.innerHTML = '<div class="empty-state"><i class="fas fa-search"></i><p>No sets match your filter.</p></div>';
-    grid.style.display = 'block';
-    return;
-  }
-
-  const icons = {Zoology:'🦠',Botany:'🌿',Physics:'⚛️',Chemistry:'🧪',Medical:'🩺',IOE:'⚙️',Demo:'🎓',CEE:'📚','':'📄'};
-
-  filtered.forEach(([key,val]) => {
-    const qs = getQs(val);
-    const div = document.createElement('div');
-    div.className = 'set-row';
-    div.dataset.sub = val.subject||'';
-    div.innerHTML = `
-      <div class="set-row-icon">${icons[val.subject||'']||'📄'}</div>
-      <div class="set-row-body">
-        <div class="set-row-name">${val.name||key}</div>
-        <div class="set-row-meta">
-          ${val.subject?`<span class="badge badge-blue">${val.subject}</span> `:''}
-          <span class="badge badge-green">${qs.length} questions</span>
-          ${val.uploadedAt?` · ${new Date(val.uploadedAt).toLocaleDateString()}` : ''}
-        </div>
-      </div>
-      <div class="set-row-actions">
-        <button class="btn-icon btn-icon-primary" title="Edit questions" onclick="openEditor('${key}');event.stopPropagation()"><i class="fas fa-pencil-alt"></i></button>
-        <button class="btn-icon btn-icon-warning" title="Rename / change subject" onclick="openRenameModal('${key}');event.stopPropagation()"><i class="fas fa-tag"></i></button>
-        <button class="btn-icon btn-icon-success" title="Export JSON" onclick="exportSet('${key}','json');event.stopPropagation()"><i class="fas fa-download"></i></button>
-        <button class="btn-icon btn-icon-danger" title="Delete set" onclick="deleteSet('${key}','${(val.name||key).replace(/'/g,"\\'")}');event.stopPropagation()"><i class="fas fa-trash"></i></button>
-      </div>
-    `;
-    div.addEventListener('click', () => openEditor(key));
-    grid.appendChild(div);
-  });
-
-  grid.style.display = 'flex';
-}
-
-function updateStats() {
-  const entries = Object.entries(allSets);
-  const totalQ = entries.reduce((s,[,v])=>s+getQs(v).length,0);
-  const subjects = new Set(entries.map(([,v])=>v.subject).filter(Boolean));
-  $('stat-total').textContent = entries.length;
-  $('stat-questions').textContent = totalQ;
-  $('stat-subjects').textContent = subjects.size;
-}
-
-$('sets-search').addEventListener('input', () => renderSetsGrid(Object.entries(allSets)));
-$('sets-subject-filter').addEventListener('change', () => renderSetsGrid(Object.entries(allSets)));
-$('btn-refresh').addEventListener('click', loadSets);
-
-/* ════════════════════════════════
-   DELETE SET
-════════════════════════════════ */
-function deleteSet(key, name) {
-  if (!confirm(`Delete "${name}"? This cannot be undone.`)) return;
-  db.ref('mcq_sets/'+key).remove().then(() => {
-    toast(`Deleted "${name}"`, 'success');
-    if (currentKey===key) { currentKey=null; $('editor-content').style.display='none'; $('editor-empty').style.display='block'; }
-    loadSets();
-  }).catch(err => toast('Delete failed: '+err.message,'error'));
-}
-
-/* ════════════════════════════════
-   RENAME MODAL
-════════════════════════════════ */
-let renameKey = null;
-function openRenameModal(key) {
-  renameKey = key;
-  const val = allSets[key];
-  $('rename-name-input').value = val.name || '';
-  $('rename-subject-input').value = val.subject || '';
-  openModal('modal-rename');
-}
-$('btn-confirm-rename').addEventListener('click', async () => {
-  const name = $('rename-name-input').value.trim();
-  const subject = $('rename-subject-input').value;
-  if (!name) { toast('Name is required','error'); return; }
-  try {
-    await db.ref('mcq_sets/'+renameKey).update({ name, subject });
-    allSets[renameKey].name = name;
-    allSets[renameKey].subject = subject;
-    toast('Set updated','success');
-    closeModal('modal-rename');
-    renderSetsGrid(Object.entries(allSets));
-    updateStats();
-    if (currentKey===renameKey) {
-      $('editor-set-label').textContent = name;
-      $('edit-set-name').value = name;
-      $('edit-set-subject').value = subject;
-    }
-  } catch(err) { toast('Update failed: '+err.message,'error'); }
-});
-
-/* ════════════════════════════════
-   QUESTION EDITOR
-════════════════════════════════ */
-function openEditor(key) {
-  currentKey = key;
-  const val = allSets[key];
-  editQuestions = JSON.parse(JSON.stringify(getQs(val))); // deep copy
-  unsaved = false;
-  $('unsaved-indicator').style.display = 'none';
-
-  $('editor-set-label').textContent = val.name || key;
-  $('edit-set-name').value = val.name || '';
-  $('edit-set-subject').value = val.subject || '';
-
-  $('editor-empty').style.display = 'none';
-  $('editor-content').style.display = 'block';
-
-  // Switch to editor tab
-  document.querySelectorAll('.nav-tab').forEach(b=>b.classList.remove('active'));
-  document.querySelectorAll('.nav-panel').forEach(p=>p.classList.remove('active'));
-  document.querySelector('[data-panel="panel-editor"]').classList.add('active');
-  $('panel-editor').classList.add('active');
-
-  renderQList();
-}
-
-/* ── Render question list ── */
-function renderQList() {
-  const search = ($('q-search').value||'').toLowerCase();
-  const list = $('q-list');
-  list.innerHTML = '';
-
-  const opts = ['A','B','C','D','E'];
-
-  const filtered = search
-    ? editQuestions.map((q,i)=>({q,i})).filter(({q})=>q.question.toLowerCase().includes(search))
-    : editQuestions.map((q,i)=>({q,i}));
-
-  $('q-count-label').textContent = `${filtered.length} / ${editQuestions.length} questions`;
-
-  if (!filtered.length) {
-    list.innerHTML = '<div class="empty-state" style="padding:30px;"><i class="fas fa-search"></i><p>No questions match.</p></div>';
-    return;
-  }
-
-  filtered.forEach(({q,i}) => {
-    const card = document.createElement('div');
-    card.className = 'q-card';
-    card.id = `qcard-${i}`;
-
-    const optionsHtml = q.options.map((o,oi) => `
-      <div class="option-row">
-        <input type="radio" name="correct-${i}" value="${oi}" class="option-radio" ${q.correct===oi?'checked':''} onchange="markUnsaved()">
-        <span class="option-label">${opts[oi]||oi}</span>
-        <input type="text" class="option-input ${q.correct===oi?'correct-option':''}" value="${escHtml(o)}" data-qi="${i}" data-oi="${oi}" onchange="updateOption(${i},${oi},this.value)">
-      </div>
-    `).join('');
-
-    card.innerHTML = `
-      <div class="q-card-head" onclick="toggleQCard(${i})">
-        <div class="q-num">${i+1}</div>
-        <div class="q-text-preview">${escHtml(q.question)}</div>
-        <div class="q-card-actions" onclick="event.stopPropagation()">
-          <button class="btn-icon btn-icon-primary" title="Move up" onclick="moveQ(${i},-1)" ${i===0?'disabled':''}><i class="fas fa-arrow-up"></i></button>
-          <button class="btn-icon btn-icon-primary" title="Move down" onclick="moveQ(${i},1)" ${i===editQuestions.length-1?'disabled':''}><i class="fas fa-arrow-down"></i></button>
-          <button class="btn-icon btn-icon-danger" title="Delete question" onclick="deleteQ(${i})"><i class="fas fa-times"></i></button>
-        </div>
-      </div>
-      <div class="q-card-body" id="qbody-${i}">
-        <div class="form-group">
-          <label>Question Text</label>
-          <textarea rows="3" onchange="updateQText(${i},this.value)" style="font-family:var(--font-body);font-size:.9rem;">${escHtml(q.question)}</textarea>
-        </div>
-        <p style="font-size:.72rem;font-weight:800;color:var(--text-muted);text-transform:uppercase;letter-spacing:.4px;margin-top:4px;margin-bottom:6px;">Options — click radio to mark correct</p>
-        <div class="options-grid">${optionsHtml}</div>
-        <div style="display:flex;gap:8px;margin-top:10px;align-items:center;flex-wrap:wrap;">
-          <button class="btn-icon btn-icon-success" title="Add option" onclick="addOption(${i})"><i class="fas fa-plus"></i></button>
-          ${q.options.length>2?`<button class="btn-icon btn-icon-danger" title="Remove last option" onclick="removeOption(${i})"><i class="fas fa-minus"></i></button>`:''}
-        </div>
-        <div class="form-group" style="margin-top:10px;">
-          <label>Explanation (optional)</label>
-          <textarea rows="2" onchange="updateExplanation(${i},this.value)" style="font-family:var(--font-body);font-size:.88rem;">${escHtml(q.explanation||'')}</textarea>
-        </div>
-        <button class="btn btn-success btn-xs q-save-btn" onclick="saveOneQ(${i})"><i class="fas fa-check"></i> Save this question</button>
-      </div>
-    `;
-
-    // Hook radio change after render
-    card.querySelectorAll(`input[name="correct-${i}"]`).forEach(r => {
-      r.addEventListener('change', () => {
-        editQuestions[i].correct = parseInt(r.value);
-        // update highlighting
-        card.querySelectorAll('.option-input').forEach((inp,oi) => {
-          inp.classList.toggle('correct-option', oi===editQuestions[i].correct);
-        });
-        markUnsaved();
-      });
-    });
-
-    list.appendChild(card);
-  });
-}
-
-function escHtml(s) {
-  if (!s) return '';
-  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
-}
-
-function toggleQCard(i) {
-  const body = $(`qbody-${i}`);
-  if (!body) return;
-  body.classList.toggle('open');
-}
-
-function markUnsaved() {
-  unsaved = true;
-  $('unsaved-indicator').style.display = 'inline-flex';
-}
-
-function updateQText(i, val) {
-  editQuestions[i].question = val;
-  const preview = document.querySelector(`#qcard-${i} .q-text-preview`);
-  if (preview) preview.textContent = val;
-  markUnsaved();
-}
-
-function updateOption(i, oi, val) {
-  editQuestions[i].options[oi] = val;
-  markUnsaved();
-}
-
-function updateExplanation(i, val) {
-  editQuestions[i].explanation = val;
-  markUnsaved();
-}
-
-function addOption(i) {
-  editQuestions[i].options.push('');
-  markUnsaved();
-  renderQList();
-  toggleQCard(i);
-}
-
-function removeOption(i) {
-  const q = editQuestions[i];
-  if (q.options.length <= 2) { toast('Minimum 2 options required','error'); return; }
-  if (q.correct >= q.options.length-1) q.correct = q.options.length-2;
-  q.options.pop();
-  markUnsaved();
-  renderQList();
-  toggleQCard(i);
-}
-
-function deleteQ(i) {
-  if (!confirm(`Delete question ${i+1}? This cannot be undone once saved.`)) return;
-  editQuestions.splice(i, 1);
-  markUnsaved();
-  renderQList();
-  toast('Question removed — save to Firebase to persist','warning');
-}
-
-function moveQ(i, dir) {
-  const j = i + dir;
-  if (j<0 || j>=editQuestions.length) return;
-  [editQuestions[i], editQuestions[j]] = [editQuestions[j], editQuestions[i]];
-  markUnsaved();
-  renderQList();
-}
-
-$('q-search').addEventListener('input', renderQList);
-
-/* ── Save all questions ── */
-$('btn-save-all-qs').addEventListener('click', async () => {
-  if (!currentKey) return;
-  $('btn-save-all-qs').disabled = true;
-  setEditorStatus('Saving to Firebase…','info');
-  try {
-    await db.ref('mcq_sets/'+currentKey+'/questions').set(editQuestions);
-    allSets[currentKey].questions = editQuestions;
-    unsaved = false;
-    $('unsaved-indicator').style.display = 'none';
-    setEditorStatus(`✅ Saved ${editQuestions.length} questions!`, 'success');
-    toast('All questions saved!','success');
-    updateStats();
-  } catch(err) {
-    setEditorStatus('Error: '+err.message,'error');
-    toast('Save failed: '+err.message,'error');
-  }
-  $('btn-save-all-qs').disabled = false;
-});
-
-/* ── Save one question (patch) ── */
-async function saveOneQ(i) {
-  if (!currentKey) return;
-  try {
-    await db.ref('mcq_sets/'+currentKey+'/questions/'+i).set(editQuestions[i]);
-    allSets[currentKey].questions = editQuestions;
-    toast(`Question ${i+1} saved ✓`,'success');
-    markUnsaved(); // still mark full set as potentially different
-  } catch(err) {
-    toast('Save failed: '+err.message,'error');
-  }
-}
-
-/* ── Save set metadata ── */
-$('btn-save-meta').addEventListener('click', async () => {
-  if (!currentKey) return;
-  const name = $('edit-set-name').value.trim();
-  const subject = $('edit-set-subject').value;
-  if (!name) { toast('Name required','error'); return; }
-  try {
-    await db.ref('mcq_sets/'+currentKey).update({ name, subject });
-    allSets[currentKey].name = name;
-    allSets[currentKey].subject = subject;
-    $('editor-set-label').textContent = name;
-    toast('Set info saved','success');
-    renderSetsGrid(Object.entries(allSets));
-  } catch(err) { toast('Error: '+err.message,'error'); }
-});
-
-/* ── Add question ── */
-$('btn-add-question').addEventListener('click', () => {
-  $('add-q-form').style.display = 'block';
-  $('new-q-text').focus();
-});
-$('btn-cancel-add-q').addEventListener('click', () => {
-  $('add-q-form').style.display = 'none';
-  resetAddForm();
-});
-
-$('btn-confirm-add-q').addEventListener('click', () => {
-  const text = $('new-q-text').value.trim();
-  if (!text) { toast('Question text required','error'); return; }
-  const opts = [
-    $('new-opt-0').value.trim(),
-    $('new-opt-1').value.trim(),
-    $('new-opt-2').value.trim(),
-    $('new-opt-3').value.trim()
-  ].filter(Boolean);
-  if (opts.length < 2) { toast('At least 2 options required','error'); return; }
-  const correctRadio = document.querySelector('input[name="new-correct"]:checked');
-  const correct = correctRadio ? parseInt(correctRadio.value) : 0;
-  if (correct >= opts.length) { toast('Please select a valid correct option','error'); return; }
-  const expl = $('new-q-explanation').value.trim();
-
-  editQuestions.push({ question: text, options: opts, correct, explanation: expl });
-  markUnsaved();
-  $('add-q-form').style.display = 'none';
-  resetAddForm();
-  renderQList();
-  toast('Question added — save to Firebase to persist','info');
-
-  // Scroll to bottom of list
-  setTimeout(() => { const last = document.querySelector('.q-card:last-child'); if(last) last.scrollIntoView({behavior:'smooth',block:'nearest'}); }, 100);
-});
-
-function resetAddForm() {
-  $('new-q-text').value = '';
-  $('new-q-explanation').value = '';
-  ['new-opt-0','new-opt-1','new-opt-2','new-opt-3'].forEach(id => $(id).value='');
-  const r = document.querySelector('input[name="new-correct"]:checked');
-  if (r) r.checked = false;
-}
-
-/* ════════════════════════════════
-   EXPORT
-════════════════════════════════ */
-function exportSet(key, format) {
-  const val = allSets[key];
-  const qs  = getQs(val);
-  const safeName = (val.name||key).replace(/[^a-z0-9]/gi,'_');
-
-  if (format==='json') {
-    const blob = new Blob([JSON.stringify({name:val.name,subject:val.subject,questions:qs},null,2)],{type:'application/json'});
-    dlBlob(blob, safeName+'.json');
-  } else if (format==='csv') {
-    const rows = [['#','Question','Option A','Option B','Option C','Option D','Correct','Explanation']];
-    qs.forEach((q,i) => {
-      rows.push([i+1, q.question, ...(q.options.concat(['','','','']).slice(0,4)), q.options[q.correct]||'', q.explanation||'']);
-    });
-    const csv = rows.map(r => r.map(c=>`"${String(c).replace(/"/g,'""')}"`).join(',')).join('\n');
-    const blob = new Blob([csv],{type:'text/csv'});
-    dlBlob(blob, safeName+'.csv');
-  }
-}
-
-function dlBlob(blob, name) {
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = name;
-  a.click();
-  URL.revokeObjectURL(a.href);
-}
-
-// Export set buttons in editor
-$('btn-export-set').addEventListener('click', () => {
-  $('export-set-menu').classList.toggle('open');
-});
-$('export-set-json').addEventListener('click', () => {
-  if (currentKey) { exportSet(currentKey,'json'); $('export-set-menu').classList.remove('open'); }
-});
-$('export-set-csv').addEventListener('click', () => {
-  if (currentKey) { exportSet(currentKey,'csv'); $('export-set-menu').classList.remove('open'); }
-});
-
-// Export all button
-$('btn-export-all').addEventListener('click', () => $('export-all-menu').classList.toggle('open'));
-$('export-all-json').addEventListener('click', () => {
-  const blob = new Blob([JSON.stringify(allSets,null,2)],{type:'application/json'});
-  dlBlob(blob,'ceemediconepal_all_sets.json');
-  $('export-all-menu').classList.remove('open');
-});
-$('export-all-csv').addEventListener('click', () => {
-  const rows = [['Set','Subject','#','Question','Option A','Option B','Option C','Option D','Correct','Explanation']];
-  Object.values(allSets).forEach(val => {
-    getQs(val).forEach((q,i) => {
-      rows.push([val.name||'',val.subject||'',i+1,q.question,...(q.options.concat(['','','','']).slice(0,4)),q.options[q.correct]||'',q.explanation||'']);
-    });
-  });
-  const csv = rows.map(r=>r.map(c=>`"${String(c).replace(/"/g,'""')}"`).join(',')).join('\n');
-  const blob = new Blob([csv],{type:'text/csv'});
-  dlBlob(blob,'ceemediconepal_all_questions.csv');
-  $('export-all-menu').classList.remove('open');
-});
-
-// Close dropdowns on outside click
-document.addEventListener('click', e => {
-  if (!e.target.closest('.dropdown-wrap')) {
-    document.querySelectorAll('.dropdown-menu').forEach(m=>m.classList.remove('open'));
-  }
-});
-
-/* ════════════════════════════════
-   UPLOAD LOGIC
-════════════════════════════════ */
-let selectedFile = null;
-const dropZone = $('drop-zone');
-
-document.querySelectorAll('.tab-btn').forEach(btn => {
-  btn.addEventListener('click', () => {
-    document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
-    document.querySelectorAll('.upload-tab-content').forEach(c=>c.classList.remove('active'));
-    btn.classList.add('active');
-    $(btn.dataset.utab).classList.add('active');
-  });
-});
-
-dropZone.addEventListener('click', () => $('json-file-input').click());
-dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('dragover'); });
-dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
-dropZone.addEventListener('drop', e => { e.preventDefault(); dropZone.classList.remove('dragover'); if(e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]); });
-$('json-file-input').addEventListener('change', () => { if($('json-file-input').files[0]) handleFile($('json-file-input').files[0]); });
-
-function handleFile(file) {
-  if (!file.name.endsWith('.json')) { toast('Please select a .json file','error'); return; }
-  selectedFile = file;
-  dropZone.querySelector('p').innerHTML = `<strong>${file.name}</strong> (${(file.size/1024).toFixed(1)} KB) ready`;
-  dropZone.querySelector('i').className = 'fas fa-check-circle';
-  dropZone.style.borderColor = 'var(--success)';
-}
-
-function getJsonContent() {
-  return new Promise((res, rej) => {
-    const active = document.querySelector('.tab-btn.active').dataset.utab;
-    if (active==='utab-file') {
-      if (!selectedFile) { rej(new Error('No file selected')); return; }
-      const r = new FileReader();
-      r.onload = e => res(e.target.result);
-      r.onerror = () => rej(new Error('Read failed'));
-      r.readAsText(selectedFile);
-    } else {
-      const text = $('json-paste').value.trim();
-      if (!text) { rej(new Error('No JSON pasted')); return; }
-      res(text);
-    }
-  });
-}
-
-function parseAndValidate(text) {
-  let parsed;
-  try { parsed = JSON.parse(text); } catch(e) { throw new Error('Invalid JSON: '+e.message); }
-  let questions, meta={};
-  if (Array.isArray(parsed)) {
-    questions = parsed;
-  } else if (parsed && Array.isArray(parsed.questions)) {
-    questions = parsed.questions; meta={name:parsed.name,subject:parsed.subject};
-  } else if (parsed && typeof parsed==='object') {
-    const vals = Object.values(parsed);
-    if (vals.every(v=>v.question)) questions=vals;
-    else throw new Error('Unrecognized JSON format');
-  } else throw new Error('Unrecognized JSON format');
-  if (!questions.length) throw new Error('No questions found');
-  questions.forEach((q,i) => {
-    if (!q.question) throw new Error(`Q${i+1} missing "question"`);
-    if (!Array.isArray(q.options)||q.options.length<2) throw new Error(`Q${i+1}: options must be array with ≥2 items`);
-    if (typeof q.correct!=='number'||q.correct<0||q.correct>=q.options.length) throw new Error(`Q${i+1}: invalid "correct" index`);
-  });
-  return {questions,meta};
-}
-
-function setUploadStatus(msg, type) {
-  const el=$('upload-status'); el.textContent=msg; el.className=`upload-status ${type} show`;
-}
-
-$('btn-preview-json').addEventListener('click', async () => {
-  try {
-    const text = await getJsonContent();
-    const {questions,meta} = parseAndValidate(text);
-    const box = $('json-preview');
-    box.textContent = `✅ ${questions.length} questions\nName: ${meta.name||'(not set)'}\nSubject: ${meta.subject||'(not set)'}\n\nQ1: ${questions[0].question}\nOptions: ${questions[0].options.join(' | ')}\nCorrect: ${questions[0].options[questions[0].correct]}`;
-    box.className = 'preview-box show';
-    setUploadStatus(`Preview OK — ${questions.length} questions, no errors.`, 'success');
-  } catch(err) {
-    $('json-preview').className='preview-box';
-    setUploadStatus('Error: '+err.message,'error');
-  }
-});
-
-$('btn-upload').addEventListener('click', async () => {
-  const name = $('set-name-input').value.trim();
-  if (!name) { setUploadStatus('Set name required','error'); $('set-name-input').focus(); return; }
-  $('btn-upload').disabled = true;
-  setUploadStatus('Uploading…','info');
-  try {
-    const text = await getJsonContent();
-    const {questions,meta} = parseAndValidate(text);
-    const key = slugify(name)+'_'+Date.now();
-    const payload = { name, subject:$('set-subject-input').value||meta.subject||'', uploadedAt:new Date().toISOString(), questions };
-    await db.ref('mcq_sets/'+key).set(payload);
-    allSets[key] = payload;
-    setUploadStatus(`✅ Uploaded "${name}" — ${questions.length} questions saved!`,'success');
-    toast('Set uploaded!','success');
-    // Reset
-    selectedFile=null; $('json-file-input').value=''; $('json-paste').value='';
-    $('set-name-input').value=''; $('set-subject-input').value='';
-    $('json-preview').className='preview-box';
-    dropZone.querySelector('p').innerHTML='<strong>Click to browse</strong> or drag &amp; drop';
-    dropZone.querySelector('i').className='fas fa-cloud-upload-alt';
-    dropZone.style.borderColor='';
-    renderSetsGrid(Object.entries(allSets));
-    updateStats();
-  } catch(err) {
-    setUploadStatus('Error: '+err.message,'error');
-    toast('Upload failed: '+err.message,'error');
-  }
-  $('btn-upload').disabled=false;
-});
-
-/* ════════════════════════════════
-   CLOSE MODALS ON OUTSIDE CLICK
-════════════════════════════════ */
-document.querySelectorAll('.modal-overlay').forEach(overlay => {
-  overlay.addEventListener('click', e => { if(e.target===overlay) overlay.classList.remove('open'); });
-});
-</script>
-</body>
-</html>
+            <ul style="font-size:.85rem;color:var(--text-md);line-height:2;list-
