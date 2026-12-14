@@ -1001,6 +1001,7 @@
 
             <!-- Dynamically populated from physics/ JSON files -->
             <div id="chaptersContainer"></div>
+            <p id="chapterLoadHelp" style="margin-top:12px;font-size:.82rem;color:#64748b;">If a chapter fails, open the browser console (F12) to see the exact file and error.</p>
         </div>
     </div>
 
@@ -1280,66 +1281,169 @@
             });
         }
 
+        // Normalize supported chapter JSON formats into one consistent structure.
+        function normalizeChapterJSON(data, chapter) {
+            let mcqs = [];
+
+            if (Array.isArray(data)) {
+                mcqs = data;
+            } else if (data && typeof data === 'object') {
+                const candidates = [
+                    data.mcqs,
+                    data.questions,
+                    data.quiz,
+                    data.data,
+                    data.items,
+                    data.question
+                ];
+                mcqs = candidates.find(Array.isArray) || [];
+
+                // Also support { data: { mcqs: [...] } } and similar wrappers.
+                if (!mcqs.length) {
+                    for (const key of ['data', 'chapter', 'quiz', 'result']) {
+                        const nested = data[key];
+                        if (nested && typeof nested === 'object' && !Array.isArray(nested)) {
+                            const nestedArray = [
+                                nested.mcqs, nested.questions, nested.quiz,
+                                nested.items, nested.data
+                            ].find(Array.isArray);
+                            if (nestedArray) {
+                                mcqs = nestedArray;
+                                break;
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Keep only usable multiple-choice questions.
+            mcqs = mcqs.filter(q =>
+                q && typeof q === 'object' &&
+                typeof q.question === 'string' &&
+                Array.isArray(q.options) &&
+                q.options.length >= 2 &&
+                q.correct !== undefined && q.correct !== null
+            );
+
+            const chapterName =
+                (data && !Array.isArray(data) &&
+                    (data.chapter_name || data.chapterName || data.title || data.name)) ||
+                chapter.name;
+
+            const chapterId =
+                (data && !Array.isArray(data) &&
+                    (data.chapter_id ?? data.chapterId ?? data.id)) ??
+                chapter.code;
+
+            return {
+                chapter_id: chapterId,
+                chapter_name: chapterName,
+                total_mcqs: mcqs.length,
+                mcqs
+            };
+        }
+
+        async function fetchChapterJSON(path) {
+            // First try the same-origin file path (works on the live website).
+            const candidates = [
+                new URL(path, document.baseURI).href,
+                // Fallback to the repository's raw GitHub file if same-origin fetch fails.
+                `https://raw.githubusercontent.com/Shyamsundar98152/CEE-Medico-Nepal/main/${path}`
+            ];
+
+            let lastError;
+            for (const url of [...new Set(candidates)]) {
+                try {
+                    const response = await fetch(url, { cache: 'no-store' });
+                    if (!response.ok) {
+                        throw new Error(`HTTP ${response.status} at ${url}`);
+                    }
+                    return await response.json();
+                } catch (error) {
+                    lastError = error;
+                }
+            }
+            throw lastError || new Error('Unable to fetch chapter JSON');
+        }
+
         async function loadAllChapterJSONs() {
             renderSkeleton();
 
-            const tasks = [];
+            const totalChapters = PHYSICS_PARTS.reduce(
+                (sum, part) => sum + part.chapters.length, 0
+            );
             let loadedCount = 0;
+            let failedCount = 0;
             let totalMcqs = 0;
-            const totalChapters = PHYSICS_PARTS.reduce((sum, p) => sum + p.chapters.length, 0);
+            const failures = [];
 
-            PHYSICS_PARTS.forEach((part, partIdx) => {
-                part.chapters.forEach((ch, chIdx) => {
-                    const task = fetch(ch.file, { cache: 'no-store' })
-                        .then(res => {
-                            if (!res.ok) throw new Error(`HTTP ${res.status}`);
-                            return res.json();
-                        })
-                        .then(data => {
-                            const mcqs = Array.isArray(data.mcqs) ? data.mcqs : [];
-                            const count = typeof data.total_mcqs === 'number' ? data.total_mcqs : mcqs.length;
-                            const normalized = {
-                                chapter_id: data.chapter_id ?? ch.code,
-                                chapter_name: data.chapter_name || ch.name,
-                                total_mcqs: count,
-                                mcqs
-                            };
+            statusText.textContent = 'Loading all chapter MCQs...';
 
-                            chapterDataMap.set(ch.file, normalized);
-                            loadedCount++;
-                            totalMcqs += mcqs.length;
+            const tasks = PHYSICS_PARTS.flatMap((part, partIdx) =>
+                part.chapters.map(async (ch, chIdx) => {
+                    const pill = document.getElementById(`pill-${partIdx}-${chIdx}`);
+                    const btn = document.getElementById(`btn-${partIdx}-${chIdx}`);
 
-                            const pill = document.getElementById(`pill-${partIdx}-${chIdx}`);
-                            const btn = document.getElementById(`btn-${partIdx}-${chIdx}`);
-                            if (pill) {
-                                pill.textContent = `${count} MCQs`;
-                                pill.classList.remove('unavailable');
-                            }
-                            if (btn && mcqs.length > 0) {
-                                btn.disabled = false;
-                            }
+                    try {
+                        const rawData = await fetchChapterJSON(ch.file);
+                        const normalized = normalizeChapterJSON(rawData, ch);
 
-                            const li = chaptersContainer.querySelector(`li[data-file="${ch.file}"] .chapter-name`);
-                            if (li && data.chapter_name) {
-                                li.textContent = data.chapter_name;
-                            }
-                        })
-                        .catch(() => {
-                            const pill = document.getElementById(`pill-${partIdx}-${chIdx}`);
-                            if (pill) {
-                                pill.textContent = 'Failed to load';
-                            }
-                        })
-                        .finally(() => {
-                            loadedBadge.textContent = `${loadedCount} / ${totalChapters} chapters loaded`;
-                        });
+                        if (!normalized.mcqs.length) {
+                            throw new Error(
+                                'File loaded, but no valid MCQs were found. Check the JSON structure and question fields.'
+                            );
+                        }
 
-                    tasks.push(task);
-                });
-            });
+                        chapterDataMap.set(ch.file, normalized);
+                        loadedCount++;
+                        totalMcqs += normalized.mcqs.length;
+
+                        if (pill) {
+                            pill.textContent = `${normalized.mcqs.length} MCQs`;
+                            pill.classList.remove('unavailable');
+                        }
+                        if (btn) btn.disabled = false;
+
+                        const nameEl = chaptersContainer.querySelector(
+                            `li[data-file="${ch.file}"] .chapter-name`
+                        );
+                        if (nameEl) nameEl.textContent = normalized.chapter_name;
+
+                    } catch (error) {
+                        failedCount++;
+                        failures.push(`${ch.file}: ${error.message}`);
+                        if (pill) {
+                            pill.textContent = 'Load error';
+                            pill.classList.add('unavailable');
+                            pill.title = error.message;
+                        }
+                        if (btn) btn.disabled = true;
+                        console.error(`Failed to load ${ch.file}:`, error);
+                    } finally {
+                        const completed = loadedCount + failedCount;
+                        loadedBadge.textContent =
+                            `${completed} / ${totalChapters} chapters checked`;
+                    }
+                })
+            );
 
             await Promise.all(tasks);
-            statusText.innerHTML = `Loaded <strong>${loadedCount}</strong> of <strong>${totalChapters}</strong> chapter JSON files from <code>physics/</code> (${totalMcqs} questions ready).`;
+
+            loadedBadge.textContent = `${loadedCount} / ${totalChapters} chapters loaded`;
+
+            if (failedCount === 0) {
+                statusText.innerHTML =
+                    `Successfully loaded <strong>${loadedCount}</strong> of ` +
+                    `<strong>${totalChapters}</strong> chapters — ` +
+                    `<strong>${totalMcqs}</strong> MCQs ready.`;
+            } else {
+                statusText.innerHTML =
+                    `Loaded <strong>${loadedCount}</strong> of ` +
+                    `<strong>${totalChapters}</strong> chapters — ` +
+                    `<strong>${totalMcqs}</strong> valid MCQs. ` +
+                    `<strong>${failedCount}</strong> chapter(s) need attention.`;
+                console.error('Chapter loading report:', failures);
+            }
         }
 
         // Search functionality across dynamically rendered chapters
