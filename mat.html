@@ -852,7 +852,7 @@
 
             <div class="catalog-status" id="catalogStatus">
                 <span id="statusText">Loading MAT chapters from <code>/mat/</code>...</span>
-                <span class="status-badge" id="loadedBadge">0 / 42 chapters loaded</span>
+                <span class="status-badge" id="loadedBadge">0 / 31 chapters loaded</span>
             </div>
 
             <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-3108357597736981"
@@ -1024,19 +1024,8 @@
             {
                 title: "D. SPATIAL RELATION / ABSTRACT REASONING",
                 chapters: [
-                    { code: "1.", name: "Series", file: "/mat/mat_ch30_spatial_series.json" },
-                    { code: "2.", name: "Classification Test", file: "/mat/mat_ch31_spatial_classification.json" },
-                    { code: "3.", name: "Analogy", file: "/mat/mat_ch32_spatial_analogy.json" },
-                    { code: "4.", name: "Matrix", file: "/mat/mat_ch33_spatial_matrix.json" },
-                    { code: "5.", name: "Figure Formation", file: "/mat/mat_ch34_figure_formation.json" },
-                    { code: "6.", name: "Construction of Figure", file: "/mat/mat_ch35_construction_of_figure.json" },
                     { code: "7.", name: "Analytic Reasoning Test", file: "/mat/mat_ch36_analytic_reasoning.json" },
-                    { code: "8.", name: "Grouping Figure", file: "/mat/mat_ch37_grouping_figure.json" },
-                    { code: "9.", name: "Paper Folding", file: "/mat/mat_ch38_paper_folding.json" },
-                    { code: "10.", name: "Cube and Dice", file: "/mat/mat_ch39_cube_and_dice.json" },
-                    { code: "11.", name: "Embedded Figure", file: "/mat/mat_ch40_embedded_figure.json" },
-                    { code: "12.", name: "Dot Situation", file: "/mat/mat_ch41_dot_situation.json" },
-                    { code: "13.", name: "Water Image and Mirror Image", file: "/mat/mat_ch42_water_mirror_image.json" }
+                    { code: "10.", name: "Cube and Dice", file: "/mat/mat_ch39_cube_and_dice.json" }
                 ]
             }
         ];
@@ -1091,70 +1080,28 @@
             });
         }
 
-        // Accept the common JSON formats used by the MAT question bank:
-        // { "mcqs": [...] }, { "questions": [...] }, or a direct [...] array.
-        function normalizeMcqs(data) {
-            const rows = Array.isArray(data) ? data
-                : Array.isArray(data?.mcqs) ? data.mcqs
-                : Array.isArray(data?.questions) ? data.questions
-                : Array.isArray(data?.data) ? data.data : [];
-
-            return rows.map((q) => {
-                const rawOptions = Array.isArray(q.options) ? q.options : [];
-                const options = rawOptions.map(opt =>
-                    typeof opt === 'string' ? opt :
-                    String(opt?.label ?? opt?.text ?? opt?.option ?? '')
-                );
-
-                let correct = q.correct ?? q.answer ?? q.correctAnswer ?? q.correct_answer;
-                if (typeof correct === 'string') {
-                    const key = correct.trim().toUpperCase();
-                    if (/^[A-D]$/.test(key)) correct = key.charCodeAt(0) - 65;
-                    else if (/^\d+$/.test(key)) correct = Number(key);
-                }
-
-                return {
-                    question: String(q.question ?? q.question_text ?? q.title ?? ''),
-                    options,
-                    correct: Number(correct),
-                    explanation: String(q.explanation ?? q.solution ?? q.description ?? '')
-                };
-            }).filter(q =>
-                q.question &&
-                q.options.length >= 2 &&
-                q.options.every(Boolean) &&
-                Number.isInteger(q.correct) &&
-                q.correct >= 0 &&
-                q.correct < q.options.length
-            );
-        }
-
         async function loadAllMatJSONs() {
             renderSkeleton();
 
             let loadedCount = 0;
             let totalMcqs = 0;
-            let failedCount = 0;
             const totalChapters = MAT_PARTS.reduce((sum, p) => sum + p.chapters.length, 0);
 
             const tasks = [];
             MAT_PARTS.forEach((part, partIdx) => {
                 part.chapters.forEach((ch, chIdx) => {
                     const task = fetch(ch.file, { cache: 'no-store' })
-                        .then(async res => {
+                        .then(res => {
                             if (!res.ok) throw new Error(`HTTP ${res.status}`);
                             return res.json();
                         })
                         .then(data => {
-                            const mcqs = normalizeMcqs(data);
-                            if (!mcqs.length) {
-                                throw new Error('JSON loaded, but no valid MCQs found. Check the JSON keys and correct answer indexes.');
-                            }
-
+                            const mcqs = Array.isArray(data.mcqs) ? data.mcqs : [];
+                            const count = typeof data.total_mcqs === 'number' ? data.total_mcqs : mcqs.length;
                             const normalized = {
-                                chapter_id: data?.chapter_id ?? ch.code,
-                                chapter_name: data?.chapter_name || ch.name,
-                                total_mcqs: mcqs.length,
+                                chapter_id: data.chapter_id ?? ch.code,
+                                chapter_name: data.chapter_name || ch.name,
+                                total_mcqs: count,
                                 mcqs
                             };
 
@@ -1165,22 +1112,21 @@
                             const pill = document.getElementById(`pill-${partIdx}-${chIdx}`);
                             const btn = document.getElementById(`btn-${partIdx}-${chIdx}`);
                             if (pill) {
-                                pill.textContent = `${mcqs.length} MCQs`;
+                                pill.textContent = `${count} MCQs`;
                                 pill.classList.remove('unavailable');
                             }
-                            if (btn) btn.disabled = false;
-
-                            const nameEl = chaptersContainer.querySelector(`.chapter-name[data-file="${ch.file}"]`);
-                            if (nameEl && data?.chapter_name) nameEl.textContent = data.chapter_name;
-                        })
-                        .catch(error => {
-                            failedCount++;
-                            const pill = document.getElementById(`pill-${partIdx}-${chIdx}`);
-                            if (pill) {
-                                pill.textContent = 'Load error';
-                                pill.title = `${ch.file}: ${error.message}`;
+                            if (btn && mcqs.length > 0) {
+                                btn.disabled = false;
                             }
-                            console.error(`MAT chapter failed: ${ch.file}`, error);
+
+                            const li = chaptersContainer.querySelector(`li[data-file="${ch.file}"] .chapter-name`);
+                            if (li && data.chapter_name) {
+                                li.textContent = data.chapter_name;
+                            }
+                        })
+                        .catch(() => {
+                            const pill = document.getElementById(`pill-${partIdx}-${chIdx}`);
+                            if (pill) pill.textContent = 'Not found';
                         })
                         .finally(() => {
                             loadedBadge.textContent = `${loadedCount} / ${totalChapters} chapters loaded`;
@@ -1191,7 +1137,7 @@
             });
 
             await Promise.all(tasks);
-            statusText.innerHTML = `Loaded <strong>${loadedCount}</strong> of <strong>${totalChapters}</strong> MAT chapters; <strong>${totalMcqs}</strong> valid MCQs ready. ${failedCount ? `<span style="color:#dc2626">${failedCount} file(s) failed — hover over “Load error” for details.</span>` : 'All chapters loaded successfully.'}`;
+            statusText.innerHTML = `Loaded <strong>${loadedCount}</strong> of <strong>${totalChapters}</strong> MAT chapter JSON files from <code>/mat/</code> (${totalMcqs} MCQs ready).`;
         }
 
         // Search functionality
@@ -1316,7 +1262,6 @@
         function renderQuestion() {
             if (!activeQuiz) return;
             const q = activeQuiz.mcqs[currentIdx];
-            if (!q) return;
             const chosen = selectedAnswers[currentIdx];
             const answered = chosen !== undefined;
 
