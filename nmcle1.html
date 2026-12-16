@@ -2984,6 +2984,7 @@
             <div style="margin-top:12px"><button type="button" class="btn-primary" id="adm-signin">Sign in</button></div>
             <div class="adm-err" id="adm-err"></div>
           </div>
+          <div id="adm-denied" class="adm-err" style="display:none">This account is signed in but does not have administrator permission. Ask the project owner to grant the Firebase admin custom claim.</div>
           <div id="adm-body" style="display:none">
             <div class="adm-bar">
               <div><select id="adm-filter" class="exam-select"><option value="open">Open</option><option value="resolved">Resolved</option><option value="all">All</option></select>
@@ -5188,20 +5189,25 @@
 
     function syncFlag(q, on) {
       if (!q || q._k == null || String(q._set).startsWith('demo')) return;
-      const ref = db.ref('flags/' + flagId(q));
+      const signedInUser = firebase.auth().currentUser;
+      if (!signedInUser) {
+        toast('Sign in with Google before reporting a question.', 'info');
+        return;
+      }
+      // One record per question per Firebase UID. This lets students create or
+      // remove only their own report without granting access to other reports.
+      const reportId = flagId(q) + '_' + signedInUser.uid.replace(/[^A-Za-z0-9_-]/g, '_');
+      const ref = db.ref('flags/' + reportId);
       if (on) {
-        ref.update({
+        ref.set({
+          uid: signedInUser.uid,
           setKey: q._set, setName: q._setName || '', subject: q._subject || '', qKey: String(q._k),
           question: q.question, options: q._o, correct: q._c, explanation: q.explanation || '',
           status: 'open', lastFlaggedAt: Date.now()
-        }).then(() => ref.child('reporters/' + CID).set(Date.now()))
-          .then(() => toast('Flag saved for admin review.', 'info'))
-          .catch(() => toast('Could not sync flag to server.', 'error'));
+        }).then(() => toast('Flag saved for admin review.', 'info'))
+          .catch(err => toast('Could not sync flag: ' + (err.message || 'permission denied'), 'error'));
       } else {
-        ref.child('reporters/' + CID).remove()
-          .then(() => ref.once('value'))
-          .then(snap => { const v = snap.val(); if (v && !v.reporters) return ref.remove(); })
-          .catch(() => {});
+        ref.remove().catch(err => toast('Could not remove your report: ' + err.message, 'error'));
       }
     }
 
@@ -5316,16 +5322,19 @@
 
     /* ── Admin & Auth Listener ── */
     let flagsRef = null, flagsData = {}, editCtx = null;
+    let adminAuthorized = false;
 
     function openAdmin() {
       if (examActive && !examDone) { promptExitQuiz('Leave Quiz to Open Admin?'); return; }
       showSection('admin');
+      // Admin authorization is verified from the Firebase ID-token claim below;
+      // hiding controls here is UX only. Realtime Database rules remain decisive.
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
     $('open-admin').addEventListener('click', e => { e.preventDefault(); openAdmin(); });
     $('adm-back').addEventListener('click', () => showSection(isUserAuthenticated() ? 'select' : 'auth'));
     $('adm-filter').addEventListener('change', renderFlags);
-    $('adm-signout').addEventListener('click', () => { if (window.firebase) firebase.auth().signOut(); });
+    $('adm-signout').addEventListener('click', () => { if (window.firebase) firebase.auth().signOut().catch(err => toast(err.message, 'error')); });
     $('adm-signin').addEventListener('click', () => {
       $('adm-err').textContent = '';
       if (!window.firebase) { $('adm-err').textContent = 'You are offline.'; return; }
@@ -5360,12 +5369,22 @@
           toast('Signed in, but your student data could not be loaded. Please refresh.', 'error');
         }
 
-        // This controls only the admin interface; database security rules must
-        // independently restrict /flags and admin writes to authorized admins.
-        $('adm-login').style.display = user ? 'none' : 'block';
-        $('adm-body').style.display = user ? 'block' : 'none';
-        if (flagsRef) { flagsRef.off(); flagsRef = null; }
+        // Verify the signed Firebase ID token. A signed-in student is not an admin.
+        adminAuthorized = false;
         if (user) {
+          try {
+            const tokenResult = await user.getIdTokenResult();
+            adminAuthorized = tokenResult.claims && tokenResult.claims.admin === true;
+          } catch (claimError) {
+            console.error('Could not verify admin claim:', claimError);
+          }
+        }
+        $('adm-login').style.display = user ? 'none' : 'block';
+        $('adm-denied').style.display = user && !adminAuthorized ? 'block' : 'none';
+        $('adm-body').style.display = adminAuthorized ? 'block' : 'none';
+        if (flagsRef) { flagsRef.off(); flagsRef = null; }
+        flagsData = {};
+        if (adminAuthorized) {
           flagsRef = db.ref('flags');
           flagsRef.on('value', snap => { flagsData = snap.val() || {}; renderFlags(); },
             err => { $('adm-list').innerHTML = `<p class="adm-empty">${esc(err.message)} — check your database rules.</p>`; });
@@ -5424,6 +5443,7 @@
     });
 
     function openEdit(id) {
+      if (!adminAuthorized) { toast('Administrator permission required.', 'error'); return; }
       const r = flagsData[id];
       const path = `mcq_sets/${r.setKey}/questions/${r.qKey}`;
       db.ref(path).once('value').then(snap => {
@@ -5441,6 +5461,7 @@
     }
     $('ed-cancel').addEventListener('click', () => $('edit-modal').classList.remove('open'));
     $('ed-save').addEventListener('click', () => {
+      if (!adminAuthorized) { toast('Administrator permission required.', 'error'); return; }
       if (!editCtx) return;
       const question = $('ed-q').value.trim();
       const options = [...$('ed-opts').querySelectorAll('input[type=text]')].map(i => i.value.trim());
