@@ -1080,34 +1080,104 @@
             });
         }
 
+        /**
+         * Normalize MAT chapter JSON into a common shape.
+         * Supports:
+         *   Format A – direct array: [ { question, options, correct, explanation }, ... ]
+         *   Format B – object: { chapter_id, chapter_name, total_mcqs, mcqs: [...] }
+         */
+        function normalizeMatChapterData(data, fallbackCode, fallbackName) {
+            let mcqs = [];
+            let chapterId = fallbackCode;
+            let chapterName = fallbackName;
+            let totalFromFile = null;
+
+            if (Array.isArray(data)) {
+                // Format A: root is the questions array
+                mcqs = data;
+            } else if (data && typeof data === 'object') {
+                // Format B: object wrapper
+                if (Array.isArray(data.mcqs)) {
+                    mcqs = data.mcqs;
+                } else if (Array.isArray(data.questions)) {
+                    // occasional alternate key
+                    mcqs = data.questions;
+                }
+                if (data.chapter_id != null) chapterId = data.chapter_id;
+                if (data.chapter_name) chapterName = data.chapter_name;
+                if (typeof data.total_mcqs === 'number') totalFromFile = data.total_mcqs;
+            } else {
+                throw new Error('Invalid JSON structure (expected array or object)');
+            }
+
+            // Keep only well-formed question objects
+            mcqs = mcqs.filter(q =>
+                q &&
+                typeof q === 'object' &&
+                typeof q.question === 'string' &&
+                Array.isArray(q.options) &&
+                q.options.length >= 2 &&
+                (typeof q.correct === 'number' || typeof q.correct === 'string')
+            ).map(q => ({
+                question: q.question,
+                options: q.options.map(String),
+                correct: Number(q.correct),
+                explanation: q.explanation != null ? String(q.explanation) : ''
+            }));
+
+            const count = totalFromFile != null ? totalFromFile : mcqs.length;
+
+            return {
+                chapter_id: chapterId,
+                chapter_name: chapterName,
+                total_mcqs: count,
+                mcqs
+            };
+        }
+
         async function loadAllMatJSONs() {
             renderSkeleton();
 
             let loadedCount = 0;
             let totalMcqs = 0;
+            let failedCount = 0;
             const totalChapters = MAT_PARTS.reduce((sum, p) => sum + p.chapters.length, 0);
 
             const tasks = [];
             MAT_PARTS.forEach((part, partIdx) => {
                 part.chapters.forEach((ch, chIdx) => {
                     const task = fetch(ch.file, { cache: 'no-store' })
-                        .then(res => {
-                            if (!res.ok) throw new Error(`HTTP ${res.status}`);
-                            return res.json();
+                        .then(async res => {
+                            if (!res.ok) {
+                                const err = new Error(`HTTP ${res.status}`);
+                                err.status = res.status;
+                                err.file = ch.file;
+                                throw err;
+                            }
+                            let data;
+                            try {
+                                data = await res.json();
+                            } catch (parseErr) {
+                                const err = new Error('Invalid JSON');
+                                err.file = ch.file;
+                                err.cause = parseErr;
+                                throw err;
+                            }
+                            return data;
                         })
                         .then(data => {
-                            const mcqs = Array.isArray(data.mcqs) ? data.mcqs : [];
-                            const count = typeof data.total_mcqs === 'number' ? data.total_mcqs : mcqs.length;
-                            const normalized = {
-                                chapter_id: data.chapter_id ?? ch.code,
-                                chapter_name: data.chapter_name || ch.name,
-                                total_mcqs: count,
-                                mcqs
-                            };
+                            const normalized = normalizeMatChapterData(data, ch.code, ch.name);
+                            const count = normalized.mcqs.length;
+
+                            if (count === 0) {
+                                const err = new Error('Empty or invalid MCQ list');
+                                err.file = ch.file;
+                                throw err;
+                            }
 
                             matDataMap.set(ch.file, normalized);
                             loadedCount++;
-                            totalMcqs += mcqs.length;
+                            totalMcqs += count;
 
                             const pill = document.getElementById(`pill-${partIdx}-${chIdx}`);
                             const btn = document.getElementById(`btn-${partIdx}-${chIdx}`);
@@ -1115,18 +1185,30 @@
                                 pill.textContent = `${count} MCQs`;
                                 pill.classList.remove('unavailable');
                             }
-                            if (btn && mcqs.length > 0) {
+                            if (btn) {
                                 btn.disabled = false;
                             }
 
-                            const li = chaptersContainer.querySelector(`li[data-file="${ch.file}"] .chapter-name`);
-                            if (li && data.chapter_name) {
-                                li.textContent = data.chapter_name;
+                            const nameEl = chaptersContainer.querySelector(`li[data-file="${ch.file}"] .chapter-name`);
+                            if (nameEl && normalized.chapter_name) {
+                                nameEl.textContent = normalized.chapter_name;
                             }
                         })
-                        .catch(() => {
+                        .catch(err => {
+                            failedCount++;
                             const pill = document.getElementById(`pill-${partIdx}-${chIdx}`);
-                            if (pill) pill.textContent = 'Not found';
+                            let label = 'Error';
+                            if (err && err.status === 404) {
+                                label = 'Not found';
+                            } else if (err && /Invalid JSON/i.test(err.message)) {
+                                label = 'Bad JSON';
+                            } else if (err && /Empty or invalid/i.test(err.message)) {
+                                label = 'No MCQs';
+                            } else if (err && err.status) {
+                                label = `HTTP ${err.status}`;
+                            }
+                            if (pill) pill.textContent = label;
+                            console.error(`[MAT] Failed to load ${ch.file}:`, err && err.message ? err.message : err, err);
                         })
                         .finally(() => {
                             loadedBadge.textContent = `${loadedCount} / ${totalChapters} chapters loaded`;
@@ -1137,7 +1219,12 @@
             });
 
             await Promise.all(tasks);
-            statusText.innerHTML = `Loaded <strong>${loadedCount}</strong> of <strong>${totalChapters}</strong> MAT chapter JSON files from <code>/mat/</code> (${totalMcqs} MCQs ready).`;
+
+            if (failedCount === 0) {
+                statusText.innerHTML = `Loaded <strong>${loadedCount}</strong> of <strong>${totalChapters}</strong> MAT chapter JSON files from <code>/mat/</code> (${totalMcqs} MCQs ready).`;
+            } else {
+                statusText.innerHTML = `Loaded <strong>${loadedCount}</strong> of <strong>${totalChapters}</strong> chapters (${totalMcqs} MCQs). <strong>${failedCount}</strong> failed — check console for details.`;
+            }
         }
 
         // Search functionality
