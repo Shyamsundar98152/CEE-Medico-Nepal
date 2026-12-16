@@ -1091,28 +1091,70 @@
             });
         }
 
+        // Accept the common JSON formats used by the MAT question bank:
+        // { "mcqs": [...] }, { "questions": [...] }, or a direct [...] array.
+        function normalizeMcqs(data) {
+            const rows = Array.isArray(data) ? data
+                : Array.isArray(data?.mcqs) ? data.mcqs
+                : Array.isArray(data?.questions) ? data.questions
+                : Array.isArray(data?.data) ? data.data : [];
+
+            return rows.map((q) => {
+                const rawOptions = Array.isArray(q.options) ? q.options : [];
+                const options = rawOptions.map(opt =>
+                    typeof opt === 'string' ? opt :
+                    String(opt?.label ?? opt?.text ?? opt?.option ?? '')
+                );
+
+                let correct = q.correct ?? q.answer ?? q.correctAnswer ?? q.correct_answer;
+                if (typeof correct === 'string') {
+                    const key = correct.trim().toUpperCase();
+                    if (/^[A-D]$/.test(key)) correct = key.charCodeAt(0) - 65;
+                    else if (/^\d+$/.test(key)) correct = Number(key);
+                }
+
+                return {
+                    question: String(q.question ?? q.question_text ?? q.title ?? ''),
+                    options,
+                    correct: Number(correct),
+                    explanation: String(q.explanation ?? q.solution ?? q.description ?? '')
+                };
+            }).filter(q =>
+                q.question &&
+                q.options.length >= 2 &&
+                q.options.every(Boolean) &&
+                Number.isInteger(q.correct) &&
+                q.correct >= 0 &&
+                q.correct < q.options.length
+            );
+        }
+
         async function loadAllMatJSONs() {
             renderSkeleton();
 
             let loadedCount = 0;
             let totalMcqs = 0;
+            let failedCount = 0;
             const totalChapters = MAT_PARTS.reduce((sum, p) => sum + p.chapters.length, 0);
 
             const tasks = [];
             MAT_PARTS.forEach((part, partIdx) => {
                 part.chapters.forEach((ch, chIdx) => {
                     const task = fetch(ch.file, { cache: 'no-store' })
-                        .then(res => {
+                        .then(async res => {
                             if (!res.ok) throw new Error(`HTTP ${res.status}`);
                             return res.json();
                         })
                         .then(data => {
-                            const mcqs = Array.isArray(data.mcqs) ? data.mcqs : [];
-                            const count = typeof data.total_mcqs === 'number' ? data.total_mcqs : mcqs.length;
+                            const mcqs = normalizeMcqs(data);
+                            if (!mcqs.length) {
+                                throw new Error('JSON loaded, but no valid MCQs found. Check the JSON keys and correct answer indexes.');
+                            }
+
                             const normalized = {
-                                chapter_id: data.chapter_id ?? ch.code,
-                                chapter_name: data.chapter_name || ch.name,
-                                total_mcqs: count,
+                                chapter_id: data?.chapter_id ?? ch.code,
+                                chapter_name: data?.chapter_name || ch.name,
+                                total_mcqs: mcqs.length,
                                 mcqs
                             };
 
@@ -1123,21 +1165,22 @@
                             const pill = document.getElementById(`pill-${partIdx}-${chIdx}`);
                             const btn = document.getElementById(`btn-${partIdx}-${chIdx}`);
                             if (pill) {
-                                pill.textContent = `${count} MCQs`;
+                                pill.textContent = `${mcqs.length} MCQs`;
                                 pill.classList.remove('unavailable');
                             }
-                            if (btn && mcqs.length > 0) {
-                                btn.disabled = false;
-                            }
+                            if (btn) btn.disabled = false;
 
-                            const li = chaptersContainer.querySelector(`li[data-file="${ch.file}"] .chapter-name`);
-                            if (li && data.chapter_name) {
-                                li.textContent = data.chapter_name;
-                            }
+                            const nameEl = chaptersContainer.querySelector(`.chapter-name[data-file="${ch.file}"]`);
+                            if (nameEl && data?.chapter_name) nameEl.textContent = data.chapter_name;
                         })
-                        .catch(() => {
+                        .catch(error => {
+                            failedCount++;
                             const pill = document.getElementById(`pill-${partIdx}-${chIdx}`);
-                            if (pill) pill.textContent = 'Not found';
+                            if (pill) {
+                                pill.textContent = 'Load error';
+                                pill.title = `${ch.file}: ${error.message}`;
+                            }
+                            console.error(`MAT chapter failed: ${ch.file}`, error);
                         })
                         .finally(() => {
                             loadedBadge.textContent = `${loadedCount} / ${totalChapters} chapters loaded`;
@@ -1148,7 +1191,7 @@
             });
 
             await Promise.all(tasks);
-            statusText.innerHTML = `Loaded <strong>${loadedCount}</strong> of <strong>${totalChapters}</strong> MAT chapter JSON files from <code>/mat/</code> (${totalMcqs} MCQs ready).`;
+            statusText.innerHTML = `Loaded <strong>${loadedCount}</strong> of <strong>${totalChapters}</strong> MAT chapters; <strong>${totalMcqs}</strong> valid MCQs ready. ${failedCount ? `<span style="color:#dc2626">${failedCount} file(s) failed — hover over “Load error” for details.</span>` : 'All chapters loaded successfully.'}`;
         }
 
         // Search functionality
@@ -1273,6 +1316,7 @@
         function renderQuestion() {
             if (!activeQuiz) return;
             const q = activeQuiz.mcqs[currentIdx];
+            if (!q) return;
             const chosen = selectedAnswers[currentIdx];
             const answered = chosen !== undefined;
 
