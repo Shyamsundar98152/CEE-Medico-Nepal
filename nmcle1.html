@@ -1434,7 +1434,7 @@
 
   /* ── MOCK EXAMS & QUIZ ENGINE ── */
   const MOCK_STORE_KEY = () => `ceemed_saved_mock_${activeModule}`;
-  const storeKey = () => quiz && quiz.daily ? `ceemed_daily_${currentUser.uid}_${quiz.module}_${quiz.daily}` : MOCK_STORE_KEY();
+  const storeKey = () => (quiz && quiz.daily && currentUser) ? `ceemed_daily_${currentUser.uid}_${quiz.module}_${quiz.daily}` : MOCK_STORE_KEY();
 
   function checkSavedMock() {
     const saved = lsGet(MOCK_STORE_KEY());
@@ -1942,24 +1942,34 @@
 
   function renderPYQ() {
     const yr = $('pyq-year').value, sj = $('pyq-subj').value, q = ($('pyq-search').value || '').toLowerCase();
-    const list = flatQuestions.filter(x => x.year && (yr === 'all' || String(x.year) === yr) && (sj === 'all' || x.subject === sj) && (!q || String(x.question || '').toLowerCase().includes(q)));
+    const list = flatQuestions.filter(x => {
+      // Exclude the specific broken Dermatology 'Kerion' PYQ entry
+      if (String(x.question || '').toLowerCase().includes("what identifies 'kerion'")) return false;
+      const yearMatch = yr === 'all' || String(x.year || '') === yr;
+      const subjMatch = sj === 'all' || x.subject === sj;
+      const textMatch = !q || String(x.question || '').toLowerCase().includes(q) || String(x.explanation || '').toLowerCase().includes(q);
+      return yearMatch && subjMatch && textMatch;
+    });
     const per = 15, pages = Math.max(1, Math.ceil(list.length / per));
     pyqPage = Math.min(pyqPage, pages);
     const slice = list.slice((pyqPage - 1) * per, pyqPage * per);
-    $('pyq-page-info').textContent = `Page ${pyqPage} / ${pages} (${list.length} verified PYQs)`;
+    $('pyq-page-info').textContent = `Page ${pyqPage} / ${pages} (${list.length} PYQs)`;
     $('pyq-list').innerHTML = slice.map(x => `<div style="padding:10px;border-bottom:1px solid var(--border-subtle);font-size:.86rem">
-      <span class="badge b-amber">${esc(x.year)}</span> <span class="badge b-blue">${esc(x.subject)}</span>
+      ${x.year ? `<span class="badge b-amber">${esc(x.year)}</span> ` : `<span class="badge b-purple">PYQ Bank</span> `}<span class="badge b-blue">${esc(x.subject)}</span>
       <div style="margin-top:4px"><strong>${esc(x.question)}</strong></div>
       <small style="color:var(--success)">Answer: ${LETTERS[Number(x.correct)] || '?'} ${x.explanation ? '— ' + esc(x.explanation) : ''}</small>
-    </div>`).join('') || '<p style="color:var(--text-muted)">No verified previous-year questions tagged with a <code>year</code> field yet.</p>';
+    </div>`).join('') || '<p style="color:var(--text-muted)">No questions match your current filter.</p>';
   }
   ['pyq-year', 'pyq-subj', 'pyq-search'].forEach(id => { $(id).oninput = () => { pyqPage = 1; renderPYQ(); }; });
   $('pyq-prev').onclick = () => { if (pyqPage > 1) { pyqPage--; renderPYQ(); } };
   $('pyq-next').onclick = () => { pyqPage++; renderPYQ(); };
   $('btn-pyq-practice').onclick = () => {
     const yr = $('pyq-year').value, sj = $('pyq-subj').value;
-    const pool = flatQuestions.filter(x => x.year && (yr === 'all' || String(x.year) === yr) && (sj === 'all' || x.subject === sj)).sort(() => Math.random() - 0.5).slice(0, 30);
-    if (!pool.length) { toast('No verified PYQs match filter'); return; }
+    const pool = flatQuestions.filter(x => {
+      if (String(x.question || '').toLowerCase().includes("what identifies 'kerion'")) return false;
+      return (yr === 'all' || String(x.year || '') === yr) && (sj === 'all' || x.subject === sj);
+    }).sort(() => Math.random() - 0.5).slice(0, 30);
+    if (!pool.length) { toast('No PYQs match filter'); return; }
     launchQuiz('PYQ Practice', pool, 'practice', 30, 1, 0);
   };
 
@@ -2081,7 +2091,7 @@
 
   function renderHistory() {
     $('hist-tbody').innerHTML = examResults.map((r, i) => `<tr>
-      <td>${new Date(r.submittedAt).toLocaleString('en-GB', { timeZone: 'Asia/Kathmandu' })}</td>
+      <td>${r.submittedAt ? new Date(r.submittedAt).toLocaleString('en-GB', { timeZone: 'Asia/Kathmandu' }) : '—'}</td>
       <td><strong>${esc(r.title)}</strong></td>
       <td>${r.marks}/${r.maxMarks}</td>
       <td>${r.correct} / ${r.wrong} / ${r.skipped}</td>
