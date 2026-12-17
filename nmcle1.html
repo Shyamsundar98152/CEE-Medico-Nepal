@@ -240,6 +240,13 @@
     .toast-success{background:#16a34a}.toast-error{background:#dc2626}.toast-info{background:#0284c7}
     footer{background:var(--bg-surface);border-top:1px solid var(--border);padding:16px 0;text-align:center;font-size:.8rem;color:var(--text-muted);margin-top:auto}
 
+    /* Floating WhatsApp Button */
+    .wa-float{position:fixed;bottom:22px;right:20px;z-index:2200;display:inline-flex;align-items:center;gap:8px;padding:12px 16px;border-radius:999px;border:none;background:#25d366;color:#fff;font-weight:800;font-size:.88rem;box-shadow:0 8px 24px rgba(37,211,102,0.4);cursor:pointer;transition:transform .18s ease,box-shadow .18s ease}
+    .wa-float:hover{transform:translateY(-2px) scale(1.03);box-shadow:0 12px 28px rgba(37,211,102,0.5)}
+    .wa-float i{font-size:1.35rem}
+    .btn-wa{background:#25d366;color:#fff}
+    .btn-wa:hover{background:#1ebe5d}
+
     /* Responsive Breakpoints */
     @media(max-width:900px){
       .auth-gate-card,.book-layout,.exam-layout,.grid-2{grid-template-columns:1fr}
@@ -268,6 +275,9 @@
       .palette-body.collapsed{display:none}
       .pal-grid{grid-template-columns:repeat(6,1fr)}
       .toc-ch-progress{width:100%}
+      .wa-float{bottom:78px;right:14px;padding:11px 14px;font-size:.8rem}
+      .wa-float span{display:none}
+      .wa-float i{font-size:1.45rem}
     }
     @media(max-width:480px){
       .container{width:96%}
@@ -344,7 +354,10 @@
   <div class="container">
     <div class="access-banner" id="access-banner">
       <span id="access-banner-text"></span>
-      <button type="button" class="btn btn-ghost btn-sm" id="btn-recheck-access"><i class="fas fa-rotate"></i> Refresh</button>
+      <div style="display:flex;gap:6px;flex-wrap:wrap">
+        <button type="button" class="btn btn-wa btn-sm" id="btn-banner-wa"><i class="fab fa-whatsapp"></i> Get Subscription</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="btn-recheck-access"><i class="fas fa-rotate"></i> Refresh</button>
+      </div>
     </div>
 
     <!-- AUTH GATE -->
@@ -384,8 +397,9 @@
         <div><strong>Expiry:</strong> <span id="lock-expiry">—</span></div>
       </div>
       <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
+        <button type="button" class="btn btn-wa" id="btn-lock-wa"><i class="fab fa-whatsapp"></i> WhatsApp Admin (+97798122240229)</button>
         <button type="button" class="btn btn-primary" id="btn-lock-refresh"><i class="fas fa-rotate"></i> Check Status</button>
-        <a class="btn btn-ghost" href="mailto:avik96045@gmail.com?subject=NMCLE%20Subscription%20Approval"><i class="fas fa-envelope"></i> Contact Admin</a>
+        <a class="btn btn-ghost" href="mailto:avik96045@gmail.com?subject=NMCLE%20Subscription%20Approval"><i class="fas fa-envelope"></i> Email Admin</a>
         <button type="button" class="btn btn-ghost" id="btn-lock-signout">Sign Out</button>
       </div>
     </section>
@@ -722,6 +736,35 @@
   <div class="review-sheet" id="attempt-review-content"></div>
 </div>
 
+<!-- WHATSAPP SUBSCRIPTION POPUP MODAL -->
+<div class="modal-bg" id="wa-modal">
+  <div class="modal" style="max-width:460px;text-align:center">
+    <div style="width:60px;height:60px;border-radius:50%;background:rgba(37,211,102,0.14);color:#25d366;display:flex;align-items:center;justify-content:center;font-size:2rem;margin:0 auto 12px">
+      <i class="fab fa-whatsapp"></i>
+    </div>
+    <h3 class="card-title" style="justify-content:center;margin-bottom:6px">Get Subscription via WhatsApp</h3>
+    <p id="wa-modal-desc" style="font-size:.88rem;color:var(--text-muted);margin-bottom:14px">
+      Contact Admin on WhatsApp to activate or renew your NMCLE &amp; PGCEE subscription.
+    </p>
+    <div style="background:var(--bg-subtle);border:1px solid var(--border-subtle);border-radius:var(--radius);padding:12px;font-size:.84rem;text-align:left;margin-bottom:16px">
+      <div><strong>Admin WhatsApp:</strong> +97798122240229</div>
+      <div><strong>Account:</strong> <span id="wa-modal-email">—</span></div>
+      <div><strong>Status:</strong> <span id="wa-modal-status">Demo / Pending</span></div>
+    </div>
+    <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
+      <a class="btn btn-wa" id="wa-direct-link" href="https://wa.me/97798122240229" target="_blank" rel="noopener noreferrer" style="flex:1">
+        <i class="fab fa-whatsapp"></i> Open WhatsApp Chat
+      </a>
+      <button type="button" class="btn btn-ghost" onclick="$('wa-modal').classList.remove('open')">Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- FLOATING WHATSAPP BUTTON -->
+<button type="button" class="wa-float no-print" id="wa-float-btn" aria-label="Contact Admin on WhatsApp" title="WhatsApp Admin (+97798122240229)">
+  <i class="fab fa-whatsapp"></i><span>WhatsApp Admin</span>
+</button>
+
 <footer><div class="container">&copy; 2026 CEE Medico Nepal | NMCLE &amp; PGCEE Student Dashboard</div></footer>
 <div class="toast" id="toast"></div>
 
@@ -747,6 +790,32 @@
   const LETTERS = ['A','B','C','D','E','F'];
   const ONE_DAY_MS = 86400000;
   const DAILY_PATH = { nmcle: 'mcq_sets', pgcee: 'neetpg_mcq_sets' };
+  const ADMIN_WA_NUMBER = '97798122240229';
+
+  function buildWhatsAppUrl(reason) {
+    const email = (currentUser && currentUser.email) || (userAccess && userAccess.email) || 'Not signed in';
+    const name = (currentUser && currentUser.displayName) || (userAccess && userAccess.name) || 'Student';
+    const status = (userAccess && userAccess.status) ? userAccess.status.toUpperCase() : 'NEW';
+    const text = `Hello Admin, I need help with my NMCLE/PGCEE subscription.\nName: ${name}\nEmail: ${email}\nStatus: ${status}${reason ? `\nReason: ${reason}` : ''}`;
+    return `https://wa.me/${ADMIN_WA_NUMBER}?text=${encodeURIComponent(text)}`;
+  }
+
+  function openWhatsAppModal(reason) {
+    const email = (currentUser && currentUser.email) || (userAccess && userAccess.email) || 'Not signed in';
+    const status = (userAccess && userAccess.status) ? userAccess.status.toUpperCase() : 'DEMO / PENDING';
+    $('wa-modal-email').textContent = email;
+    $('wa-modal-status').textContent = status;
+    $('wa-modal-desc').textContent = reason
+      ? `${reason} Message Admin on WhatsApp (+97798122240229) to activate or renew your subscription.`
+      : 'Contact Admin on WhatsApp (+97798122240229) to get or renew your NMCLE & PGCEE subscription.';
+    $('wa-direct-link').href = buildWhatsAppUrl(reason);
+    $('wa-modal').classList.add('open');
+  }
+
+  $('wa-float-btn').onclick = () => openWhatsAppModal();
+  $('btn-banner-wa').onclick = () => openWhatsAppModal('Upgrade / renew subscription');
+  $('btn-lock-wa').onclick = () => openWhatsAppModal('Account locked, blocked, expired, or demo ended');
+  $('wa-modal').onclick = e => { if (e.target === $('wa-modal')) $('wa-modal').classList.remove('open'); };
 
   let currentUser = null;
   let userAccess = null;
@@ -1086,6 +1155,7 @@
     $('lock-status').textContent = (acc.status || 'demo').toUpperCase();
     $('lock-expiry').textContent = (acc.expiresAt || acc.demoExpiresAt) ? new Date(acc.expiresAt || acc.demoExpiresAt).toLocaleString('en-GB', { timeZone: 'Asia/Kathmandu' }) + ' NST' : '—';
     $('access-lock-view').style.display = 'block';
+    openWhatsAppModal(t);
   }
 
   $('btn-recheck-access').onclick = async () => {
