@@ -253,7 +253,7 @@
       </div>
     </div>
 
-    <!-- 4A. DAILY PYQ CHALLENGE CONFIG -->
+    <!-- 4A. DAILY PYQ CHALLENGE CONFIG & PUBLISH -->
     <div class="nav-panel" id="panel-daily">
       <div class="card">
         <h3 style="margin-bottom:8px"><i class="fas fa-sun"></i> Daily PYQ Challenge Settings (<span id="daily-mod-lbl">NMCLE</span>)</h3>
@@ -271,6 +271,25 @@
           </div>
         </div>
       </div>
+
+      <div class="card">
+        <h3 style="margin-bottom:8px"><i class="fas fa-paper-plane"></i> Publish Daily Quiz Questions (Manual or Auto-Random)</h3>
+        <p style="font-size:.84rem;color:var(--muted);margin-bottom:14px">
+          Pick a date to manually publish questions, or click <strong>Auto-Pick Random from DB</strong>. If you forget to publish for a day, the Student Dashboard automatically loads a random set from the database.
+        </p>
+        <div class="grid-2">
+          <div class="form-group"><label for="daily-pub-date">Quiz Date (NST)</label><input type="date" id="daily-pub-date" class="input"></div>
+          <div class="form-group" style="display:flex;align-items:flex-end;gap:8px;flex-wrap:wrap">
+            <button type="button" class="btn btn-warning" id="btn-daily-autopick"><i class="fas fa-shuffle"></i> Auto-Pick Random from DB</button>
+            <button type="button" class="btn btn-success" id="btn-daily-publish"><i class="fas fa-cloud-upload-alt"></i> Publish Daily Quiz</button>
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="daily-pub-json">Questions JSON Array</label>
+          <textarea id="daily-pub-json" rows="7" class="input" placeholder='[{"question":"...","options":["A","B","C","D"],"correct":0,"explanation":"...","subject":"...","year":"2024"}]'></textarea>
+        </div>
+      </div>
+
       <div class="card">
         <h3 style="margin-bottom:12px"><i class="fas fa-calendar-day"></i> Published Daily Quizzes</h3>
         <div id="daily-index-list"><p style="color:var(--muted)">Loading daily quizzes…</p></div>
@@ -317,21 +336,21 @@
   "rules": {
     "mcq_sets": {
       ".read": "auth != null",
-      ".write": true
+      ".write": "auth != null && auth.token.email == 'avik96045@gmail.com'"
     },
     "neetpg_mcq_sets": {
       ".read": "auth != null",
-      ".write": true
+      ".write": "auth != null && auth.token.email == 'avik96045@gmail.com'"
     },
     "dailyConfig": {
       ".read": "auth != null",
-      ".write": true
+      ".write": "auth != null && auth.token.email == 'avik96045@gmail.com'"
     },
     "dailyQuizzes": {
       ".read": "auth != null",
       "$mod": {
         "$date": {
-          ".write": "auth != null && !data.exists()"
+          ".write": "auth != null && (!data.exists() || auth.token.email == 'avik96045@gmail.com')"
         }
       }
     },
@@ -339,7 +358,7 @@
       ".read": "auth != null",
       "$mod": {
         "$date": {
-          ".write": "auth != null && !data.exists()"
+          ".write": "auth != null && (!data.exists() || auth.token.email == 'avik96045@gmail.com')"
         }
       }
     },
@@ -351,24 +370,25 @@
     },
     "examSchedules": {
       ".read": "auth != null",
-      ".write": true
+      ".write": "auth != null && auth.token.email == 'avik96045@gmail.com'"
     },
     "leaderboard": {
       ".read": "auth != null",
       "$entryId": {
-        ".write": "auth != null && (!data.exists() || data.child('uid').val() === auth.uid)"
+        ".write": "auth != null && (!data.exists() || data.child('uid').val() === auth.uid || auth.token.email == 'avik96045@gmail.com')"
       }
     },
     "flags": {
-      ".read": true,
+      ".read": "auth != null && auth.token.email == 'avik96045@gmail.com'",
       "$id": {
-        ".write": true
+        ".write": "auth != null"
       }
     },
     "users": {
+      ".read": "auth != null && auth.token.email == 'avik96045@gmail.com'",
       "$uid": {
-        ".read": "auth != null && auth.uid === $uid",
-        ".write": "auth != null && auth.uid === $uid"
+        ".read": "auth != null && (auth.uid === $uid || auth.token.email == 'avik96045@gmail.com')",
+        ".write": "auth != null && (auth.uid === $uid || auth.token.email == 'avik96045@gmail.com')"
       }
     }
   }
@@ -772,8 +792,12 @@
       .catch(err => toast('Import error: ' + err.message));
   });
 
-  /* ── 4A. DAILY PYQ CHALLENGE CONFIG ── */
+  /* ── 4A. DAILY PYQ CHALLENGE CONFIG & MANUAL/AUTO PUBLISH ── */
+  const todayNST = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kathmandu' }).format(new Date());
+
   function loadDailyAdmin() {
+    if ($('daily-pub-date') && !$('daily-pub-date').value) $('daily-pub-date').value = todayNST();
+
     db.ref('dailyConfig/' + admModule).once('value').then(snap => {
       const cfg = snap.val() || {};
       $('daily-count').value = cfg.count || 50;
@@ -807,6 +831,61 @@
     db.ref('dailyConfig/' + admModule).set(cfg)
       .then(() => toast('Daily PYQ config saved for ' + admModule.toUpperCase()))
       .catch(err => toast('Error: ' + err.message));
+  });
+
+  $('btn-daily-autopick').addEventListener('click', () => {
+    const count = Math.max(5, Number($('daily-count').value) || 50);
+    const pool = [];
+    Object.entries(setsData).forEach(([sk, s]) => {
+      Object.entries((s && s.questions) || {}).forEach(([k, q]) => {
+        if (!q || !q.question || !Array.isArray(q.options)) return;
+        pool.push({
+          id: `${admModule}_${sk}_${k}`,
+          question: q.question,
+          options: q.options,
+          correct: Number(q.correct) || 0,
+          explanation: q.explanation || '',
+          subject: q.subject || (s && s.subject) || 'Other',
+          year: q.year ? String(q.year) : ''
+        });
+      });
+    });
+    if (!pool.length) return toast('No MCQs loaded yet. Click MCQ Sets to verify.');
+    pool.sort(() => Math.random() - 0.5);
+    const picked = pool.slice(0, Math.min(count, pool.length));
+    $('daily-pub-json').value = JSON.stringify(picked, null, 2);
+    toast(`Picked ${picked.length} random MCQs from DB!`);
+  });
+
+  $('btn-daily-publish').addEventListener('click', () => {
+    const date = $('daily-pub-date').value || todayNST();
+    let arr;
+    try { arr = JSON.parse($('daily-pub-json').value); } catch { return toast('Invalid JSON array'); }
+    if (!Array.isArray(arr) || !arr.length) return toast('Add questions or click Auto-Pick Random first');
+
+    const questions = arr.map((q, i) => ({
+      id: q.id || `${admModule}_custom_${date}_${i}`,
+      question: q.question,
+      options: q.options,
+      correct: Number(q.correct) || 0,
+      explanation: q.explanation || '',
+      subject: q.subject || 'Other',
+      year: q.year ? String(q.year) : ''
+    }));
+    const cfg = {
+      count: questions.length,
+      minutes: Math.max(5, Number($('daily-mins').value) || 60),
+      pos: Number($('daily-pos').value) || 1,
+      neg: Number($('daily-neg').value) || 0
+    };
+    const payload = { date, timezone: 'Asia/Kathmandu', releaseTimeNST: '00:00 NST', cfg, questions, publishedAt: Date.now() };
+    const updates = {
+      [`dailyQuizzes/${admModule}/${date}`]: payload,
+      [`dailyIndex/${admModule}/${date}`]: questions.length
+    };
+    db.ref().update(updates)
+      .then(() => { toast(`Published Daily Quiz for ${date} (${questions.length} MCQs)`); loadDailyAdmin(); })
+      .catch(err => toast('Publish error: ' + err.message));
   });
 
   $('daily-index-list').addEventListener('click', e => {
