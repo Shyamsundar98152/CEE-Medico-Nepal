@@ -1332,5 +1332,109 @@
   themes.onchange=()=>palette(themes.value);
   palette(localStorage.getItem('nmcle_palette')||'Default colours');
 </script>
+<script>
+(()=>{
+const row='padding:8px 0;border-bottom:1px solid var(--border-subtle)';
+let attempted={};
+auth.onAuthStateChanged(async u=>{attempted=u?await dbGet(`users/${u.uid}/attempted`)||{}:{};if(u)renderPracticeIndex();});
+
+/* Save attempted questions and a full review for each result */
+const baseSubmit=submitQuiz;
+submitQuiz=async auto=>{
+  if(!quiz||isSubmitting) return;
+  const items=quiz.questions.map((q,i)=>({id:q.id,q:q.question,o:q.options,c:Number(q.correct),a:quiz.answers[i]===null?-1:quiz.answers[i],e:q.explanation||''}));
+  await baseSubmit(auto);
+  const up={}; items.filter(x=>x.a>=0).forEach(x=>{up[`attempted/${x.id}`]=true;attempted[x.id]=true;});
+  up[`reviews/${examResults[0].id}`]=items;
+  await db.ref(`users/${currentUser.uid}`).update(up);
+  renderPracticeIndex();
+};
+
+/* Table of contents: subject > chapter (set) */
+const toc=document.createElement('div'); toc.className='card'; toc.style.marginTop='16px';
+toc.innerHTML=`<h3>Table of contents</h3><input id="toc-q" class="input" placeholder="Search subjects and chapters"><select id="toc-sort" class="input"><option value="az">Alphabetical</option><option value="bank">Question bank order</option></select><div id="toc-list"></div>`;
+$('view-practice').append(toc);
+const baseIndex=renderPracticeIndex;
+renderPracticeIndex=()=>{
+  baseIndex();
+  const term=$('toc-q').value.toLowerCase(), groups={};
+  allSets.filter(s=>`${s.subject} ${s.name}`.toLowerCase().includes(term)).forEach(s=>(groups[s.subject]=groups[s.subject]||[]).push(s));
+  const names=Object.keys(groups); if($('toc-sort').value==='az') names.sort();
+  const open=localStorage.getItem('toc_open');
+  $('toc-list').innerHTML=names.map(n=>`<details data-s="${esc(n)}" ${term||open===n?'open':''} style="${row}"><summary><strong>${esc(n)}</strong></summary>${groups[n].map(s=>{
+    const done=s.questions.filter(q=>attempted[q.id]).length;
+    return `<div style="${row};padding-left:14px;cursor:pointer" data-k="${esc(s.key)}">${esc(s.name)}<br><small>${s.count} MCQs · ${done} attempted · ${s.count-done} left · ${s.count?Math.round(done/s.count*100):0}% · ${s.questions.filter(q=>bookmarks[q.id]).length} bookmarked · ${s.questions.filter(q=>revisionQuestions.wrong[q.id]).length} wrong</small></div>`;}).join('')}</details>`).join('')||'<p>No matching chapters.</p>';
+};
+$('toc-q').oninput=$('toc-sort').onchange=()=>renderPracticeIndex();
+$('toc-list').onclick=e=>{
+  const d=e.target.closest('details'); if(d) localStorage.setItem('toc_open',d.dataset.s);
+  const c=e.target.closest('[data-k]'); if(!c) return;
+  const s=allSets.find(x=>x.key===c.dataset.k); launchQuiz(s.name,s.questions,'practice',Math.max(10,s.count),1,0);
+};
+
+/* History review */
+const box=document.createElement('div');
+box.style.cssText='display:none;position:fixed;inset:0;z-index:999;overflow:auto;padding:16px;background:var(--bg-page);color:var(--text-main)';
+document.body.append(box);
+const baseHistory=renderHistory;
+renderHistory=()=>{baseHistory();$('hist-tbody').querySelectorAll('button').forEach((b,i)=>{b.textContent='Review';b.onclick=async()=>{
+  const r=examResults[i], items=await dbGet(`users/${currentUser.uid}/reviews/${r.id}`);
+  if(!items) return toast('No saved answers for this older attempt');
+  const same=examResults.filter(x=>x.title===r.title&&x.module===r.module).map(x=>x.marks);
+  box.innerHTML=`<button class="btn btn-ghost" id="rv-x">Close</button> <button class="btn btn-ghost" onclick="window.print()">Print</button><h2>${esc(r.title)}: ${r.marks}/${r.maxMarks}</h2><p>Best of ${same.length} attempts: ${Math.max(...same)}</p>${items.map((x,n)=>`<p style="${row}"><strong>${n+1}. ${esc(x.q)}</strong><br>Your answer: ${x.a>=0?esc(x.o[x.a]):'None'}<br>Correct: ${esc(x.o[x.c])}<br><small>${esc(x.e)}</small></p>`).join('')}`;
+  box.style.display='block'; $('rv-x').onclick=()=>box.style.display='none';
+};});};
+
+/* Performance: weekly, monthly, pace, trend */
+const perf=document.createElement('div'); perf.className='card'; $('view-analytics').append(perf);
+const baseAn=renderAnalytics;
+renderAnalytics=()=>{baseAn();
+  const since=d=>examResults.filter(r=>r.submittedAt>Date.now()-d*ONE_DAY_MS), sum=(a,k)=>a.reduce((t,r)=>t+(r[k]||0),0);
+  const line=(n,a)=>`<p style="${row}">${n}: ${a.length} attempts, ${sum(a,'total')} MCQs, ${sum(a,'total')?Math.round(sum(a,'correct')/sum(a,'total')*100):0}% correct</p>`;
+  perf.innerHTML=`<h3>Progress</h3>${line('Last 7 days',since(7))}${line('Last 30 days',since(30))}<p style="${row}">Average time per question: ${sum(examResults,'total')?Math.round(sum(examResults,'durationSec')/sum(examResults,'total')):0} seconds</p><h3>Last 10 scores</h3>${examResults.slice(0,10).reverse().map(r=>`<div class="bar-row"><div class="bar-meta"><span>${esc(r.title)}</span><span>${r.accuracy}%</span></div><div class="bar-track"><div class="bar-fill" style="width:${r.accuracy}%"></div></div></div>`).join('')}`;
+};
+
+/* Bookmarks: search and edit notes */
+const find=document.createElement('input'); find.className='input'; find.placeholder='Search saved questions';
+$('bookmarks-list').before(find);
+const baseBk=renderBookmarks;
+renderBookmarks=()=>{baseBk();
+  const list=Object.values(bookmarks).filter(b=>$('bk-subj').value==='all'||b.subject===$('bk-subj').value);
+  [...$('bookmarks-list').children].forEach((el,i)=>{const b=list[i]; if(!b) return;
+    el.style.display=el.textContent.toLowerCase().includes(find.value.toLowerCase())?'':'none';
+    const t=document.createElement('textarea'); t.className='input'; t.placeholder='Your note (clear to delete)'; t.value=personalNotes[b.id]?.note||'';
+    t.onchange=async()=>{const ref=db.ref(`users/${currentUser.uid}/personalNotes/${b.id}`), note=t.value.trim();
+      if(note){personalNotes[b.id]={id:b.id,note,question:b.question,subject:b.subject,updatedAt:Date.now()};await ref.set(personalNotes[b.id]);}
+      else{delete personalNotes[b.id];await ref.remove();}
+      toast('Note saved','success');};
+    el.append(t);});
+};
+$('bk-subj').onchange=find.oninput=()=>renderBookmarks();
+
+/* Leaderboard by module */
+const lm=document.createElement('select'); lm.className='input'; lm.innerHTML='<option value="">NMCLE and PGCEE</option><option value="NMCLE">NMCLE</option><option value="PGCEE">PGCEE</option>';
+$('lb-period').after(lm);
+const baseLb=loadLeaderboard;
+lm.onchange=$('lb-period').onchange=async()=>{
+  if(!lm.value) return baseLb();
+  const p=$('lb-period').value, cut=p==='daily'?1:p==='weekly'?7:p==='monthly'?30:1e5, agg={};
+  Object.values(await dbGet('leaderboard')||{}).filter(r=>String(r.module).toUpperCase()===lm.value&&r.submittedAt>Date.now()-cut*ONE_DAY_MS)
+    .forEach(r=>{const a=agg[r.uid]=agg[r.uid]||{name:r.name,m:0,n:0};a.m+=Number(r.marks)||0;a.n++;});
+  const rows=Object.values(agg).sort((a,b)=>b.m-a.m);
+  $('lb-tbody').innerHTML=rows.map((r,i)=>`<tr><td>#${i+1}</td><td>${esc(r.name)}</td><td>${lm.value}</td><td>${r.m.toFixed(1)}</td><td>${r.n}</td><td>${Math.round((rows.length-i)/rows.length*100)}%</td></tr>`).join('')||'<tr><td colspan="6">No entries yet.</td></tr>';
+};
+loadLeaderboard=()=>lm.onchange();
+
+/* Extra themes */
+themes.insertAdjacentHTML('beforeend','<option>High contrast</option><option>Follow device</option>');
+const extra=()=>{const v=themes.value, r=document.documentElement;
+  ['--text-main','--text-secondary','--text-muted','--bg-page','--bg-surface','--border-subtle'].forEach(k=>r.style.removeProperty(k));
+  if(v==='High contrast'){applyTheme('dark');Object.entries({'--text-main':'#fff','--text-secondary':'#fff','--text-muted':'#e5e5e5','--bg-page':'#000','--bg-surface':'#000','--border-subtle':'#fff'}).forEach(([k,c])=>r.style.setProperty(k,c));}
+  if(v==='Follow device') applyTheme(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');
+};
+themes.addEventListener('change',extra);
+const saved=localStorage.getItem('nmcle_palette'); if(saved) {themes.value=saved;extra();}
+})();
+</script>
 </body>
 </html>
