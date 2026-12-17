@@ -1816,24 +1816,9 @@
     window._localDailyCache = window._localDailyCache || {};
     window._localDailyCache[`${mod}_${date}`] = localQuiz;
 
-    // 4. Try publishing to Firebase (ignore if rules deny write)
-    try {
-      const ref = db.ref(`dailyQuizzes/${mod}/${date}`);
-      const tx = await ref.transaction(c => c ? undefined : {
-        ...localQuiz,
-        publishedAt: firebase.database.ServerValue.TIMESTAMP
-      });
-      const dailyQuiz = tx.snapshot.val() || localQuiz;
-      if (dailyQuiz && Array.isArray(dailyQuiz.questions) && tx.committed) {
-        const updates = { [`dailyIndex/${mod}/${date}`]: dailyQuiz.questions.length };
-        dailyQuiz.questions.forEach(q => { updates[`dailyHistory/${mod}/${q.id}`] = date; });
-        await db.ref().update(updates).catch(() => {});
-      }
-      window._localDailyCache[`${mod}_${date}`] = dailyQuiz;
-      return dailyQuiz;
-    } catch (e) {
-      return localQuiz;
-    }
+    // Students must never publish or mutate shared daily content.
+    // If admin has not published today's quiz, use this deterministic local copy.
+    return localQuiz;
   }
 
   async function loadDaily() {
