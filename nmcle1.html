@@ -753,6 +753,7 @@
     await loadUserRecords();
     await loadSyllabusWithCache(false);
     checkSavedMock();
+    loadDaily();
   });
 
   /* ── USER SYNCED RECORDS ── */
@@ -897,8 +898,14 @@
     launchQuiz(title, set.questions, mode, mins, pos, neg);
   };
 
-  function launchQuiz(title, qs, mode, mins, pos, neg) {
-    quiz = {
+  const storeKey = () => quiz && quiz.daily ? `ceemed_daily_${currentUser.uid}_${quiz.module}_${quiz.daily}` : MOCK_STORE_KEY();
+
+  function launchQuiz(title, qs, mode, mins, pos, neg, daily) {
+    if (daily) {
+      const saved = localStorage.getItem(`ceemed_daily_${currentUser.uid}_${activeModule}_${daily}`);
+      if (saved) { quiz = JSON.parse(saved); isSubmitting = false; openQuizUI(); return; }
+    }
+    quiz = { daily: daily || null,
       title, module: activeModule, mode, pos, neg,
       questions: qs, answers: new Array(qs.length).fill(null),
       visited: new Array(qs.length).fill(false),
@@ -913,7 +920,7 @@
   }
 
   function saveQuizState() {
-    if (quiz && quiz.mode === 'exam') localStorage.setItem(MOCK_STORE_KEY(), JSON.stringify(quiz));
+    if (quiz && quiz.mode === 'exam') localStorage.setItem(storeKey(), JSON.stringify(quiz));
   }
 
   function openQuizUI() {
@@ -1040,8 +1047,9 @@
     if (isSubmitting || !quiz) return;
     isSubmitting = true;
     clearInterval(timerInt);
-    localStorage.removeItem(MOCK_STORE_KEY());
+    localStorage.removeItem(storeKey());
     checkSavedMock();
+    const retake = !!quiz.daily && examResults.some(r => r.module === quiz.module && r.title === quiz.title);
 
     let correct = 0, wrong = 0, skipped = 0;
     const subjStats = {};
@@ -1076,7 +1084,7 @@
     await Promise.all([
       resRef.set(result),
       Object.keys(revUpdates).length ? db.ref(`users/${currentUser.uid}/revisionQuestions`).update(revUpdates) : Promise.resolve(),
-      db.ref(`leaderboard/${resRef.key}`).set({
+      retake ? Promise.resolve() : db.ref(`leaderboard/${resRef.key}`).set({
         uid: currentUser.uid,
         name: privacyAnon ? 'Anonymous' : (currentUser.displayName || 'Student').split(' ')[0],
         module: quiz.module, marks, maxMarks, submittedAt: Date.now()
@@ -1085,7 +1093,7 @@
     examResults.unshift({ id: resRef.key, ...result });
 
     $('result-summary').innerHTML = `${isAuto ? '<strong>Time expired — auto-submitted!</strong><br>' : ''}Marks: <strong>${marks}/${maxMarks}</strong> • Correct: <strong style="color:var(--success)">${correct}</strong> • Wrong: <strong style="color:var(--danger)">${wrong}</strong> • Skipped: <strong>${skipped}</strong> • Accuracy: <strong>${acc}%</strong>`;
-    $('result-review-list').innerHTML = quiz.questions.slice(0, 30).map((q, i) => `
+    $('result-review-list').innerHTML = quiz.questions.map((q, i) => `
       <div style="padding:10px;border-bottom:1px solid var(--border-subtle);font-size:.85rem">
         <strong>${i + 1}. ${esc(q.question)}</strong><br>
         <small>Your Answer: ${quiz.answers[i] !== null ? LETTERS[quiz.answers[i]] : 'Skipped'} | Correct: <strong>${LETTERS[Number(q.correct)]}</strong></small>
@@ -1095,6 +1103,7 @@
     document.querySelectorAll('.view-panel').forEach(p => p.classList.remove('active'));
     $('view-result').classList.add('active');
     quiz = null;
+    loadDaily();
   }
 
   /* ── DASHBOARD & ANALYTICS ── */
@@ -1242,6 +1251,86 @@
       <td><button class="btn btn-ghost btn-sm" onclick="window.print()">Print</button></td>
     </tr>`).join('') || '<tr><td colspan="6" style="text-align:center;color:var(--text-muted)">No examination history yet.</td></tr>';
   }
+
+  const DAILY_PATH={nmcle:'mcq_sets',pgcee:'neetpg_mcq_sets'};
+  let clockOffset=0;
+  db.ref('.info/serverTimeOffset').on('value',s=>clockOffset=s.val()||0);
+  const nptDate=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kathmandu'}).format(new Date(Date.now()+clockOffset));
+  const seed=s=>{let h=2166136261;for(let i=0;i<s.length;i++)h=Math.imul(h^s.charCodeAt(i),16777619);return h>>>0;};
+  const dbGet=async p=>(await db.ref(p).once('value')).val();
+  async function ensureDaily(mod){
+    const date=nptDate(), ref=db.ref(`dailyQuizzes/${mod}/${date}`);
+    const old=(await ref.once('value')).val(); if(old) return old;
+    const cfg={count:50,minutes:60,pos:1,neg:0,...await dbGet(`dailyConfig/${mod}`)};
+    const used=await dbGet(`dailyHistory/${mod}`)||{}, bySub={}, seen=new Set(), pool=[];
+    Object.entries(await dbGet(DAILY_PATH[mod])||{}).forEach(([sk,s])=>Object.entries(s.questions||{}).forEach(([k,q])=>{
+      if(!q||!q.question||!q.year||q.verified===false||!q.options||q.options[Number(q.correct)]===undefined) return;
+      const t=q.question.trim().toLowerCase(); if(seen.has(t)) return; seen.add(t);
+      pool.push({id:`${mod}_${sk}_${k}`,question:q.question,options:q.options,correct:Number(q.correct),explanation:q.explanation||'',subject:q.subject||s.subject||'Other',year:String(q.year)});
+    }));
+    if(pool.length<cfg.count) throw new Error(`Today’s quiz needs ${cfg.count} PYQs, but only ${pool.length} are available.`);
+    pool.sort((a,b)=>(used[a.id]||'').localeCompare(used[b.id]||'')||seed(date+a.id)-seed(date+b.id))
+      .forEach(q=>(bySub[q.subject]=bySub[q.subject]||[]).push(q));
+    const lists=Object.keys(bySub).sort().map(k=>bySub[k]), picked=[];
+    while(picked.length<cfg.count) lists.forEach(l=>{if(l.length&&picked.length<cfg.count) picked.push(l.shift());});
+    // First writer wins, so every student reads the same set
+    const quiz=(await ref.transaction(c=>c?undefined:{date,cfg,questions:picked,publishedAt:firebase.database.ServerValue.TIMESTAMP})).snapshot.val();
+    const up={[`dailyIndex/${mod}/${date}`]:quiz.questions.length};
+    quiz.questions.forEach(q=>up[`dailyHistory/${mod}/${q.id}`]=date);
+    await db.ref().update(up);
+    return quiz;
+  }
+
+  const dailyCard=document.createElement('div');
+  dailyCard.style.cssText='background:var(--hero-grad);color:#fff;border-radius:var(--radius-lg);padding:20px;margin-bottom:16px';
+  $('view-dashboard').prepend(dailyCard);
+  let shownDate=null;
+  async function loadDaily(){
+    if(!currentUser) return;
+    const mod=activeModule, today=nptDate(); shownDate=today;
+    try{
+      const quiz=await ensureDaily(mod), dates=Object.keys(await dbGet(`dailyIndex/${mod}`)||{}).sort().reverse();
+      if(mod!==activeModule) return;
+      const mine=examResults.filter(r=>r.module===mod&&r.title===`Daily PYQ ${today}`);
+      dailyCard.innerHTML=`<h2>Daily PYQ challenge, ${mod.toUpperCase()}</h2>
+        <p>${today} · ${quiz.questions.length} questions · ${quiz.questions.length*quiz.cfg.pos} marks · ${quiz.cfg.minutes} minutes</p>
+        <p>${mine.length?`Completed. Best score: ${Math.max(...mine.map(r=>r.marks))}`:'Not attempted yet'}</p>
+        <button class="btn btn-ghost" style="background:var(--bg-surface);color:var(--text-main)" id="dq-go">${mine.length?'Retake quiz':'Start today’s quiz'}</button>
+        <select id="dq-old" class="input" style="max-width:230px"><option value="">Previous daily PYQs</option>${dates.filter(d=>d!==today).map(d=>`<option>${esc(d)}</option>`).join('')}</select>
+        <p>Next quiz in <strong id="dq-next"></strong></p>`;
+      $('dq-go').onclick=()=>startDaily(today);
+      $('dq-old').onchange=e=>e.target.value&&startDaily(e.target.value);
+    }catch(e){
+      dailyCard.innerHTML=`<h2>Daily PYQ challenge</h2><p>${esc(e.message)}</p><button class="btn btn-ghost" style="background:var(--bg-surface);color:var(--text-main)" id="dq-retry">Try again</button>`;
+      $('dq-retry').onclick=loadDaily;
+    }
+  }
+  async function startDaily(date){
+    const mod=activeModule, d=await dbGet(`dailyQuizzes/${mod}/${date}`);
+    if(!d) return toast('Quiz not found','error');
+    launchQuiz(`Daily PYQ ${date}`,d.questions,'exam',d.cfg.minutes,d.cfg.pos,d.cfg.neg,date);
+  }
+  setInterval(()=>{
+    const el=$('dq-next');
+    if(el){const s=86400-Math.floor(((Date.now()+clockOffset)/1000+20700)%86400);
+      el.textContent=[s/3600,s/60%60,s%60].map(x=>String(Math.floor(x)).padStart(2,'0')).join(':');}
+    if(currentUser&&shownDate&&shownDate!==nptDate()) loadDaily();
+  },1000);
+  document.querySelectorAll('.mod-btn').forEach(b=>b.addEventListener('click',loadDaily));
+
+  const themes=document.createElement('select');
+  themes.className='input'; themes.style.cssText='max-width:200px;margin-bottom:12px';
+  themes.innerHTML=['Default colours','Ocean','Emerald','Lavender','Midnight'].map(t=>`<option>${t}</option>`).join('');
+  $('view-dashboard').append(themes);
+  const palette=n=>{
+    const r=document.documentElement, p={Ocean:['#0891b2','#155e75'],Emerald:['#059669','#065f46'],Lavender:['#7c3aed','#5b21b6'],Midnight:['#6366f1','#312e81']}[n];
+    ['--primary','--hero-grad'].forEach(v=>r.style.removeProperty(v));
+    if(p){r.style.setProperty('--primary',p[0]);r.style.setProperty('--hero-grad',`linear-gradient(135deg,${p[0]},${p[1]})`);}
+    if(n==='Midnight') applyTheme('dark');
+    themes.value=n; localStorage.setItem('nmcle_palette',n);
+  };
+  themes.onchange=()=>palette(themes.value);
+  palette(localStorage.getItem('nmcle_palette')||'Default colours');
 </script>
 </body>
 </html>
