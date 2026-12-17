@@ -82,13 +82,24 @@
   <!-- LOGIN WALL -->
   <div class="card" id="login-wall">
     <h2 style="margin-bottom:6px;color:var(--secondary)">Admin Login</h2>
-    <p style="font-size:.86rem;color:var(--muted);margin-bottom:16px">Manage MCQ sets, bulk imports, flagged questions, and user subscriptions.</p>
+    <p style="font-size:.86rem;color:var(--muted);margin-bottom:16px">Manage NMCLE &amp; PGCEE MCQ sets, PYQs, schedules, flags, and user subscriptions.</p>
     <input type="password" id="admin-pass" class="input" style="margin-bottom:12px" placeholder="Admin password">
     <button class="btn btn-primary" id="btn-login" style="width:100%;justify-content:center"><i class="fas fa-unlock"></i> Login</button>
   </div>
 
   <!-- ADMIN WORKSPACE -->
   <div id="admin-panel" style="display:none">
+    <div class="card" style="padding:14px 20px;margin-bottom:16px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
+      <div>
+        <strong>Target Question Bank Module:</strong>
+        <small style="color:var(--muted);margin-left:6px" id="adm-mod-hint">NMCLE (mcq_sets)</small>
+      </div>
+      <div style="display:flex;gap:6px">
+        <button class="btn btn-primary btn-sm" id="adm-mod-nmcle">NMCLE</button>
+        <button class="btn btn-light btn-sm" id="adm-mod-pgcee">PGCEE</button>
+      </div>
+    </div>
+
     <div class="stat-row">
       <div class="stat-box"><strong id="stat-users">0</strong><small>Total Users</small></div>
       <div class="stat-box"><strong id="stat-approved">0</strong><small>Approved Users</small></div>
@@ -102,6 +113,7 @@
       <button class="nav-tab" data-panel="panel-sets"><i class="fas fa-layer-group"></i> MCQ Sets</button>
       <button class="nav-tab" data-panel="panel-add"><i class="fas fa-plus-circle"></i> Add / Edit MCQ</button>
       <button class="nav-tab" data-panel="panel-bulk"><i class="fas fa-file-import"></i> Bulk Import</button>
+      <button class="nav-tab" data-panel="panel-schedule"><i class="fas fa-calendar-plus"></i> Test Scheduler</button>
       <button class="nav-tab" data-panel="panel-flags"><i class="fas fa-flag"></i> Flags</button>
       <button class="nav-tab" data-panel="panel-rules"><i class="fas fa-shield-alt"></i> Firebase Rules</button>
     </div>
@@ -201,7 +213,7 @@
               <option value="3">Option D</option>
             </select>
           </div>
-          <div class="form-group"><label>Reference / Tag (optional)</label><input type="text" id="mcq-ref" class="input" placeholder="e.g. Harrison 21st ed"></div>
+          <div class="form-group"><label>PYQ Year (optional, e.g. 2024)</label><input type="text" id="mcq-year" class="input" placeholder="Leave blank if not a PYQ"></div>
         </div>
         <div class="form-group">
           <label>Explanation</label>
@@ -218,16 +230,40 @@
     <div class="nav-panel" id="panel-bulk">
       <div class="card">
         <h3 style="margin-bottom:8px"><i class="fas fa-file-import"></i> Bulk Import MCQs (JSON)</h3>
-        <p style="font-size:.84rem;color:var(--muted);margin-bottom:12px">Paste a JSON array of objects with <code>question</code>, <code>options</code> (array of 4), <code>correct</code> (0–3 index), and optional <code>explanation</code>.</p>
+        <p style="font-size:.84rem;color:var(--muted);margin-bottom:12px">Paste a JSON array of objects with <code>question</code>, <code>options</code> (array of 4), <code>correct</code> (0–3 index), optional <code>year</code> (for PYQ bank), and optional <code>explanation</code>.</p>
         <div class="form-group">
           <label>Target Set</label>
           <select id="bulk-set-select"></select>
         </div>
         <div class="form-group">
           <label>JSON Array</label>
-          <textarea id="bulk-json" rows="9" placeholder='[{"question":"Sample?","options":["A","B","C","D"],"correct":0,"explanation":"Why"}]'></textarea>
+          <textarea id="bulk-json" rows="9" placeholder='[{"question":"Sample?","options":["A","B","C","D"],"correct":0,"year":"2024","explanation":"Why"}]'></textarea>
         </div>
         <button class="btn btn-success" id="btn-bulk-import"><i class="fas fa-upload"></i> Import Questions</button>
+      </div>
+    </div>
+
+    <!-- 4B. TEST SCHEDULER (FEATURE 9) -->
+    <div class="nav-panel" id="panel-schedule">
+      <div class="card">
+        <h3 style="margin-bottom:12px"><i class="fas fa-calendar-plus"></i> Publish Scheduled Test (NST)</h3>
+        <div class="grid-3">
+          <div class="form-group"><label>Test Title</label><input type="text" id="sched-title" class="input" placeholder="e.g. Weekly NMCLE Mock #4"></div>
+          <div class="form-group"><label>Duration (Minutes)</label><input type="number" id="sched-mins" class="input" value="60" min="5" max="240"></div>
+          <div class="form-group"><label>Status</label>
+            <select id="sched-status" class="input">
+              <option value="Upcoming">Upcoming</option>
+              <option value="Active">Active</option>
+              <option value="Completed">Completed</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-group"><label>Description</label><input type="text" id="sched-desc" class="input" placeholder="Syllabus coverage or instructions…"></div>
+        <button class="btn btn-primary" id="btn-add-schedule"><i class="fas fa-plus"></i> Publish Schedule</button>
+      </div>
+      <div class="card">
+        <h3 style="margin-bottom:12px"><i class="fas fa-calendar-check"></i> Published Schedules</h3>
+        <div id="admin-schedules-list"></div>
       </div>
     </div>
 
@@ -253,6 +289,8 @@
   "rules": {
     "mcq_sets": { ".read": true, ".write": true },
     "neetpg_mcq_sets": { ".read": true, ".write": true },
+    "examSchedules": { ".read": true, ".write": true },
+    "leaderboard": { ".read": true, ".write": true },
     "flags": {
       ".read": true,
       "$id": {
@@ -308,7 +346,10 @@
   let usersData = {};
   let setsData = {};
   let flagsData = {};
+  let schedulesData = {};
   let activeSetKey = null;
+  let admModule = 'nmcle'; // 'nmcle' | 'pgcee'
+  const admPath = () => admModule === 'pgcee' ? 'neetpg_mcq_sets' : 'mcq_sets';
 
   function toast(msg) {
     const t = $('toast'); t.textContent = msg; t.classList.add('show');
@@ -340,8 +381,21 @@
     $('btn-logout').style.display = 'inline-flex';
     loadUsers();
     loadSets();
+    loadSchedulesAdmin();
     loadFlags();
   }
+
+  function setAdmModule(mod) {
+    admModule = mod;
+    activeSetKey = null;
+    $('set-questions-card').style.display = 'none';
+    $('adm-mod-nmcle').className = mod === 'nmcle' ? 'btn btn-primary btn-sm' : 'btn btn-light btn-sm';
+    $('adm-mod-pgcee').className = mod === 'pgcee' ? 'btn btn-primary btn-sm' : 'btn btn-light btn-sm';
+    $('adm-mod-hint').textContent = mod === 'pgcee' ? 'PGCEE (neetpg_mcq_sets)' : 'NMCLE (mcq_sets)';
+    loadSets();
+  }
+  $('adm-mod-nmcle').addEventListener('click', () => setAdmModule('nmcle'));
+  $('adm-mod-pgcee').addEventListener('click', () => setAdmModule('pgcee'));
 
   document.querySelectorAll('.nav-tab').forEach(btn => {
     btn.addEventListener('click', () => {
@@ -439,7 +493,7 @@
 
   /* ── 2. MCQ SETS MANAGEMENT ── */
   function loadSets() {
-    db.ref('mcq_sets').once('value').then(snap => {
+    db.ref(admPath()).once('value').then(snap => {
       setsData = snap.val() || {};
       const entries = Object.entries(setsData);
       let totalQ = 0;
@@ -490,7 +544,7 @@
     const subject = $('new-set-subject').value.trim() || 'Other';
     if (!name) { toast('Enter set name'); return; }
     const key = name.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') + '_' + Date.now().toString(36);
-    db.ref('mcq_sets/' + key).set({ name, subject, createdAt: Date.now(), questions: {} })
+    db.ref(admPath() + '/' + key).set({ name, subject, createdAt: Date.now(), questions: {} })
       .then(() => {
         $('new-set-name').value = ''; $('new-set-subject').value = '';
         toast('Set created'); loadSets();
@@ -499,7 +553,7 @@
 
   window.deleteSet = key => {
     askConfirm('Delete MCQ Set', 'Delete this entire set and all its questions?', () => {
-      db.ref('mcq_sets/' + key).remove().then(() => {
+      db.ref(admPath() + '/' + key).remove().then(() => {
         if (activeSetKey === key) $('set-questions-card').style.display = 'none';
         toast('Set deleted'); loadSets();
       });
@@ -544,7 +598,7 @@
     $('mcq-question').value = '';
     [0,1,2,3].forEach(i => $('mcq-opt-' + i).value = '');
     $('mcq-correct').value = '0';
-    $('mcq-ref').value = '';
+    $('mcq-year').value = '';
     $('mcq-explanation').value = '';
   }
   $('btn-reset-mcq').addEventListener('click', resetMCQForm);
@@ -559,13 +613,13 @@
     $('mcq-question').value = q.question || '';
     (q.options || []).forEach((o, i) => { if ($('mcq-opt-' + i)) $('mcq-opt-' + i).value = o; });
     $('mcq-correct').value = String(q.correct || 0);
-    $('mcq-ref').value = q.ref || '';
+    $('mcq-year').value = q.year || '';
     $('mcq-explanation').value = q.explanation || '';
   };
 
   window.deleteMCQ = (setKey, qKey) => {
     askConfirm('Delete Question', 'Remove this MCQ from the set?', () => {
-      db.ref(`mcq_sets/${setKey}/questions/${qKey}`).remove().then(() => { toast('MCQ deleted'); loadSets(); });
+      db.ref(`${admPath()}/${setKey}/questions/${qKey}`).remove().then(() => { toast('MCQ deleted'); loadSets(); });
     });
   };
 
@@ -574,16 +628,17 @@
     const question = $('mcq-question').value.trim();
     const options = [0,1,2,3].map(i => $('mcq-opt-' + i).value.trim());
     const correct = Number($('mcq-correct').value);
-    const ref = $('mcq-ref').value.trim();
+    const year = $('mcq-year').value.trim();
     const explanation = $('mcq-explanation').value.trim();
     if (!setKey || !question || options.some(o => !o)) {
       toast('Please fill set, question, and all 4 options'); return;
     }
-    const payload = { question, options, correct, ref, explanation, updatedAt: Date.now() };
+    const payload = { question, options, correct, explanation, updatedAt: Date.now() };
+    if (year) payload.year = year;
     const editKey = $('edit-q-key').value;
     const op = editKey
-      ? db.ref(`mcq_sets/${setKey}/questions/${editKey}`).update(payload)
-      : db.ref(`mcq_sets/${setKey}/questions`).push(payload);
+      ? db.ref(`${admPath()}/${setKey}/questions/${editKey}`).update(payload)
+      : db.ref(`${admPath()}/${setKey}/questions`).push(payload);
     op.then(() => {
       toast(editKey ? 'MCQ updated' : 'MCQ added');
       resetMCQForm();
@@ -603,22 +658,61 @@
     let count = 0;
     arr.forEach(item => {
       if (item && item.question && Array.isArray(item.options) && item.options.length >= 2) {
-        const key = db.ref(`mcq_sets/${setKey}/questions`).push().key;
-        updates[key] = {
+        const key = db.ref(`${admPath()}/${setKey}/questions`).push().key;
+        const rec = {
           question: String(item.question).trim(),
           options: item.options.slice(0, 4).map(String),
           correct: Number(item.correct) || 0,
           explanation: item.explanation ? String(item.explanation) : ''
         };
+        if (item.year) rec.year = String(item.year).trim();
+        updates[key] = rec;
         count++;
       }
     });
     if (!count) { toast('No valid questions found in JSON'); return; }
-    await db.ref(`mcq_sets/${setKey}/questions`).update(updates);
+    await db.ref(`${admPath()}/${setKey}/questions`).update(updates);
     $('bulk-json').value = '';
     toast(`Imported ${count} questions!`);
     loadSets();
   });
+
+  /* ── 4B. TEST SCHEDULER ADMIN ── */
+  function loadSchedulesAdmin() {
+    db.ref('examSchedules').once('value').then(snap => {
+      schedulesData = snap.val() || {};
+      const entries = Object.entries(schedulesData);
+      $('admin-schedules-list').innerHTML = entries.length ? entries.map(([id, s]) => `
+        <div class="q-item">
+          <div class="q-item-head">
+            <div>
+              <strong>${esc(s.title)}</strong> <span class="badge b-info">${esc(s.status || 'Upcoming')}</span>
+              <br><small style="color:var(--muted)">${esc(s.description || '')} • ${esc(s.durationMins || 60)} min</small>
+            </div>
+            <button class="btn btn-danger btn-sm" onclick="deleteSchedule('${esc(id)}')"><i class="fas fa-trash"></i></button>
+          </div>
+        </div>`).join('') : '<p style="color:var(--muted)">No schedules published yet.</p>';
+    });
+  }
+
+  $('btn-add-schedule').addEventListener('click', () => {
+    const title = $('sched-title').value.trim();
+    const durationMins = Number($('sched-mins').value) || 60;
+    const status = $('sched-status').value;
+    const description = $('sched-desc').value.trim();
+    if (!title) { toast('Enter test title'); return; }
+    db.ref('examSchedules').push({ title, durationMins, status, description, createdAt: Date.now() })
+      .then(() => {
+        $('sched-title').value = ''; $('sched-desc').value = '';
+        toast('Schedule published'); loadSchedulesAdmin();
+      });
+  });
+
+  window.deleteSchedule = id => {
+    askConfirm('Delete Schedule', 'Remove this scheduled test?', () => {
+      db.ref('examSchedules/' + id).remove().then(() => { toast('Schedule removed'); loadSchedulesAdmin(); });
+    });
+  };
 
   /* ── 5. FLAGGED QUESTIONS ── */
   function loadFlags() {
