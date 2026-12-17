@@ -1713,49 +1713,87 @@
 
   async function ensureDaily(mod) {
     const date = nptDate();
-    const ref = db.ref(`dailyQuizzes/${mod}/${date}`);
-    const old = (await ref.once('value')).val();
-    if (old && Array.isArray(old.questions) && old.questions.length) return old;
+    const cfgDefault = { count: 50, minutes: 60, pos: 1, neg: 0 };
 
-    const cfg = { count: 50, minutes: 60, pos: 1, neg: 0, ...(await dbGet(`dailyConfig/${mod}`)) };
-    const used = (await dbGet(`dailyHistory/${mod}`)) || {};
+    // 1. Try reading the shared daily quiz from Firebase
+    let old = null;
+    try {
+      old = (await db.ref(`dailyQuizzes/${mod}/${date}`).once('value')).val();
+      if (old && Array.isArray(old.questions) && old.questions.length) return old;
+    } catch (e) {
+      // Permission denied or offline — will fall back to deterministic local generation below
+    }
+
+    // 2. Load config & history safely
+    let cfg = cfgDefault;
+    let used = {};
+    try {
+      cfg = { ...cfgDefault, ...(await dbGet(`dailyConfig/${mod}`)) };
+      used = (await dbGet(`dailyHistory/${mod}`)) || {};
+    } catch (e) {}
+
+    // 3. Build pool from Firebase or cached flatQuestions
     const bySub = {};
     const seen = new Set();
     const pool = [];
+    let rawSets = null;
+    try {
+      rawSets = await dbGet(DAILY_PATH[mod]);
+    } catch (e) {}
 
-    Object.entries((await dbGet(DAILY_PATH[mod])) || {}).forEach(([sk, s]) => {
-      Object.entries((s && s.questions) || {}).forEach(([k, q]) => {
-        if (!q || !q.question || !q.year || q.verified === false || !q.options || q.options[Number(q.correct)] === undefined) return;
+    if (rawSets && typeof rawSets === 'object') {
+      Object.entries(rawSets).forEach(([sk, s]) => {
+        Object.entries((s && s.questions) || {}).forEach(([k, q]) => {
+          if (!q || !q.question || !q.year || q.verified === false || !q.options || q.options[Number(q.correct)] === undefined) return;
+          const norm = q.question.trim().toLowerCase();
+          if (seen.has(norm)) return;
+          seen.add(norm);
+          pool.push({
+            id: `${mod}_${sk}_${k}`,
+            question: q.question,
+            options: q.options,
+            correct: Number(q.correct),
+            explanation: q.explanation || '',
+            subject: q.subject || (s && s.subject) || 'Other',
+            year: String(q.year)
+          });
+        });
+      });
+    } else if (flatQuestions && flatQuestions.length) {
+      flatQuestions.forEach(q => {
+        if (!q || !q.question || !q.options || q.options[Number(q.correct)] === undefined) return;
         const norm = q.question.trim().toLowerCase();
         if (seen.has(norm)) return;
         seen.add(norm);
         pool.push({
-          id: `${mod}_${sk}_${k}`,
+          id: q.id,
           question: q.question,
           options: q.options,
           correct: Number(q.correct),
           explanation: q.explanation || '',
-          subject: q.subject || (s && s.subject) || 'Other',
-          year: String(q.year)
+          subject: q.subject || 'Other',
+          year: q.year ? String(q.year) : ''
         });
       });
-    });
-
-    if (pool.length < cfg.count) {
-      throw new Error(`Today’s quiz needs ${cfg.count} PYQs, but only ${pool.length} verified PYQs are available.`);
     }
 
-    // Deterministic sort using date + id so every student produces the exact same daily quiz if published simultaneously
+    if (!pool.length) {
+      throw new Error('Daily quiz is waiting for database permissions or MCQs to load.');
+    }
+
+    const targetCount = Math.min(cfg.count, pool.length);
+
+    // Deterministic sort using date + id so every student gets the exact same daily quiz
     pool
       .sort((a, b) => (used[a.id] || '').localeCompare(used[b.id] || '') || seed(date + a.id) - seed(date + b.id))
       .forEach(q => { (bySub[q.subject] = bySub[q.subject] || []).push(q); });
 
     const lists = Object.keys(bySub).sort().map(k => bySub[k]);
     const picked = [];
-    while (picked.length < cfg.count) {
+    while (picked.length < targetCount) {
       let added = false;
       lists.forEach(l => {
-        if (l.length && picked.length < cfg.count) {
+        if (l.length && picked.length < targetCount) {
           picked.push(l.shift());
           added = true;
         }
@@ -1763,22 +1801,33 @@
       if (!added) break;
     }
 
-    // Atomic transaction guarantees only one fixed daily quiz is published for all users on this NST date
-    const tx = await ref.transaction(c => c ? undefined : {
+    const localQuiz = {
       date,
       timezone: 'Asia/Kathmandu',
       releaseTimeNST: '00:00 NST',
-      cfg,
-      questions: picked,
-      publishedAt: firebase.database.ServerValue.TIMESTAMP
-    });
-    const dailyQuiz = tx.snapshot.val();
-    if (dailyQuiz && Array.isArray(dailyQuiz.questions) && tx.committed) {
-      const updates = { [`dailyIndex/${mod}/${date}`]: dailyQuiz.questions.length };
-      dailyQuiz.questions.forEach(q => { updates[`dailyHistory/${mod}/${q.id}`] = date; });
-      await db.ref().update(updates);
+      cfg: { ...cfg, count: picked.length },
+      questions: picked
+    };
+
+    // 4. Try publishing to Firebase (ignore if rules deny write)
+    try {
+      const ref = db.ref(`dailyQuizzes/${mod}/${date}`);
+      const tx = await ref.transaction(c => c ? undefined : {
+        ...localQuiz,
+        publishedAt: firebase.database.ServerValue.TIMESTAMP
+      });
+      const dailyQuiz = tx.snapshot.val() || localQuiz;
+      if (dailyQuiz && Array.isArray(dailyQuiz.questions) && tx.committed) {
+        const updates = { [`dailyIndex/${mod}/${date}`]: dailyQuiz.questions.length };
+        dailyQuiz.questions.forEach(q => { updates[`dailyHistory/${mod}/${q.id}`] = date; });
+        await db.ref().update(updates).catch(() => {});
+      }
+      return dailyQuiz;
+    } catch (e) {
+      window._localDailyCache = window._localDailyCache || {};
+      window._localDailyCache[`${mod}_${date}`] = localQuiz;
+      return localQuiz;
     }
-    return dailyQuiz;
   }
 
   async function loadDaily() {
@@ -1789,7 +1838,10 @@
     const card = $('daily-challenge-card');
     try {
       const dailyQuiz = await ensureDaily(mod);
-      const dates = Object.keys((await dbGet(`dailyIndex/${mod}`)) || {}).sort().reverse();
+      let dates = [];
+      try {
+        dates = Object.keys((await dbGet(`dailyIndex/${mod}`)) || {}).sort().reverse();
+      } catch (e) {}
       if (mod !== activeModule) return;
       const mine = examResults.filter(r => r.module === mod && r.title === `Daily PYQ ${today}`);
       const best = mine.length ? Math.max(...mine.map(r => Number(r.marks) || 0)) : null;
@@ -1822,7 +1874,13 @@
 
   async function startDaily(date) {
     const mod = activeModule;
-    const d = await dbGet(`dailyQuizzes/${mod}/${date}`);
+    let d = null;
+    try {
+      d = await dbGet(`dailyQuizzes/${mod}/${date}`);
+    } catch (e) {}
+    if (!d && window._localDailyCache) {
+      d = window._localDailyCache[`${mod}_${date}`];
+    }
     if (!d || !Array.isArray(d.questions)) return toast('Daily quiz not found', 'error');
     launchQuiz(`Daily PYQ ${date}`, d.questions, 'exam', d.cfg.minutes, d.cfg.pos, d.cfg.neg, date);
   }
