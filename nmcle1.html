@@ -1719,7 +1719,11 @@
     let old = null;
     try {
       old = (await db.ref(`dailyQuizzes/${mod}/${date}`).once('value')).val();
-      if (old && Array.isArray(old.questions) && old.questions.length) return old;
+      if (old && Array.isArray(old.questions) && old.questions.length) {
+        window._localDailyCache = window._localDailyCache || {};
+        window._localDailyCache[`${mod}_${date}`] = old;
+        return old;
+      }
     } catch (e) {
       // Permission denied or offline — will fall back to deterministic local generation below
     }
@@ -1744,7 +1748,7 @@
     if (rawSets && typeof rawSets === 'object') {
       Object.entries(rawSets).forEach(([sk, s]) => {
         Object.entries((s && s.questions) || {}).forEach(([k, q]) => {
-          if (!q || !q.question || !q.year || q.verified === false || !q.options || q.options[Number(q.correct)] === undefined) return;
+          if (!q || !q.question || q.verified === false || !q.options || q.options[Number(q.correct)] === undefined) return;
           const norm = q.question.trim().toLowerCase();
           if (seen.has(norm)) return;
           seen.add(norm);
@@ -1755,7 +1759,7 @@
             correct: Number(q.correct),
             explanation: q.explanation || '',
             subject: q.subject || (s && s.subject) || 'Other',
-            year: String(q.year)
+            year: q.year ? String(q.year) : ''
           });
         });
       });
@@ -1809,6 +1813,9 @@
       questions: picked
     };
 
+    window._localDailyCache = window._localDailyCache || {};
+    window._localDailyCache[`${mod}_${date}`] = localQuiz;
+
     // 4. Try publishing to Firebase (ignore if rules deny write)
     try {
       const ref = db.ref(`dailyQuizzes/${mod}/${date}`);
@@ -1822,10 +1829,9 @@
         dailyQuiz.questions.forEach(q => { updates[`dailyHistory/${mod}/${q.id}`] = date; });
         await db.ref().update(updates).catch(() => {});
       }
+      window._localDailyCache[`${mod}_${date}`] = dailyQuiz;
       return dailyQuiz;
     } catch (e) {
-      window._localDailyCache = window._localDailyCache || {};
-      window._localDailyCache[`${mod}_${date}`] = localQuiz;
       return localQuiz;
     }
   }
@@ -1881,8 +1887,9 @@
     if (!d && window._localDailyCache) {
       d = window._localDailyCache[`${mod}_${date}`];
     }
-    if (!d || !Array.isArray(d.questions)) return toast('Daily quiz not found', 'error');
-    launchQuiz(`Daily PYQ ${date}`, d.questions, 'exam', d.cfg.minutes, d.cfg.pos, d.cfg.neg, date);
+    if (!d || !Array.isArray(d.questions) || !d.questions.length) return toast('Daily quiz not found', 'error');
+    const cfg = d.cfg || { minutes: 60, pos: 1, neg: 0 };
+    launchQuiz(`Daily PYQ ${date}`, d.questions, 'exam', cfg.minutes, cfg.pos, cfg.neg, date);
   }
 
   /* ── DASHBOARD, ANALYTICS, PYQ, NOTEBOOK, BOOKMARKS, LEADERBOARD, SCHEDULE, HISTORY ── */
