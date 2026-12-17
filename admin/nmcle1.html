@@ -774,6 +774,57 @@
     document.body.removeChild(ta);
     toast('Rules copied to clipboard');
   });
+
+  const DAILY_PATH={nmcle:'mcq_sets',pgcee:'neetpg_mcq_sets'};
+  let clockOffset=0;
+  db.ref('.info/serverTimeOffset').on('value',s=>clockOffset=s.val()||0);
+  const nptDate=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kathmandu'}).format(new Date(Date.now()+clockOffset));
+  const seed=s=>{let h=2166136261;for(let i=0;i<s.length;i++)h=Math.imul(h^s.charCodeAt(i),16777619);return h>>>0;};
+  const dbGet=async p=>(await db.ref(p).once('value')).val();
+  async function ensureDaily(mod){
+    const date=nptDate(), ref=db.ref(`dailyQuizzes/${mod}/${date}`);
+    const old=(await ref.once('value')).val(); if(old) return old;
+    const cfg={count:50,minutes:60,pos:1,neg:0,...await dbGet(`dailyConfig/${mod}`)};
+    const used=await dbGet(`dailyHistory/${mod}`)||{}, bySub={}, seen=new Set(), pool=[];
+    Object.entries(await dbGet(DAILY_PATH[mod])||{}).forEach(([sk,s])=>Object.entries(s.questions||{}).forEach(([k,q])=>{
+      if(!q||!q.question||!q.year||q.verified===false||!q.options||q.options[Number(q.correct)]===undefined) return;
+      const t=q.question.trim().toLowerCase(); if(seen.has(t)) return; seen.add(t);
+      pool.push({id:`${mod}_${sk}_${k}`,question:q.question,options:q.options,correct:Number(q.correct),explanation:q.explanation||'',subject:q.subject||s.subject||'Other',year:String(q.year)});
+    }));
+    if(pool.length<cfg.count) throw new Error(`Today’s quiz needs ${cfg.count} PYQs, but only ${pool.length} are available.`);
+    pool.sort((a,b)=>(used[a.id]||'').localeCompare(used[b.id]||'')||seed(date+a.id)-seed(date+b.id))
+      .forEach(q=>(bySub[q.subject]=bySub[q.subject]||[]).push(q));
+    const lists=Object.keys(bySub).sort().map(k=>bySub[k]), picked=[];
+    while(picked.length<cfg.count) lists.forEach(l=>{if(l.length&&picked.length<cfg.count) picked.push(l.shift());});
+    // First writer wins, so every student reads the same set
+    const quiz=(await ref.transaction(c=>c?undefined:{date,cfg,questions:picked,publishedAt:firebase.database.ServerValue.TIMESTAMP})).snapshot.val();
+    const up={[`dailyIndex/${mod}/${date}`]:quiz.questions.length};
+    quiz.questions.forEach(q=>up[`dailyHistory/${mod}/${q.id}`]=date);
+    await db.ref().update(up);
+    return quiz;
+  }
+
+  const dailyBox=document.createElement('div');
+  dailyBox.className='card';
+  dailyBox.innerHTML=`<h3>Daily PYQ automation</h3>${['nmcle','pgcee'].map(m=>`<p style="margin-top:10px"><strong>${m.toUpperCase()}</strong> <span id="ds-${m}">Checking…</span></p>
+    Questions <input type="number" min="1" id="dc-${m}" class="input" style="width:90px"> Minutes <input type="number" min="1" id="dt-${m}" class="input" style="width:90px">
+    <button class="btn btn-primary" data-m="${m}">Save</button>`).join('')}<p style="font-size:.82rem;color:var(--muted)">Changes apply from the next quiz that is published.</p>`;
+  async function dailyStatus(){
+    for(const m of ['nmcle','pgcee']){
+      const c={count:50,minutes:60,...await dbGet(`dailyConfig/${m}`)}; $('dc-'+m).value=c.count; $('dt-'+m).value=c.minutes;
+      try{const q=await ensureDaily(m); $('ds-'+m).textContent=`Published for ${q.date} (${q.questions.length} questions)`;}
+      catch(e){$('ds-'+m).textContent=e.message;}
+    }
+  }
+  dailyBox.onclick=async e=>{
+    const m=e.target.dataset.m; if(!m) return;
+    const count=Math.floor(Number($('dc-'+m).value)), minutes=Number($('dt-'+m).value);
+    if(!(count>0&&minutes>0)) return toast('Enter numbers above zero');
+    try{await db.ref(`dailyConfig/${m}`).update({count,minutes}); toast('Saved'); dailyStatus();}catch(x){toast(x.message);}
+  };
+  const showDaily=()=>{document.querySelector('main').append(dailyBox); dailyStatus();};
+  if(sessionStorage.getItem('nmcle_admin')==='1') showDaily();
+  $('btn-login').addEventListener('click',()=>{if(sessionStorage.getItem('nmcle_admin')==='1'&&!dailyBox.isConnected) showDaily();});
 </script>
 </body>
 </html>
