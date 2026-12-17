@@ -649,57 +649,131 @@
   document.querySelectorAll('.app-tab-btn').forEach(btn => btn.onclick = () => switchView(btn.dataset.view));
 
   /* ── AUTH & ACCESS LOCK (1-DAY FREE DEMO + ADMIN APPROVAL) ── */
+  let googleSignInBusy = false;
+  let authStateVersion = 0;
+
+  function authErrorMessage(err) {
+    const code = err && err.code ? err.code : '';
+    const messages = {
+      'auth/unauthorized-domain': 'This domain is not authorized in Firebase Authentication. Add ceemediconepal.xyz (and www.ceemediconepal.xyz if used) under Authentication → Settings → Authorized domains.',
+      'auth/operation-not-allowed': 'Google sign-in is disabled. Enable Google under Firebase Authentication → Sign-in method.',
+      'auth/popup-blocked': 'The browser blocked the Google sign-in popup. Please allow popups or retry.',
+      'auth/popup-closed-by-user': 'Google sign-in was cancelled before completion.',
+      'auth/cancelled-popup-request': 'A Google sign-in request is already open. Please finish it or retry.',
+      'auth/network-request-failed': 'Network request failed. Check your internet connection and retry.',
+      'auth/invalid-api-key': 'Firebase API key is invalid. Verify the Firebase configuration in this HTML.',
+      'auth/web-storage-unsupported': 'This browser blocks the storage required by Firebase. Open the site in a full browser.',
+      'PERMISSION_DENIED': 'Firebase Authentication succeeded, but the database denied access. Check the Realtime Database rules for this signed-in user.'
+    };
+    return messages[code] || (err && err.message ? err.message : 'Google sign-in failed. Please try again.');
+  }
+
   const signInGoogle = async () => {
-    const provider = new firebase.auth.GoogleAuthProvider();
-    provider.setCustomParameters({ prompt: 'select_account' });
+    if (googleSignInBusy) return;
+    if (!window.firebase || !firebase.auth) {
+      toast('Firebase Authentication SDK did not load. Check your connection or browser extensions.', 'error');
+      return;
+    }
+    googleSignInBusy = true;
+    const buttons = [$('btn-google-signin'), $('btn-gate-google')].filter(Boolean);
+    buttons.forEach(b => { b.disabled = true; b.setAttribute('aria-busy', 'true'); });
     try {
-      if (/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)) await auth.signInWithRedirect(provider);
-      else await auth.signInWithPopup(provider);
-    } catch (e) { toast(e.message || 'Sign-in failed', 'error'); }
+      await auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL);
+      const provider = new firebase.auth.GoogleAuthProvider();
+      provider.setCustomParameters({ prompt: 'select_account' });
+      const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+      if (isMobile) {
+        await auth.signInWithRedirect(provider);
+        return;
+      }
+      await auth.signInWithPopup(provider);
+    } catch (err) {
+      console.error('Google sign-in failed:', err && err.code, err);
+      if (err && err.code === 'auth/popup-blocked') {
+        try {
+          await auth.signInWithRedirect(new firebase.auth.GoogleAuthProvider());
+          return;
+        } catch (redirectErr) {
+          console.error('Google redirect sign-in failed:', redirectErr);
+          toast(authErrorMessage(redirectErr), 'error');
+        }
+      } else if (err && err.code !== 'auth/popup-closed-by-user' && err.code !== 'auth/cancelled-popup-request') {
+        toast(authErrorMessage(err), 'error');
+      } else if (err && err.code === 'auth/popup-closed-by-user') {
+        toast(authErrorMessage(err), 'info');
+      }
+    } finally {
+      googleSignInBusy = false;
+      buttons.forEach(b => { b.disabled = false; b.removeAttribute('aria-busy'); });
+    }
   };
   $('btn-google-signin').onclick = signInGoogle;
   $('btn-gate-google').onclick = signInGoogle;
-  $('btn-user-signout').onclick = () => auth.signOut();
-  $('btn-lock-signout').onclick = () => auth.signOut();
+  $('btn-user-signout').onclick = () => auth.signOut().catch(e => toast(authErrorMessage(e), 'error'));
+  $('btn-lock-signout').onclick = () => auth.signOut().catch(e => toast(authErrorMessage(e), 'error'));
   $('user-chip-btn').onclick = e => { e.stopPropagation(); $('user-menu-dropdown').classList.toggle('open'); };
   document.addEventListener('click', () => $('user-menu-dropdown').classList.remove('open'));
-  $('btn-privacy-toggle').onclick = () => {
+  $('btn-privacy-toggle').onclick = async () => {
     privacyAnon = !privacyAnon;
-    if (currentUser) db.ref(`users/${currentUser.uid}/profile/anonLeaderboard`).set(privacyAnon);
-    toast(privacyAnon ? 'Leaderboard name set to Anonymous' : 'Leaderboard shows your first name', 'info');
+    try {
+      if (currentUser) await db.ref(`users/${currentUser.uid}/profile/anonLeaderboard`).set(privacyAnon);
+      toast(privacyAnon ? 'Leaderboard name set to Anonymous' : 'Leaderboard shows your first name', 'info');
+    } catch (err) {
+      privacyAnon = !privacyAnon;
+      toast('Could not update privacy setting: ' + authErrorMessage(err), 'error');
+    }
   };
 
   async function checkAccess(user) {
-    const snap = await db.ref(`users/${user.uid}/access`).once('value');
+    const accessRef = db.ref(`users/${user.uid}/access`);
+    const snap = await accessRef.once('value');
     let access = snap.val();
     const now = Date.now();
+
+    // Keep profile and access as separate writes. A parent-level users/{uid}.update()
+    // can violate child-level RTDB rules and cause first-time sign-in to fail.
+    await db.ref(`users/${user.uid}/profile`).update({
+      name: user.displayName || 'Student',
+      email: user.email || '',
+      photoURL: user.photoURL || ''
+    });
+
     if (!access) {
-      access = {
-        uid: user.uid, name: user.displayName || 'Student', email: user.email || '',
-        status: 'demo', plan: '1-Day Free Demo', registeredAt: now, demoExpiresAt: now + ONE_DAY_MS, expiresAt: now + ONE_DAY_MS
+      const expires = now + ONE_DAY_MS;
+      const demoRecord = {
+        uid: user.uid,
+        name: user.displayName || 'Student',
+        email: user.email || '',
+        status: 'demo',
+        plan: '1-Day Free Demo',
+        registeredAt: now,
+        demoExpiresAt: expires,
+        expiresAt: expires
       };
-      await db.ref(`users/${user.uid}`).update({
-        profile: { name: user.displayName || 'Student', email: user.email || '', photoURL: user.photoURL || '' },
-        access
-      });
+      // Re-read inside a transaction to avoid overwriting an access record
+      // created/approved by an administrator during the initial login race.
+      const created = await accessRef.transaction(current => current || demoRecord);
+      access = created.snapshot.val();
+      if (!access) throw new Error('Your account access record could not be created. Please contact the CEE Medico Nepal administrator.');
     }
+
     userAccess = access;
     const banner = $('access-banner');
     if (access.status === 'blocked') {
       showLock('Account Blocked', 'Your account has been blocked by the administrator.', access); return false;
     }
     if (access.status === 'approved') {
-      if (access.expiresAt && now > access.expiresAt) {
+      if (access.expiresAt && now > Number(access.expiresAt)) {
         showLock('Subscription Expired', 'Your subscription has expired. Contact admin to renew.', access); return false;
       }
-      const d = access.expiresAt ? new Date(access.expiresAt).toLocaleDateString('en-GB') : 'Unlimited';
+      const d = access.expiresAt ? new Date(Number(access.expiresAt)).toLocaleDateString('en-GB') : 'Unlimited';
       banner.className = 'access-banner show approved';
       $('access-banner-text').innerHTML = `<i class="fas fa-circle-check"></i> Approved (${esc(access.plan || 'Active')}) — Valid until ${d}`;
       $('header-access-pill').textContent = `Approved • ${d}`;
       return true;
     }
-    const demoEnd = access.demoExpiresAt || ((access.registeredAt || now) + ONE_DAY_MS);
-    if (now <= demoEnd) {
+    const demoEnd = Number(access.demoExpiresAt || ((access.registeredAt || now) + ONE_DAY_MS));
+    if (access.status === 'demo' && now <= demoEnd) {
       const hrs = Math.max(0, Math.ceil((demoEnd - now) / 3600000));
       banner.className = 'access-banner show demo';
       $('access-banner-text').innerHTML = `<i class="fas fa-clock"></i> 1-Day Free Demo Active — ${hrs}h remaining.`;
@@ -725,8 +799,10 @@
   $('btn-lock-refresh').onclick = async () => { if (currentUser && await checkAccess(currentUser)) { $('access-lock-view').style.display = 'none'; $('app-workspace').style.display = 'block'; $('app-nav-strip').style.display = 'block'; loadSyllabusWithCache(false); } };
 
   auth.onAuthStateChanged(async user => {
+    const runId = ++authStateVersion;
     if (!user) {
       currentUser = null;
+      userAccess = null;
       $('btn-google-signin').style.display = 'inline-flex';
       $('user-chip-wrap').style.display = 'none';
       $('app-workspace').style.display = 'none';
@@ -742,18 +818,33 @@
     $('header-username').textContent = name.split(' ')[0];
     $('menu-user-name').textContent = name;
     $('menu-user-email').textContent = user.email || '';
-    $('header-avatar').textContent = name[0].toUpperCase();
+    $('header-avatar').textContent = name.charAt(0).toUpperCase();
     $('auth-gate-view').style.display = 'none';
 
-    const ok = await checkAccess(user);
-    if (!ok) return;
-    $('access-lock-view').style.display = 'none';
-    $('app-workspace').style.display = 'block';
-    $('app-nav-strip').style.display = 'block';
-    await loadUserRecords();
-    await loadSyllabusWithCache(false);
-    checkSavedMock();
-    loadDaily();
+    try {
+      const ok = await checkAccess(user);
+      if (runId !== authStateVersion || auth.currentUser?.uid !== user.uid) return;
+      if (!ok) return;
+      $('access-lock-view').style.display = 'none';
+      $('app-workspace').style.display = 'block';
+      $('app-nav-strip').style.display = 'block';
+      await loadUserRecords();
+      if (runId !== authStateVersion || auth.currentUser?.uid !== user.uid) return;
+      await loadSyllabusWithCache(false);
+      checkSavedMock();
+      loadDaily();
+    } catch (err) {
+      console.error('Signed-in account initialization failed:', err);
+      showLock('Account Setup / Database Error', authErrorMessage(err) + ' If this continues, ask the administrator to verify the Realtime Database rules and account access record.', userAccess || { email: user.email, status: 'pending' });
+      toast('Signed in, but account data could not be loaded. ' + authErrorMessage(err), 'error');
+    }
+  });
+
+  // Surface errors returned after a Google redirect (the auth-state listener
+  // remains responsible for updating the signed-in UI).
+  auth.getRedirectResult().catch(err => {
+    console.error('Google redirect result failed:', err && err.code, err);
+    toast(authErrorMessage(err), 'error');
   });
 
   /* ── USER SYNCED RECORDS ── */
