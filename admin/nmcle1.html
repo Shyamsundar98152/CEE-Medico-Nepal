@@ -826,5 +826,30 @@
   if(sessionStorage.getItem('nmcle_admin')==='1') showDaily();
   $('btn-login').addEventListener('click',()=>{if(sessionStorage.getItem('nmcle_admin')==='1'&&!dailyBox.isConnected) showDaily();});
 </script>
+<script>
+(()=>{
+const c=document.createElement('div'); c.className='card';
+c.innerHTML=`<h3>Question pool and publication history</h3><select id="p-mod" class="input"><option value="nmcle">NMCLE</option><option value="pgcee">PGCEE</option></select><button class="btn btn-primary" id="p-load">Load</button><input id="p-q" class="input" placeholder="Search PYQs to verify"><div id="p-out"></div>`;
+let list=[];
+const show=()=>{const t=$('p-q').value.toLowerCase();
+  $('p-list').innerHTML=list.filter(x=>x.q.question.toLowerCase().includes(t)).slice(0,30).map(x=>`<p>${esc(x.q.question)}<br><small>${esc(x.subject)} · ${esc(x.q.year)} · Answer: ${esc(x.q.options?.[x.q.correct])}</small><br><button class="btn" data-p="${esc(x.path)}">${x.q.verified===false?'Excluded. Include again':'Exclude from daily quiz'}</button></p>`).join('');};
+c.onclick=async e=>{
+  if(e.target.id==='p-load'){
+    const m=$('p-mod').value; list=[];
+    Object.entries(await dbGet(DAILY_PATH[m])||{}).forEach(([sk,s])=>Object.entries(s.questions||{}).forEach(([k,q])=>{if(q?.question&&q.year) list.push({q,subject:q.subject||s.subject||'Other',path:`${DAILY_PATH[m]}/${sk}/questions/${k}`});}));
+    const by={}; list.filter(x=>x.q.verified!==false).forEach(x=>by[x.subject]=(by[x.subject]||0)+1);
+    const dates=Object.entries(await dbGet(`dailyIndex/${m}`)||{}).sort().reverse().slice(0,30);
+    $('p-out').innerHTML=`<p><strong>Usable PYQs: ${Object.values(by).reduce((a,b)=>a+b,0)}</strong></p>${Object.entries(by).sort().map(([s,n])=>`<p>${esc(s)}: ${n}</p>`).join('')}<h4>Published quizzes</h4>${dates.map(([d,n])=>`<p>${esc(d)}: ${n} questions</p>`).join('')||'<p>None yet.</p>'}<h4>PYQs</h4><div id="p-list"></div>`;
+    show();
+  }
+  const p=e.target.dataset.p; if(!p) return;
+  const x=list.find(i=>i.path===p), next=x.q.verified===false;
+  try{await db.ref(p+'/verified').set(next); x.q.verified=next; show(); toast('Saved');}catch(err){toast(err.message);}
+};
+c.oninput=e=>{if(e.target.id==='p-q'&&$('p-list')) show();};
+const add=()=>{if(sessionStorage.getItem('nmcle_admin')==='1'&&!c.isConnected) document.querySelector('main').append(c);};
+add(); $('btn-login').addEventListener('click',add);
+})();
+</script>
 </body>
 </html>
