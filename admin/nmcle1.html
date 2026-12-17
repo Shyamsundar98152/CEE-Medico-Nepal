@@ -133,8 +133,8 @@
         <i class="fab fa-google"></i> Sign in with Google
       </button>
       <div style="display:flex;gap:6px">
-        <input type="password" id="adm-pass" class="input" placeholder="Or enter admin passkey…">
-        <button type="button" class="btn btn-light" id="btn-adm-pass">Enter</button>
+        <input type="password" id="adm-pass" class="input" placeholder="Passkey login disabled" disabled>
+        <button type="button" class="btn btn-light" id="btn-adm-pass" disabled>Disabled</button>
       </div>
       <small id="login-status" style="display:block;color:var(--danger);margin-top:10px;font-weight:600"></small>
     </div>
@@ -334,23 +334,25 @@
         </div>
         <pre id="rules-pre" style="background:#1b2d45;color:#a8e6c8;padding:16px;border-radius:8px;overflow:auto;font-size:.82rem">{
   "rules": {
+    ".read": false,
+    ".write": false,
     "mcq_sets": {
       ".read": "auth != null",
-      ".write": "auth != null && auth.token.email == 'avik96045@gmail.com'"
+      ".write": "auth != null && auth.token.email == 'avik96045@gmail.com' && auth.token.email_verified == true"
     },
     "neetpg_mcq_sets": {
       ".read": "auth != null",
-      ".write": "auth != null && auth.token.email == 'avik96045@gmail.com'"
+      ".write": "auth != null && auth.token.email == 'avik96045@gmail.com' && auth.token.email_verified == true"
     },
     "dailyConfig": {
       ".read": "auth != null",
-      ".write": "auth != null && auth.token.email == 'avik96045@gmail.com'"
+      ".write": "auth != null && auth.token.email == 'avik96045@gmail.com' && auth.token.email_verified == true"
     },
     "dailyQuizzes": {
       ".read": "auth != null",
       "$mod": {
         "$date": {
-          ".write": "auth != null && (!data.exists() || auth.token.email == 'avik96045@gmail.com')"
+          ".write": "auth != null && auth.token.email == 'avik96045@gmail.com' && auth.token.email_verified == true"
         }
       }
     },
@@ -358,37 +360,65 @@
       ".read": "auth != null",
       "$mod": {
         "$date": {
-          ".write": "auth != null && (!data.exists() || auth.token.email == 'avik96045@gmail.com')"
+          ".write": "auth != null && auth.token.email == 'avik96045@gmail.com' && auth.token.email_verified == true"
         }
       }
     },
     "dailyHistory": {
       ".read": "auth != null",
       "$mod": {
-        ".write": "auth != null"
+        "$questionId": {
+          ".write": "auth != null && auth.token.email == 'avik96045@gmail.com' && auth.token.email_verified == true"
+        }
       }
     },
     "examSchedules": {
       ".read": "auth != null",
-      ".write": "auth != null && auth.token.email == 'avik96045@gmail.com'"
+      ".write": "auth != null && auth.token.email == 'avik96045@gmail.com' && auth.token.email_verified == true"
     },
     "leaderboard": {
       ".read": "auth != null",
       "$entryId": {
-        ".write": "auth != null && (!data.exists() || data.child('uid').val() === auth.uid || auth.token.email == 'avik96045@gmail.com')"
+        ".write": "auth != null && (( !data.exists() && newData.child('uid').val() == auth.uid ) || (auth.token.email == 'avik96045@gmail.com' && auth.token.email_verified == true))",
+        ".validate": "!newData.exists() || (newData.hasChildren(['uid','module','marks','maxMarks','submittedAt']) && newData.child('uid').isString() && newData.child('uid').val() == auth.uid || (auth.token.email == 'avik96045@gmail.com' && auth.token.email_verified == true))"
       }
     },
     "flags": {
-      ".read": "auth != null && auth.token.email == 'avik96045@gmail.com'",
+      ".read": "auth != null && auth.token.email == 'avik96045@gmail.com' && auth.token.email_verified == true",
       "$id": {
-        ".write": "auth != null"
+        ".write": "auth != null && (( !data.exists() && newData.child('uid').val() == auth.uid ) || (auth.token.email == 'avik96045@gmail.com' && auth.token.email_verified == true))"
       }
     },
     "users": {
-      ".read": "auth != null && auth.token.email == 'avik96045@gmail.com'",
+      ".read": "auth != null && auth.token.email == 'avik96045@gmail.com' && auth.token.email_verified == true",
       "$uid": {
-        ".read": "auth != null && (auth.uid === $uid || auth.token.email == 'avik96045@gmail.com')",
-        ".write": "auth != null && (auth.uid === $uid || auth.token.email == 'avik96045@gmail.com')"
+        ".read": "auth != null && (auth.uid == $uid || (auth.token.email == 'avik96045@gmail.com' && auth.token.email_verified == true))",
+        ".write": "auth != null && auth.token.email == 'avik96045@gmail.com' && auth.token.email_verified == true",
+        "profile": {
+          ".write": "auth != null && (auth.uid == $uid || (auth.token.email == 'avik96045@gmail.com' && auth.token.email_verified == true))"
+        },
+        "bookmarks": {
+          ".write": "auth != null && (auth.uid == $uid || (auth.token.email == 'avik96045@gmail.com' && auth.token.email_verified == true))"
+        },
+        "personalNotes": {
+          ".write": "auth != null && (auth.uid == $uid || (auth.token.email == 'avik96045@gmail.com' && auth.token.email_verified == true))"
+        },
+        "revisionQuestions": {
+          ".write": "auth != null && (auth.uid == $uid || (auth.token.email == 'avik96045@gmail.com' && auth.token.email_verified == true))"
+        },
+        "examResults": {
+          ".write": "auth != null && (auth.uid == $uid || (auth.token.email == 'avik96045@gmail.com' && auth.token.email_verified == true))"
+        },
+        "reviews": {
+          ".write": "auth != null && (auth.uid == $uid || (auth.token.email == 'avik96045@gmail.com' && auth.token.email_verified == true))"
+        },
+        "attempted": {
+          ".write": "auth != null && (auth.uid == $uid || (auth.token.email == 'avik96045@gmail.com' && auth.token.email_verified == true))"
+        },
+        "access": {
+          ".read": "auth != null && (auth.uid == $uid || (auth.token.email == 'avik96045@gmail.com' && auth.token.email_verified == true))",
+          ".write": "auth != null && ((auth.token.email == 'avik96045@gmail.com' && auth.token.email_verified == true) || (auth.uid == $uid && !data.exists() && newData.child('uid').val() == auth.uid && newData.child('status').val() == 'demo'))"
+        }
       }
     }
   }
@@ -457,7 +487,24 @@
   }
 
   /* ── AUTH ── */
-  function openAdmin() {
+  const ADMIN_EMAIL = 'avik96045@gmail.com';
+
+  function isAuthorizedAdmin(user) {
+    return !!user && !!user.email &&
+      user.email.toLowerCase() === ADMIN_EMAIL &&
+      user.emailVerified === true;
+  }
+
+  function openAdmin(user = auth.currentUser) {
+    if (!isAuthorizedAdmin(user)) {
+      $('login-wall').style.display = 'flex';
+      $('admin-panel').style.display = 'none';
+      $('btn-logout').style.display = 'none';
+      $('login-status').textContent =
+        'Access denied. Sign in with the verified administrator Google account.';
+      return;
+    }
+    $('login-status').textContent = '';
     $('login-wall').style.display = 'none';
     $('admin-panel').style.display = 'block';
     $('btn-logout').style.display = 'inline-flex';
@@ -468,15 +515,27 @@
     loadFlags();
   }
 
-  $('btn-adm-google').addEventListener('click', () => {
-    auth.signInWithPopup(new firebase.auth.GoogleAuthProvider())
-      .then(() => openAdmin())
-      .catch(err => { $('login-status').textContent = err.message; });
+  $('btn-adm-google').addEventListener('click', async () => {
+    try {
+      const provider = new firebase.auth.GoogleAuthProvider();
+      provider.setCustomParameters({ prompt: 'select_account' });
+      const credential = await auth.signInWithPopup(provider);
+      if (!isAuthorizedAdmin(credential.user)) {
+        await auth.signOut();
+        $('login-status').textContent =
+          'Access denied. Use the verified administrator Google account.';
+        return;
+      }
+      openAdmin(credential.user);
+    } catch (err) {
+      $('login-status').textContent = err.message || 'Administrator sign-in failed.';
+    }
   });
 
+  // A client-side passkey cannot safely grant administrator privileges.
   $('btn-adm-pass').addEventListener('click', () => {
-    if ($('adm-pass').value.trim()) openAdmin();
-    else $('login-status').textContent = 'Enter a passkey or sign in with Google.';
+    $('login-status').textContent =
+      'Passkey login is disabled. Use the verified administrator Google account.';
   });
 
   $('btn-logout').addEventListener('click', () => {
@@ -487,7 +546,18 @@
   });
 
   auth.onAuthStateChanged(u => {
-    if (u) openAdmin();
+    if (isAuthorizedAdmin(u)) {
+      openAdmin(u);
+    } else {
+      $('admin-panel').style.display = 'none';
+      $('btn-logout').style.display = 'none';
+      $('login-wall').style.display = 'flex';
+      if (u) {
+        $('login-status').textContent =
+          'Access denied. This Google account is not the authorized administrator.';
+        auth.signOut().catch(() => {});
+      }
+    }
   });
 
   /* ── TABS & MODULE SWITCH ── */
