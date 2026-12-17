@@ -122,7 +122,7 @@
     <div class="nav-panel active" id="panel-users">
       <div class="card">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px">
-          <h3><i class="fas fa-user-check"></i> Registered Users (<span id="user-count">0</span>)</h3>
+          <h3><i class="fas fa-user-check"></i> Registered Students (<span id="user-count">0</span>)</h3>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
             <select id="user-filter" class="input" style="width:auto">
               <option value="all">All Status</option>
@@ -130,7 +130,7 @@
               <option value="approved">Approved</option>
               <option value="blocked">Blocked</option>
             </select>
-            <input type="text" id="user-search" class="input" style="width:210px" placeholder="Search name or email…">
+            <input type="text" id="user-search" class="input" style="width:210px" placeholder="Search student name or email…">
             <button class="btn btn-light btn-sm" id="btn-refresh-users"><i class="fas fa-sync"></i> Refresh</button>
           </div>
         </div>
@@ -146,10 +146,33 @@
               </tr>
             </thead>
             <tbody id="users-tbody">
-              <tr><td colspan="5" style="text-align:center;color:var(--muted)">Loading users…</td></tr>
+              <tr><td colspan="5" style="text-align:center;color:var(--muted)">Loading students…</td></tr>
             </tbody>
           </table>
         </div>
+      </div>
+
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px">
+          <h3><i class="fas fa-user-shield"></i> Student <code>users</code> Firebase Rule</h3>
+          <button class="btn btn-primary btn-sm" id="btn-copy-student-rule"><i class="fas fa-copy"></i> Copy Student Rule</button>
+        </div>
+        <pre id="student-rules-pre" style="background:#1b2d45;color:#a8e6c8;padding:14px;border-radius:8px;overflow:auto;font-size:.82rem">{
+  "users": {
+    ".read": true,
+    ".write": true,
+    "$uid": {
+      ".read": true,
+      ".write": true,
+      "profile": {
+        ".validate": "newData.hasChild('email')"
+      },
+      "access": {
+        ".validate": "newData.hasChildren(['status'])"
+      }
+    }
+  }
+}</pre>
       </div>
     </div>
 
@@ -327,7 +350,13 @@
       ".write": true,
       "$uid": {
         ".read": true,
-        ".write": true
+        ".write": true,
+        "profile": {
+          ".validate": "newData.hasChild('email')"
+        },
+        "access": {
+          ".validate": "newData.hasChildren(['status'])"
+        }
       }
     }
   }
@@ -765,91 +794,23 @@
   };
 
   /* ── 6. COPY RULES ── */
-  $('btn-copy-rules').addEventListener('click', () => {
+  function copyTextToClipboard(text, message) {
     const ta = document.createElement('textarea');
-    ta.value = $('rules-pre').textContent;
+    ta.value = text;
     document.body.appendChild(ta);
     ta.select();
     document.execCommand('copy');
     document.body.removeChild(ta);
-    toast('Rules copied to clipboard');
+    toast(message);
+  }
+
+  $('btn-copy-student-rule').addEventListener('click', () => {
+    copyTextToClipboard($('student-rules-pre').textContent, 'Student users rule copied to clipboard');
   });
 
-  const DAILY_PATH={nmcle:'mcq_sets',pgcee:'neetpg_mcq_sets'};
-  let clockOffset=0;
-  db.ref('.info/serverTimeOffset').on('value',s=>clockOffset=s.val()||0);
-  const nptDate=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kathmandu'}).format(new Date(Date.now()+clockOffset));
-  const seed=s=>{let h=2166136261;for(let i=0;i<s.length;i++)h=Math.imul(h^s.charCodeAt(i),16777619);return h>>>0;};
-  const dbGet=async p=>(await db.ref(p).once('value')).val();
-  async function ensureDaily(mod){
-    const date=nptDate(), ref=db.ref(`dailyQuizzes/${mod}/${date}`);
-    const old=(await ref.once('value')).val(); if(old) return old;
-    const cfg={count:50,minutes:60,pos:1,neg:0,...await dbGet(`dailyConfig/${mod}`)};
-    const used=await dbGet(`dailyHistory/${mod}`)||{}, bySub={}, seen=new Set(), pool=[];
-    Object.entries(await dbGet(DAILY_PATH[mod])||{}).forEach(([sk,s])=>Object.entries(s.questions||{}).forEach(([k,q])=>{
-      if(!q||!q.question||!q.year||q.verified===false||!q.options||q.options[Number(q.correct)]===undefined) return;
-      const t=q.question.trim().toLowerCase(); if(seen.has(t)) return; seen.add(t);
-      pool.push({id:`${mod}_${sk}_${k}`,question:q.question,options:q.options,correct:Number(q.correct),explanation:q.explanation||'',subject:q.subject||s.subject||'Other',year:String(q.year)});
-    }));
-    if(pool.length<cfg.count) throw new Error(`Today’s quiz needs ${cfg.count} PYQs, but only ${pool.length} are available.`);
-    pool.sort((a,b)=>(used[a.id]||'').localeCompare(used[b.id]||'')||seed(date+a.id)-seed(date+b.id))
-      .forEach(q=>(bySub[q.subject]=bySub[q.subject]||[]).push(q));
-    const lists=Object.keys(bySub).sort().map(k=>bySub[k]), picked=[];
-    while(picked.length<cfg.count) lists.forEach(l=>{if(l.length&&picked.length<cfg.count) picked.push(l.shift());});
-    // First writer wins, so every student reads the same set
-    const quiz=(await ref.transaction(c=>c?undefined:{date,cfg,questions:picked,publishedAt:firebase.database.ServerValue.TIMESTAMP})).snapshot.val();
-    const up={[`dailyIndex/${mod}/${date}`]:quiz.questions.length};
-    quiz.questions.forEach(q=>up[`dailyHistory/${mod}/${q.id}`]=date);
-    await db.ref().update(up);
-    return quiz;
-  }
-
-  const dailyBox=document.createElement('div');
-  dailyBox.className='card';
-  dailyBox.innerHTML=`<h3>Daily PYQ automation</h3>${['nmcle','pgcee'].map(m=>`<p style="margin-top:10px"><strong>${m.toUpperCase()}</strong> <span id="ds-${m}">Checking…</span></p>
-    Questions <input type="number" min="1" id="dc-${m}" class="input" style="width:90px"> Minutes <input type="number" min="1" id="dt-${m}" class="input" style="width:90px">
-    <button class="btn btn-primary" data-m="${m}">Save</button>`).join('')}<p style="font-size:.82rem;color:var(--muted)">Changes apply from the next quiz that is published.</p>`;
-  async function dailyStatus(){
-    for(const m of ['nmcle','pgcee']){
-      const c={count:50,minutes:60,...await dbGet(`dailyConfig/${m}`)}; $('dc-'+m).value=c.count; $('dt-'+m).value=c.minutes;
-      try{const q=await ensureDaily(m); $('ds-'+m).textContent=`Published for ${q.date} (${q.questions.length} questions)`;}
-      catch(e){$('ds-'+m).textContent=e.message;}
-    }
-  }
-  dailyBox.onclick=async e=>{
-    const m=e.target.dataset.m; if(!m) return;
-    const count=Math.floor(Number($('dc-'+m).value)), minutes=Number($('dt-'+m).value);
-    if(!(count>0&&minutes>0)) return toast('Enter numbers above zero');
-    try{await db.ref(`dailyConfig/${m}`).update({count,minutes}); toast('Saved'); dailyStatus();}catch(x){toast(x.message);}
-  };
-  const showDaily=()=>{document.querySelector('main').append(dailyBox); dailyStatus();};
-  if(sessionStorage.getItem('nmcle_admin')==='1') showDaily();
-  $('btn-login').addEventListener('click',()=>{if(sessionStorage.getItem('nmcle_admin')==='1'&&!dailyBox.isConnected) showDaily();});
-</script>
-<script>
-(()=>{
-const c=document.createElement('div'); c.className='card';
-c.innerHTML=`<h3>Question pool and publication history</h3><select id="p-mod" class="input"><option value="nmcle">NMCLE</option><option value="pgcee">PGCEE</option></select><button class="btn btn-primary" id="p-load">Load</button><input id="p-q" class="input" placeholder="Search PYQs to verify"><div id="p-out"></div>`;
-let list=[];
-const show=()=>{const t=$('p-q').value.toLowerCase();
-  $('p-list').innerHTML=list.filter(x=>x.q.question.toLowerCase().includes(t)).slice(0,30).map(x=>`<p>${esc(x.q.question)}<br><small>${esc(x.subject)} · ${esc(x.q.year)} · Answer: ${esc(x.q.options?.[x.q.correct])}</small><br><button class="btn" data-p="${esc(x.path)}">${x.q.verified===false?'Excluded. Include again':'Exclude from daily quiz'}</button></p>`).join('');};
-c.onclick=async e=>{
-  if(e.target.id==='p-load'){
-    const m=$('p-mod').value; list=[];
-    Object.entries(await dbGet(DAILY_PATH[m])||{}).forEach(([sk,s])=>Object.entries(s.questions||{}).forEach(([k,q])=>{if(q?.question&&q.year) list.push({q,subject:q.subject||s.subject||'Other',path:`${DAILY_PATH[m]}/${sk}/questions/${k}`});}));
-    const by={}; list.filter(x=>x.q.verified!==false).forEach(x=>by[x.subject]=(by[x.subject]||0)+1);
-    const dates=Object.entries(await dbGet(`dailyIndex/${m}`)||{}).sort().reverse().slice(0,30);
-    $('p-out').innerHTML=`<p><strong>Usable PYQs: ${Object.values(by).reduce((a,b)=>a+b,0)}</strong></p>${Object.entries(by).sort().map(([s,n])=>`<p>${esc(s)}: ${n}</p>`).join('')}<h4>Published quizzes</h4>${dates.map(([d,n])=>`<p>${esc(d)}: ${n} questions</p>`).join('')||'<p>None yet.</p>'}<h4>PYQs</h4><div id="p-list"></div>`;
-    show();
-  }
-  const p=e.target.dataset.p; if(!p) return;
-  const x=list.find(i=>i.path===p), next=x.q.verified===false;
-  try{await db.ref(p+'/verified').set(next); x.q.verified=next; show(); toast('Saved');}catch(err){toast(err.message);}
-};
-c.oninput=e=>{if(e.target.id==='p-q'&&$('p-list')) show();};
-const add=()=>{if(sessionStorage.getItem('nmcle_admin')==='1'&&!c.isConnected) document.querySelector('main').append(c);};
-add(); $('btn-login').addEventListener('click',add);
-})();
+  $('btn-copy-rules').addEventListener('click', () => {
+    copyTextToClipboard($('rules-pre').textContent, 'Rules copied to clipboard');
+  });
 </script>
 </body>
 </html>
