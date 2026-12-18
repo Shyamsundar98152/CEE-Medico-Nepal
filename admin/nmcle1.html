@@ -290,26 +290,28 @@
         </div>
 
         <div class="grid-4">
-          <div class="form-group"><label for="auto-start-date">Date (NST)</label><input type="date" id="auto-start-date" class="input"></div>
-          <div class="form-group"><label for="auto-per-day">Questions per Day</label><input type="number" id="auto-per-day" class="input" value="50" min="1" max="200"></div>
+          <div class="form-group"><label for="auto-start-date">Start Date (NST)</label><input type="date" id="auto-start-date" class="input"></div>
+          <div class="form-group"><label for="auto-days">Number of Days</label><input type="number" id="auto-days" class="input" value="20" min="1" max="365"></div>
+          <div class="form-group"><label for="auto-per-day">Questions per Day</label><input type="number" id="auto-per-day" class="input" value="20" min="1" max="200"></div>
           <div class="form-group"><label for="auto-mins">Duration (Minutes)</label><input type="number" id="auto-mins" class="input" value="60" min="5" max="240"></div>
+        </div>
+
+        <div class="grid-3">
+          <div class="form-group"><label for="auto-pos">Positive Marks</label><input type="number" id="auto-pos" class="input" value="1" step="0.5"></div>
+          <div class="form-group"><label for="auto-neg">Negative Marks</label><input type="number" id="auto-neg" class="input" value="0" step="0.25"></div>
           <div class="form-group">
             <label for="auto-mode">Selection Mode</label>
             <select id="auto-mode" class="input">
-              <option value="random_norepeat">Random</option>
+              <option value="random_norepeat">Random (No Repeat Until Pool Ends)</option>
+              <option value="random_each">Random Fresh Each Day</option>
               <option value="sequential">Sequential Order</option>
             </select>
           </div>
         </div>
 
-        <div class="grid-2">
-          <div class="form-group"><label for="auto-pos">Positive Marks</label><input type="number" id="auto-pos" class="input" value="1" step="0.5"></div>
-          <div class="form-group"><label for="auto-neg">Negative Marks</label><input type="number" id="auto-neg" class="input" value="0" step="0.25"></div>
-        </div>
-
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
-          <button type="button" class="btn btn-warning" id="btn-auto-preview"><i class="fas fa-eye"></i> Generate &amp; Preview</button>
-          <button type="button" class="btn btn-success" id="btn-auto-publish-all" disabled><i class="fas fa-cloud-upload-alt"></i> Publish Quiz</button>
+          <button type="button" class="btn btn-warning" id="btn-auto-preview"><i class="fas fa-eye"></i> Generate &amp; Preview Schedule</button>
+          <button type="button" class="btn btn-success" id="btn-auto-publish-all" disabled><i class="fas fa-cloud-upload-alt"></i> Publish All Days</button>
           <button type="button" class="btn btn-light" id="btn-auto-clear"><i class="fas fa-eraser"></i> Clear</button>
         </div>
 
@@ -1029,44 +1031,84 @@
 
   $('btn-auto-preview').addEventListener('click', () => {
     if (!autoPool.length) return toast('Upload a JSON file or click Load Pool from DB first');
-    const date = $('auto-start-date').value || todayNST();
-    const perDay = Number($('auto-per-day').value) || 50;
-    const minutes = Number($('auto-mins').value) || 60;
+    const startDate = $('auto-start-date').value || todayNST();
+    if (!isValidDateString(startDate)) return toast('Pick a valid start date');
+    const days = Math.max(1, Math.min(365, Math.floor(Number($('auto-days').value) || 1)));
+    const perDay = Math.max(1, Math.min(200, Math.floor(Number($('auto-per-day').value) || 20)));
+    const minutes = Math.max(5, Math.min(240, Math.floor(Number($('auto-mins').value) || 60)));
     const pos = Number($('auto-pos').value) || 1;
     const neg = Number($('auto-neg').value) || 0;
     const mode = $('auto-mode').value;
-    const deck = mode === 'sequential' ? autoPool.slice() : shuffleArr(autoPool);
-    const picked = deck.slice(0, Math.min(perDay, deck.length));
 
-    autoSchedulePlan = [{
-      date,
-      questions: picked.map((q, i) => ({ ...q, id: q.id || `${admModule}_auto_${date}_${i}` })),
-      cfg: { count: picked.length, minutes, pos, neg }
-    }];
+    const addDays = (baseStr, offset) => {
+      const [y, m, d] = baseStr.split('-').map(Number);
+      const dt = new Date(Date.UTC(y, m - 1, d + offset));
+      return dt.toISOString().slice(0, 10);
+    };
+
+    let deck = mode === 'sequential' ? autoPool.slice() : shuffleArr(autoPool);
+    let cursor = 0;
+    autoSchedulePlan = [];
+
+    for (let d = 0; d < days; d++) {
+      const date = addDays(startDate, d);
+      let picked = [];
+
+      if (mode === 'random_each') {
+        picked = shuffleArr(autoPool).slice(0, Math.min(perDay, autoPool.length));
+      } else {
+        while (picked.length < perDay && picked.length < autoPool.length) {
+          if (cursor >= deck.length) {
+            deck = mode === 'sequential' ? autoPool.slice() : shuffleArr(autoPool);
+            cursor = 0;
+          }
+          picked.push(deck[cursor++]);
+        }
+      }
+
+      autoSchedulePlan.push({
+        date,
+        questions: picked.map((q, i) => ({ ...q, id: q.id || `${admModule}_auto_${date}_${i}` })),
+        cfg: { count: picked.length, minutes, pos, neg }
+      });
+    }
 
     const box = $('auto-preview-box');
     box.style.display = 'block';
-    box.innerHTML = `<div class="auto-preview-row"><strong>${esc(date)}</strong><span>${picked.length} MCQs • ${minutes} min</span></div>`;
+    box.innerHTML = `<div style="font-size:.82rem;font-weight:800;margin-bottom:8px;color:var(--primary)">
+      Preview: ${autoSchedulePlan.length} day(s) — ${esc(autoSchedulePlan[0].date)} to ${esc(autoSchedulePlan[autoSchedulePlan.length - 1].date)} (${esc(MODULE_PATHS[admModule].label)})
+    </div>` + autoSchedulePlan.map(item => `
+      <div class="auto-preview-row"><strong>${esc(item.date)}</strong><span>${item.questions.length} MCQs • ${item.cfg.minutes} min</span></div>
+    `).join('');
+
     $('btn-auto-publish-all').disabled = false;
+    toast(`Preview ready for ${autoSchedulePlan.length} day(s)!`);
   });
 
   $('btn-auto-publish-all').addEventListener('click', () => {
     if (!autoSchedulePlan.length) return toast('Generate preview first');
-    const item = autoSchedulePlan[0];
-    askConfirm('Publish Daily Quiz', `Publish ${item.questions.length} MCQs for ${admModule.toUpperCase()} on ${item.date}?`, () => {
-      const updates = {
-        [`dailyQuizzes/${admModule}/${item.date}`]: {
+    const first = autoSchedulePlan[0].date;
+    const last = autoSchedulePlan[autoSchedulePlan.length - 1].date;
+    askConfirm('Publish Multi-Day Schedule', `Publish ${autoSchedulePlan.length} day(s) (${first} to ${last}) for ${MODULE_PATHS[admModule].label}?`, () => {
+      const updates = {};
+      const now = Date.now();
+      autoSchedulePlan.forEach(item => {
+        updates[`dailyQuizzes/${admModule}/${item.date}`] = {
           date: item.date,
           timezone: 'Asia/Kathmandu',
           cfg: item.cfg,
           questions: item.questions,
-          publishedAt: Date.now()
-        },
-        [`dailyIndex/${admModule}/${item.date}`]: item.questions.length,
-        [`dailyConfig/${admModule}/activeDate`]: item.date
-      };
+          publishedAt: now,
+          autoScheduled: true
+        };
+        updates[`dailyIndex/${admModule}/${item.date}`] = item.questions.length;
+      });
+      updates[`dailyConfig/${admModule}/activeDate`] = first;
       db.ref().update(updates)
-        .then(() => { toast(`Published Daily Quiz for ${item.date}`); loadDailyAdmin(); })
+        .then(() => {
+          toast(`Published ${autoSchedulePlan.length} day(s) (${first} to ${last})`);
+          loadDailyAdmin();
+        })
         .catch(err => toast('Publish error: ' + err.message));
     });
   });
