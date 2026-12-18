@@ -414,6 +414,7 @@
       body{background:#fff;color:#000}
     }
   </style>
+<base target="_blank">
 </head>
 <body>
 
@@ -1510,7 +1511,7 @@
       await auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL);
       const provider = new firebase.auth.GoogleAuthProvider();
       provider.setCustomParameters({ prompt: 'select_account' });
-      if (/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)) {
+      if (/Android|iPhone|iPod/i.test(navigator.userAgent)) {
         await auth.signInWithRedirect(provider);
         return;
       }
@@ -1574,7 +1575,7 @@
         // Short timeout so a hung network never blocks returning users
         const snap = await Promise.race([
           accessRef.once('value'),
-          new Promise((_, rej) => setTimeout(() => rej(new Error('access-timeout')), 4500))
+          new Promise((_, rej) => setTimeout(() => rej(new Error('access-timeout')), 3000))
         ]);
         access = snap.val();
 
@@ -1780,76 +1781,54 @@
     currentUser = user;
     rememberSession(user);
     applyHeaderUser(user);
-    // Hide login gate immediately — do not wait for network
+
+    // ── CRITICAL: hide gate/boot immediately for every successful login ──
     $('auth-gate-view').style.display = 'none';
     hideBootScreen();
+    openWorkspaceShell();          // open dashboard UI right away
+    updateAccountCountdown();      // safe even if userAccess is still null
 
-    // Fast path: open workspace from cache while access is verified
-    let openedEarly = false;
-    try {
-      const cachedAccess = await cacheGet('access_' + user.uid);
-      const snapHad = await loadUserSnapshotFromCache(user.uid);
-      if (cachedAccess) userAccess = cachedAccess;
-      const now = serverNow();
-      const canOpenEarly = cachedAccess && (
-        (cachedAccess.status === 'approved' && (!cachedAccess.expiresAt || now <= Number(cachedAccess.expiresAt))) ||
-        ((cachedAccess.status === 'demo' || cachedAccess.status === 'Offline Session') &&
-          now <= Number(cachedAccess.demoExpiresAt || ((cachedAccess.registeredAt || now) + ONE_DAY_MS)))
-      );
-      if (canOpenEarly) {
-        openWorkspaceShell();
-        openedEarly = true;
-        updateAccountCountdown();
-        if (snapHad) renderDashboard();
-        // Load question bank + daily without blocking first paint
-        Promise.resolve()
-          .then(() => loadSyllabusWithCache(false))
-          .then(() => { checkSavedMock(); loadDaily(); })
-          .catch(() => {});
-      } else {
-        showBootScreen();
-      }
-    } catch (e) {
-      showBootScreen();
-    }
+    // Load cached data in parallel so KPIs appear instantly
+    loadUserSnapshotFromCache(user.uid).then(had => {
+      if (had) renderDashboard();
+    }).catch(() => {});
 
+    // Background: verify access + load real data
     try {
       const ok = await checkAccess(user);
       if (runId !== authStateVersion || (auth.currentUser && auth.currentUser.uid) !== user.uid) return;
+
       if (!ok) {
-        hideBootScreen();
+        // checkAccess already called showLock()
         return;
       }
-      openWorkspaceShell();
-      // Full refresh of records (cache already applied; this syncs from server)
+
+      // Full data load (non-blocking for first paint)
       await loadUserRecords();
       if (runId !== authStateVersion || (auth.currentUser && auth.currentUser.uid) !== user.uid) return;
-      if (!openedEarly) {
-        await loadSyllabusWithCache(false);
-        checkSavedMock();
-        loadDaily();
-      } else {
-        // Soft re-sync in background
-        loadSyllabusWithCache(false).catch(() => {});
-        flushSyncQueue().catch(() => {});
-      }
+
+      await loadSyllabusWithCache(false);
+      checkSavedMock();
+      loadDaily();
+      flushSyncQueue().catch(() => {});
     } catch (err) {
-      hideBootScreen();
-      // If we already opened from cache, keep workspace and only toast
-      if (openedEarly) {
-        toast('Online verify failed — using cached access', 'info');
-        return;
-      }
-      showLock('Account Setup / Database Error', authErrorMessage(err), userAccess || { email: user.email, status: 'pending' });
-      toast('Account data could not be loaded: ' + authErrorMessage(err), 'error');
+      // Keep the workspace open; just show a soft error
+      toast('Online verify failed — using cached / demo access', 'info');
+      // Still try to load whatever is available
+      loadSyllabusWithCache(false).catch(() => {});
+      loadDaily().catch(() => {});
     }
   });
 
   // Resolve redirect sign-in without treating it as a hard error when empty
   auth.getRedirectResult().then(result => {
     if (result && result.user) {
-      // onAuthStateChanged will open workspace
       toast('Signed in successfully', 'success');
+      // Force a quick re-render in case onAuthStateChanged already ran
+      if (currentUser) {
+        openWorkspaceShell();
+        renderDashboard();
+      }
     }
   }).catch(err => {
     if (err && err.code && err.code !== 'auth/redirect-cancelled-by-user') {
@@ -1857,7 +1836,7 @@
     }
   });
 
-  // If Firebase already restored session synchronously, skip gate flash
+    // If Firebase already restored session synchronously, skip gate flash
   try {
     if (auth.currentUser) {
       showBootScreen();
