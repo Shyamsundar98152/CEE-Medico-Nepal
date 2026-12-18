@@ -137,6 +137,14 @@
     .b-amber{background:var(--warning-bg);color:var(--warning)}
     .b-purple{background:var(--purple-bg);color:var(--purple)}
 
+    /* PYQ Card Grid */
+    .pyq-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px;margin-top:8px}
+    .pyq-card{background:var(--bg-subtle);border:1px solid var(--border);border-radius:var(--radius);padding:16px;box-shadow:var(--shadow-sm);display:flex;flex-direction:column;gap:10px;transition:transform .16s ease,box-shadow .16s ease}
+    .pyq-card:hover{transform:translateY(-2px);box-shadow:var(--shadow-md)}
+    .pyq-card-badges{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+    .pyq-card-q{font-family:var(--font-serif);font-size:.96rem;font-weight:700;color:var(--text-main);line-height:1.5}
+    .pyq-card-exp{background:var(--primary-tint);border-left:3px solid var(--primary);padding:10px 12px;border-radius:0 var(--radius-sm) var(--radius-sm) 0;font-size:.83rem;color:var(--text-secondary);line-height:1.5;margin-top:auto}
+
     /* Daily Challenge Banner */
     .daily-hero{background:var(--hero-grad);color:#fff;border-radius:var(--radius-lg);padding:22px;margin-bottom:18px;box-shadow:var(--shadow-md)}
     .daily-hero h2{font-family:var(--font-serif);font-size:1.35rem;margin-bottom:6px}
@@ -259,6 +267,16 @@
     .btn-wa{background:#25d366;color:#fff}
     .btn-wa:hover{background:#1ebe5d}
 
+    /* Compact Mock Exam Rules Side Popup */
+    .mock-rules-pop{position:fixed;bottom:22px;left:20px;z-index:2150;width:270px;max-width:calc(100vw - 32px);background:var(--bg-surface);border:1.5px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow-lg);padding:12px 14px;font-size:.78rem;display:none}
+    .mock-rules-pop.show{display:block;animation:fadeIn .2s ease}
+    .mock-rules-pop-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;font-weight:800;color:var(--primary)}
+    .mock-rules-pop ul{padding-left:16px;color:var(--text-secondary);line-height:1.5}
+    .mock-rules-close{border:none;background:transparent;color:var(--text-muted);font-size:1rem;line-height:1;padding:2px 4px}
+    .mock-sel-box{max-height:150px;overflow-y:auto;border:1.5px solid var(--border);border-radius:var(--radius-sm);background:var(--bg-subtle);padding:8px 10px;display:flex;flex-wrap:wrap;gap:6px}
+    .mock-sel-chip{display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border-radius:var(--radius-full);background:var(--bg-surface);border:1px solid var(--border);font-size:.76rem;font-weight:600;cursor:pointer;user-select:none}
+    .mock-sel-chip input{width:auto;min-height:auto;margin:0;accent-color:var(--primary)}
+
     /* Responsive Breakpoints */
     @media(max-width:900px){
       .auth-gate-card,.book-layout,.exam-layout,.grid-2{grid-template-columns:1fr}
@@ -290,6 +308,7 @@
       .wa-float{bottom:78px;right:14px;padding:11px 14px;font-size:.8rem}
       .wa-float span{display:none}
       .wa-float i{font-size:1.45rem}
+      .mock-rules-pop{bottom:78px;left:14px;width:240px}
     }
     @media(max-width:480px){
       .container{width:96%}
@@ -510,17 +529,35 @@
         <div class="card">
           <h3 class="card-title"><i class="fas fa-stopwatch" style="color:var(--primary)"></i> Advanced Mock Examination Setup (<span id="mock-mod-lbl">NMCLE</span>)</h3>
           <div class="grid-4" style="margin-bottom:14px">
-            <div><label for="mock-total" style="font-size:.76rem;font-weight:700;color:var(--text-muted)">Total Questions</label><input type="number" id="mock-total" class="input" value="50" min="5" max="200"></div>
-            <div><label for="mock-mins" style="font-size:.76rem;font-weight:700;color:var(--text-muted)">Duration (Minutes)</label><input type="number" id="mock-mins" class="input" value="45" min="5" max="240"></div>
+            <div><label for="mock-total" style="font-size:.76rem;font-weight:700;color:var(--text-muted)">Total Questions (max 500)</label><input type="number" id="mock-total" class="input" value="50" min="1" max="500"></div>
+            <div><label for="mock-mins" style="font-size:.76rem;font-weight:700;color:var(--text-muted)">Duration (Minutes, max 180)</label><input type="number" id="mock-mins" class="input" value="45" min="1" max="180"></div>
             <div><label for="mock-pos" style="font-size:.76rem;font-weight:700;color:var(--text-muted)">Positive Marks</label><input type="number" id="mock-pos" class="input" value="1" step="0.5"></div>
             <div><label for="mock-neg" style="font-size:.76rem;font-weight:700;color:var(--text-muted)">Negative Penalty</label><input type="number" id="mock-neg" class="input" value="0" step="0.25"></div>
           </div>
+          <div class="grid-2" style="margin-bottom:14px">
+            <div>
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">
+                <label style="font-size:.76rem;font-weight:700;color:var(--text-muted)">Manual Subject Selection</label>
+                <button type="button" class="btn btn-ghost btn-sm" id="btn-mock-all-subj" style="min-height:26px;padding:2px 8px;font-size:.7rem">All / Clear</button>
+              </div>
+              <div id="mock-subj-box" class="mock-sel-box"><small style="color:var(--text-muted)">Load question bank to select subjects…</small></div>
+            </div>
+            <div>
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">
+                <label style="font-size:.76rem;font-weight:700;color:var(--text-muted)">Manual Chapter / Set Selection</label>
+                <button type="button" class="btn btn-ghost btn-sm" id="btn-mock-all-chap" style="min-height:26px;padding:2px 8px;font-size:.7rem">All / Clear</button>
+              </div>
+              <div id="mock-chap-box" class="mock-sel-box"><small style="color:var(--text-muted)">Select subject(s) or leave empty for all…</small></div>
+            </div>
+          </div>
+          <div style="font-size:.8rem;color:var(--text-muted);margin-bottom:12px" id="mock-pool-info">Available questions matching selection: <strong>0</strong></div>
           <div style="background:var(--bg-subtle);border:1px solid var(--border-subtle);border-radius:var(--radius);padding:12px 15px;font-size:.84rem;margin-bottom:14px">
             <strong>Instructions:</strong> Your answers auto-save after every click and survive page refreshes. You can flag questions, strike through eliminated options, and review before submitting. The exam auto-submits when the timer reaches 00:00.
           </div>
           <div style="display:flex;gap:10px;flex-wrap:wrap">
             <button type="button" class="btn btn-primary" id="btn-start-mock"><i class="fas fa-play-circle"></i> Start Full Mock Exam</button>
             <button type="button" class="btn btn-warning" id="btn-resume-mock" style="display:none"><i class="fas fa-rotate-right"></i> Resume Saved Exam</button>
+            <button type="button" class="btn btn-ghost" id="btn-mock-rules-toggle"><i class="fas fa-circle-info"></i> Rules Note</button>
           </div>
         </div>
       </section>
@@ -537,8 +574,8 @@
               <button type="button" class="btn btn-primary btn-sm" id="btn-pyq-practice"><i class="fas fa-shuffle"></i> Practice Filtered</button>
             </div>
           </div>
-          <div id="pyq-list"></div>
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px;gap:8px">
+          <div id="pyq-list" class="pyq-grid"></div>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-top:16px;gap:8px">
             <button type="button" class="btn btn-ghost btn-sm" id="pyq-prev">Prev Page</button>
             <span id="pyq-page-info" style="font-size:.82rem;font-weight:700;color:var(--text-muted);text-align:center">Page 1</span>
             <button type="button" class="btn btn-ghost btn-sm" id="pyq-next">Next Page</button>
@@ -776,6 +813,20 @@
 <button type="button" class="wa-float no-print" id="wa-float-btn" aria-label="Contact Admin on WhatsApp" title="WhatsApp Admin (+9779812240229)">
   <i class="fab fa-whatsapp"></i><span>WhatsApp Admin</span>
 </button>
+
+<!-- COMPACT MOCK EXAM RULES POPUP (BOTTOM-LEFT) -->
+<aside class="mock-rules-pop no-print" id="mock-rules-pop" aria-label="Mock Exam Rules">
+  <div class="mock-rules-pop-head">
+    <span><i class="fas fa-circle-info"></i> Mock Exam Rules</span>
+    <button type="button" class="mock-rules-close" id="mock-rules-close" aria-label="Close rules note">&times;</button>
+  </div>
+  <ul>
+    <li>Select manual <strong>Subjects</strong> &amp; <strong>Chapters</strong> (empty = all).</li>
+    <li>Up to <strong>500 questions</strong> per mock exam.</li>
+    <li>Duration up to <strong>180 mins (3 hours)</strong>.</li>
+    <li>Auto-saves progress &amp; auto-submits at 00:00.</li>
+  </ul>
+</aside>
 
 <footer><div class="container">&copy; 2026 CEE Medico Nepal | NMCLE &amp; PGCEE Student Dashboard</div></footer>
 <div class="toast" id="toast"></div>
@@ -1016,6 +1067,12 @@
 
     if (name === 'dashboard') { renderDashboard(); loadDaily(); }
     if (name === 'practice') renderPracticeIndex();
+    if (name === 'mock') {
+      renderMockSelectors();
+      $('mock-rules-pop').classList.add('show');
+    } else {
+      $('mock-rules-pop').classList.remove('show');
+    }
     if (name === 'pyq') renderPYQ();
     if (name === 'wrong') renderRevision();
     if (name === 'bookmarks') renderBookmarks();
@@ -1289,6 +1346,7 @@
     $('dash-cache-info').textContent = `${activeModule.toUpperCase()}: ${allSets.length} sets • ${flatQuestions.length.toLocaleString()} MCQs loaded (auto-cached).`;
     populateSubjectDropdowns();
     renderPracticeIndex();
+    renderMockSelectors();
   }
 
   async function loadSyllabusWithCache(force) {
@@ -1448,18 +1506,87 @@
   const MOCK_STORE_KEY = () => `ceemed_saved_mock_${activeModule}`;
   const storeKey = () => (quiz && quiz.daily && currentUser) ? `ceemed_daily_${currentUser.uid}_${quiz.module}_${quiz.daily}` : MOCK_STORE_KEY();
 
+  function getSelectedMockValues(containerId) {
+    return [...document.querySelectorAll(`#${containerId} input[type="checkbox"]:checked`)].map(el => el.value);
+  }
+
+  function updateMockPoolInfo() {
+    const selSubjs = getSelectedMockValues('mock-subj-box');
+    const selChaps = getSelectedMockValues('mock-chap-box');
+    const pool = flatQuestions.filter(q => {
+      const okSubj = !selSubjs.length || selSubjs.includes(q.subject);
+      const okChap = !selChaps.length || selChaps.includes(q.setKey);
+      return okSubj && okChap;
+    });
+    const el = $('mock-pool-info');
+    if (el) el.innerHTML = `Available questions matching selection: <strong>${pool.length.toLocaleString()}</strong> (max 500 per exam)`;
+    return pool;
+  }
+
+  function renderMockChapterChips() {
+    const selSubjs = getSelectedMockValues('mock-subj-box');
+    const prevChaps = new Set(getSelectedMockValues('mock-chap-box'));
+    const sets = allSets.filter(s => !selSubjs.length || selSubjs.includes(s.subject));
+    const box = $('mock-chap-box');
+    if (!box) return;
+    if (!sets.length) {
+      box.innerHTML = '<small style="color:var(--text-muted)">No chapters available.</small>';
+      updateMockPoolInfo();
+      return;
+    }
+    box.innerHTML = sets.map(s =>
+      `<label class="mock-sel-chip"><input type="checkbox" value="${esc(s.key)}" ${prevChaps.has(s.key) ? 'checked' : ''}><span>${esc(s.name)} (${s.count})</span></label>`
+    ).join('');
+    box.querySelectorAll('input[type="checkbox"]').forEach(cb => { cb.onchange = updateMockPoolInfo; });
+    updateMockPoolInfo();
+  }
+
+  function renderMockSelectors() {
+    const box = $('mock-subj-box');
+    if (!box) return;
+    const subjs = [...new Set(allSets.map(s => s.subject))].sort();
+    if (!subjs.length) {
+      box.innerHTML = '<small style="color:var(--text-muted)">No subjects loaded yet.</small>';
+      renderMockChapterChips();
+      return;
+    }
+    const prevSubjs = new Set(getSelectedMockValues('mock-subj-box'));
+    box.innerHTML = subjs.map(s =>
+      `<label class="mock-sel-chip"><input type="checkbox" value="${esc(s)}" ${prevSubjs.has(s) ? 'checked' : ''}><span>${esc(s)}</span></label>`
+    ).join('');
+    box.querySelectorAll('input[type="checkbox"]').forEach(cb => { cb.onchange = renderMockChapterChips; });
+    renderMockChapterChips();
+  }
+
+  $('btn-mock-all-subj').onclick = () => {
+    const cbs = [...document.querySelectorAll('#mock-subj-box input[type="checkbox"]')];
+    const allChecked = cbs.length && cbs.every(c => c.checked);
+    cbs.forEach(c => { c.checked = !allChecked; });
+    renderMockChapterChips();
+  };
+  $('btn-mock-all-chap').onclick = () => {
+    const cbs = [...document.querySelectorAll('#mock-chap-box input[type="checkbox"]')];
+    const allChecked = cbs.length && cbs.every(c => c.checked);
+    cbs.forEach(c => { c.checked = !allChecked; });
+    updateMockPoolInfo();
+  };
+  $('mock-rules-close').onclick = () => $('mock-rules-pop').classList.remove('show');
+  $('btn-mock-rules-toggle').onclick = () => $('mock-rules-pop').classList.toggle('show');
+
   function checkSavedMock() {
     const saved = lsGet(MOCK_STORE_KEY());
     $('btn-resume-mock').style.display = saved ? 'inline-flex' : 'none';
   }
   $('btn-start-mock').onclick = () => {
-    const total = Math.min(200, Math.max(1, Number($('mock-total').value) || 50));
-    const mins = Math.min(240, Math.max(1, Number($('mock-mins').value) || 45));
+    const total = Math.min(500, Math.max(1, Number($('mock-total').value) || 50));
+    const mins = Math.min(180, Math.max(1, Number($('mock-mins').value) || 45));
     const pos = Number($('mock-pos').value) || 1;
     const neg = Number($('mock-neg').value) || 0;
-    const pool = flatQuestions.slice().sort(() => Math.random() - 0.5).slice(0, total);
-    if (!pool.length) { toast('No MCQs loaded yet', 'error'); return; }
-    launchQuiz(`${activeModule.toUpperCase()} Full Mock Exam`, pool, 'exam', mins, pos, neg);
+    const filtered = updateMockPoolInfo();
+    const pool = filtered.slice().sort(() => Math.random() - 0.5).slice(0, total);
+    if (!pool.length) { toast('No MCQs match your selected subjects/chapters', 'error'); return; }
+    $('mock-rules-pop').classList.remove('show');
+    launchQuiz(`${activeModule.toUpperCase()} Custom Mock Exam`, pool, 'exam', mins, pos, neg);
   };
   $('btn-resume-mock').onclick = () => {
     try {
@@ -1958,11 +2085,14 @@
     pyqPage = Math.min(pyqPage, pages);
     const slice = list.slice((pyqPage - 1) * per, pyqPage * per);
     $('pyq-page-info').textContent = `Page ${pyqPage} / ${pages} (${list.length} PYQs)`;
-    $('pyq-list').innerHTML = slice.map(x => `<div style="padding:10px;border-bottom:1px solid var(--border-subtle);font-size:.86rem">
-      ${x.year ? `<span class="badge b-amber">${esc(x.year)}</span> ` : `<span class="badge b-purple">PYQ Bank</span> `}<span class="badge b-blue">${esc(x.subject)}</span>
-      <div style="margin-top:4px"><strong>${esc(x.question)}</strong></div>
-      <small style="color:var(--success)">Answer: ${LETTERS[Number(x.correct)] || '?'} ${x.explanation ? '— ' + esc(x.explanation) : ''}</small>
-    </div>`).join('') || '<p style="color:var(--text-muted)">No questions match your current filter.</p>';
+    $('pyq-list').innerHTML = slice.map(x => `<article class="pyq-card">
+      <div class="pyq-card-badges">
+        ${x.year ? `<span class="badge b-amber">${esc(x.year)}</span>` : `<span class="badge b-purple">PYQ Bank</span>`}
+        <span class="badge b-blue">${esc(x.subject)}</span>
+      </div>
+      <div class="pyq-card-q">${esc(x.question)}</div>
+      ${x.explanation ? `<div class="pyq-card-exp"><strong>Explanation:</strong> ${esc(x.explanation)}</div>` : ''}
+    </article>`).join('') || '<p style="color:var(--text-muted)">No questions match your current filter.</p>';
   }
   ['pyq-year', 'pyq-subj', 'pyq-search'].forEach(id => { $(id).oninput = () => { pyqPage = 1; renderPYQ(); }; });
   $('pyq-prev').onclick = () => { if (pyqPage > 1) { pyqPage--; renderPYQ(); } };
