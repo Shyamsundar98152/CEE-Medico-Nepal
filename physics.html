@@ -1482,9 +1482,10 @@
         const nextQuestionBtn = document.getElementById('nextQuestionBtn');
         const quizCloseBtn = document.getElementById('quizCloseBtn');
 
-        let activeQuiz = null;
+       let activeQuiz = null;
         let currentIdx = 0;
         let selectedAnswers = {};
+        let quizHistoryPushed = false;
 
         function openQuizModal(chapterObj) {
             if (!chapterObj || !chapterObj.mcqs || chapterObj.mcqs.length === 0) return;
@@ -1494,12 +1495,55 @@
             quizModalTitle.textContent = `${chapterObj.chapter_name} (${chapterObj.mcqs.length} MCQs)`;
             renderQuestion();
             quizModal.classList.add('open');
+
+            // Push a dummy history state so browser Back button triggers popstate instead of leaving the page
+            history.pushState({ quizOpen: true }, '', window.location.href);
+            quizHistoryPushed = true;
+        }
+
+        function forceCloseQuizModal() {
+            quizModal.classList.remove('open');
+            activeQuiz = null;
+            if (quizHistoryPushed) {
+                quizHistoryPushed = false;
+                // Clean up the dummy history state without re-triggering the cancel dialog
+                if (history.state && history.state.quizOpen) {
+                    history.back();
+                }
+            }
         }
 
         function closeQuizModal() {
-            quizModal.classList.remove('open');
-            activeQuiz = null;
+            if (!activeQuiz) return;
+            const confirmCancel = confirm("Do you want to cancel the quiz?\n\nClick OK for Yes, Cancel for No.");
+            if (confirmCancel) {
+                forceCloseQuizModal();
+            }
         }
+
+        // Handle browser/mobile Back button while quiz is open
+        window.addEventListener('popstate', () => {
+            if (!activeQuiz) return;
+            quizHistoryPushed = false;
+
+            const confirmCancel = confirm("Do you want to cancel the quiz?\n\nClick OK for Yes, Cancel for No.");
+            if (confirmCancel) {
+                quizModal.classList.remove('open');
+                activeQuiz = null;
+            } else {
+                // User chose No — keep quiz open and re-lock the Back button
+                history.pushState({ quizOpen: true }, '', window.location.href);
+                quizHistoryPushed = true;
+            }
+        });
+
+        // Warn user if they try to refresh or close the tab while quiz is active
+        window.addEventListener('beforeunload', (e) => {
+            if (activeQuiz) {
+                e.preventDefault();
+                e.returnValue = '';
+            }
+        });
 
         function computeScore() {
             if (!activeQuiz) return 0;
