@@ -400,6 +400,7 @@
           <h3><i class="fas fa-shield-alt"></i> Recommended Firebase Realtime Database Rules</h3>
           <button type="button" class="btn btn-primary btn-sm" id="btn-copy-rules"><i class="fas fa-copy"></i> Copy Rules</button>
         </div>
+        <p style="margin:0 0 12px;padding:10px 12px;border-left:4px solid #d97706;background:#fffbeb;color:#92400e;border-radius:6px;font-size:.86rem"><strong>Important:</strong> After copying, publish these rules in Firebase Console → Realtime Database → Rules. The access rule is admin-write-only; create demo access records through a trusted backend (for example, a Cloud Function), not directly from student-side JavaScript. These rules do not delete Firebase Authentication accounts when a user record is removed.</p>
         <pre id="rules-pre" style="background:#1b2d45;color:#a8e6c8;padding:16px;border-radius:8px;overflow:auto;font-size:.82rem">{
   "rules": {
     ".read": false,
@@ -485,7 +486,7 @@
         },
         "access": {
           ".read": "auth != null && (auth.uid == $uid || (auth.token.email == 'avik96045@gmail.com' && auth.token.email_verified == true))",
-          ".write": "auth != null && ((auth.token.email == 'avik96045@gmail.com' && auth.token.email_verified == true) || (auth.uid == $uid && !data.exists() && newData.child('uid').val() == auth.uid && newData.child('status').val() == 'demo'))"
+          ".write": "auth != null && auth.token.email == 'avik96045@gmail.com' && auth.token.email_verified == true"
         }
       }
     }
@@ -712,23 +713,32 @@
     const ref = db.ref(`users/${uid}/access`);
 
     if (act === 'monthly') {
-      const exp = Date.now() + 30 * 86400000;
-      ref.update({ status: 'approved', plan: 'Monthly', expiresAt: exp })
+      const current = usersData[uid] && usersData[uid].access || {};
+      const base = Math.max(Date.now(), Number(current.expiresAt) || 0);
+      const exp = new Date(base);
+      exp.setDate(exp.getDate() + 30);
+      ref.update({ status: 'approved', plan: 'Monthly', expiresAt: exp.getTime(), blockedFromStatus: null })
         .then(() => { toast('Approved for +1 Month'); loadUsers(); })
         .catch(err => toast('Error: ' + err.message));
     } else if (act === 'fixed') {
       const inp = document.querySelector(`input[data-date-uid="${uid}"]`);
       if (!inp || !inp.value) return toast('Pick a date first');
+      if (!isValidDateString(inp.value)) return toast('Choose a valid expiry date');
       const exp = new Date(inp.value + 'T23:59:59+05:45').getTime();
-      ref.update({ status: 'approved', plan: 'Custom Date', expiresAt: exp })
+      ref.update({ status: 'approved', plan: 'Custom Date', expiresAt: exp, blockedFromStatus: null })
         .then(() => { toast('Expiry updated'); loadUsers(); })
         .catch(err => toast('Error: ' + err.message));
     } else if (act === 'block') {
-      ref.update({ status: btn.dataset.next })
+      const current = usersData[uid] && usersData[uid].access || {};
+      const nextStatus = btn.dataset.next;
+      const patch = nextStatus === 'blocked'
+        ? { status: 'blocked', blockedFromStatus: current.status || 'demo' }
+        : { status: current.blockedFromStatus || 'demo', blockedFromStatus: null };
+      ref.update(patch)
         .then(() => { toast('Status updated'); loadUsers(); })
         .catch(err => toast('Error: ' + err.message));
     } else if (act === 'delete') {
-      askConfirm('Delete User', 'Remove this student record from Firebase?', () => {
+      askConfirm('Delete User', 'Remove this student data record from Realtime Database? This does NOT delete the Firebase Authentication account.', () => {
         db.ref(`users/${uid}`).remove()
           .then(() => { toast('User deleted'); loadUsers(); })
           .catch(err => toast('Error: ' + err.message));
@@ -892,9 +902,11 @@
     const question = $('q-text').value.trim();
     const options = [0,1,2,3].map(i => $('q-opt-' + i).value.trim());
     if (!setKey || !question || options.some(o => !o)) return toast('Fill target set, question, and all 4 options');
+    const correct = Number($('q-correct').value);
+    if (!Number.isInteger(correct) || correct < 0 || correct > 3) return toast('Select a valid correct option (0–3)');
     const payload = {
       question, options,
-      correct: Number($('q-correct').value),
+      correct,
       explanation: $('q-exp').value.trim(),
       subject: $('q-subject').value.trim() || (setsData[setKey] && setsData[setKey].subject) || 'Other',
       year: $('q-year').value.trim()
@@ -913,25 +925,32 @@
     let arr;
     try { arr = JSON.parse($('bulk-json').value); } catch { return toast('Invalid JSON format'); }
     if (!Array.isArray(arr) || !arr.length) return toast('Provide a non-empty JSON array');
+    const invalid = arr.map((q, i) => ({ index: i + 1, error: validateQuestion(q) })).filter(x => x.error);
+    if (invalid.length) return toast(`Import stopped: ${invalid.length} invalid row(s). First error: Q${invalid[0].index} — ${invalid[0].error}`);
     const updates = {};
     arr.forEach(q => {
-      if (!q || !q.question || !Array.isArray(q.options)) return;
       const k = db.ref(`${dbPath()}/${setKey}/questions`).push().key;
       updates[k] = {
-        question: q.question, options: q.options,
-        correct: Number(q.correct) || 0,
-        explanation: q.explanation || '',
+        question: q.question.trim(), options: q.options.map(o => o.trim()),
+        correct: q.correct,
+        explanation: String(q.explanation || ''),
         subject: q.subject || (setsData[setKey] && setsData[setKey].subject) || 'Other',
         year: q.year ? String(q.year) : ''
       };
     });
     db.ref(`${dbPath()}/${setKey}/questions`).update(updates)
-      .then(() => { $('bulk-json').value = ''; toast(`Imported ${Object.keys(updates).length} MCQs`); loadSets(); })
+      .then(() => { $('bulk-json').value = ''; toast(`Imported ${Object.keys(updates).length} validated MCQs`); loadSets(); })
       .catch(err => toast('Import error: ' + err.message));
   });
 
   /* ── 4A. DAILY PYQ CHALLENGE CONFIG & MANUAL/AUTO PUBLISH ── */
   const todayNST = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kathmandu' }).format(new Date());
+  function isValidDateString(value) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+    const [y, m, d] = value.split('-').map(Number);
+    const dt = new Date(Date.UTC(y, m - 1, d));
+    return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
+  }
 
   let autoPool = [];
   let autoSchedulePlan = [];
@@ -951,13 +970,22 @@
     return a;
   }
 
+  function validateQuestion(q) {
+    if (!q || typeof q !== 'object' || Array.isArray(q)) return 'Question must be an object';
+    if (typeof q.question !== 'string' || !q.question.trim()) return 'Question text is empty';
+    if (!Array.isArray(q.options) || q.options.length !== 4) return 'Every MCQ must contain exactly 4 options';
+    if (q.options.some(o => typeof o !== 'string' || !o.trim())) return 'All 4 options must be non-empty strings';
+    if (!Number.isInteger(q.correct) || q.correct < 0 || q.correct > 3) return 'Correct must be an integer from 0 to 3';
+    return '';
+  }
+
   function normalizeAutoQuestion(q, fallbackId, fallbackSubject) {
-    if (!q || !q.question || !Array.isArray(q.options) || q.options.length < 2) return null;
+    if (validateQuestion(q)) return null;
     return {
       id: q.id || fallbackId,
-      question: String(q.question).trim(),
-      options: q.options.map(o => String(o)),
-      correct: Math.max(0, Math.min(q.options.length - 1, Number(q.correct) || 0)),
+      question: q.question.trim(),
+      options: q.options.map(o => o.trim()),
+      correct: q.correct,
       explanation: q.explanation ? String(q.explanation) : '',
       subject: q.subject || fallbackSubject || 'Other',
       year: q.year ? String(q.year) : ''
@@ -972,14 +1000,14 @@
       try {
         const parsed = JSON.parse(String(ev.target.result || '[]'));
         const rawList = Array.isArray(parsed) ? parsed : (Array.isArray(parsed.questions) ? parsed.questions : []);
-        autoPool = rawList
-          .map((q, i) => normalizeAutoQuestion(q, `${admModule}_json_${Date.now()}_${i}`, 'Other'))
-          .filter(Boolean);
+        const normalized = rawList.map((q, i) => normalizeAutoQuestion(q, `${admModule}_json_${Date.now()}_${i}`, 'Other'));
+        autoPool = normalized.filter(Boolean);
+        const rejected = normalized.length - autoPool.length;
         autoSchedulePlan = [];
-        $('auto-publish-all').disabled = true;
+        $('btn-auto-publish-all').disabled = true;
         $('auto-preview-box').style.display = 'none';
         $('auto-pool-info').textContent = `${autoPool.length} questions in pool`;
-        toast(autoPool.length ? `Loaded ${autoPool.length} MCQs from ${file.name}` : 'No valid MCQs found in JSON file');
+        toast(autoPool.length ? `Loaded ${autoPool.length} valid MCQs${rejected ? `; skipped ${rejected} invalid` : ''}` : 'No valid MCQs found. Each needs a question, 4 options, and correct index 0–3.');
       } catch (err) {
         toast('Invalid JSON file: ' + err.message);
       }
@@ -998,7 +1026,7 @@
     if (!loaded.length) return toast('No MCQs loaded from DB yet. Check MCQ Sets tab.');
     autoPool = loaded;
     autoSchedulePlan = [];
-    $('auto-publish-all').disabled = true;
+    $('btn-auto-publish-all').disabled = true;
     $('auto-preview-box').style.display = 'none';
     $('auto-pool-info').textContent = `${autoPool.length} questions in pool`;
     toast(`Loaded ${autoPool.length} MCQs from ${admModule.toUpperCase()} database`);
@@ -1007,6 +1035,7 @@
   $('btn-auto-preview').addEventListener('click', () => {
     if (!autoPool.length) return toast('Upload a JSON file or click Load Pool from DB first');
     const startDate = $('auto-start-date').value || todayNST();
+    if (!isValidDateString(startDate)) return toast('Choose a valid start date');
     const days = Math.min(365, Math.max(1, Number($('auto-days').value) || 7));
     const perDay = Math.min(200, Math.max(1, Number($('auto-per-day').value) || 50));
     const minutes = Math.min(240, Math.max(5, Number($('auto-mins').value) || 60));
@@ -1057,7 +1086,7 @@
       </div>
     `).join('');
 
-    $('auto-publish-all').disabled = false;
+    $('btn-auto-publish-all').disabled = false;
     toast(`Preview ready for ${autoSchedulePlan.length} days`);
   });
 
@@ -1099,7 +1128,7 @@
     $('auto-pool-info').textContent = '0 questions in pool';
     $('auto-preview-box').style.display = 'none';
     $('auto-preview-box').innerHTML = '';
-    $('auto-publish-all').disabled = true;
+    $('btn-auto-publish-all').disabled = true;
     toast('Auto publisher cleared');
   });
 
@@ -1147,12 +1176,12 @@
     const pool = [];
     Object.entries(setsData).forEach(([sk, s]) => {
       Object.entries((s && s.questions) || {}).forEach(([k, q]) => {
-        if (!q || !q.question || !Array.isArray(q.options)) return;
+        if (validateQuestion(q)) return;
         pool.push({
           id: `${admModule}_${sk}_${k}`,
           question: q.question,
           options: q.options,
-          correct: Number(q.correct) || 0,
+          correct: q.correct,
           explanation: q.explanation || '',
           subject: q.subject || (s && s.subject) || 'Other',
           year: q.year ? String(q.year) : ''
@@ -1168,16 +1197,19 @@
 
   $('btn-daily-publish').addEventListener('click', () => {
     const date = $('daily-pub-date').value || todayNST();
+    if (!isValidDateString(date)) return toast('Choose a valid quiz date');
     let arr;
     try { arr = JSON.parse($('daily-pub-json').value); } catch { return toast('Invalid JSON array'); }
     if (!Array.isArray(arr) || !arr.length) return toast('Add questions or click Auto-Pick Random first');
 
+    const invalid = arr.map((q, i) => ({ index: i + 1, error: validateQuestion(q) })).filter(x => x.error);
+    if (invalid.length) return toast(`Publish stopped: Q${invalid[0].index} — ${invalid[0].error}`);
     const questions = arr.map((q, i) => ({
       id: q.id || `${admModule}_custom_${date}_${i}`,
-      question: q.question,
-      options: q.options,
-      correct: Number(q.correct) || 0,
-      explanation: q.explanation || '',
+      question: q.question.trim(),
+      options: q.options.map(o => o.trim()),
+      correct: q.correct,
+      explanation: String(q.explanation || ''),
       subject: q.subject || 'Other',
       year: q.year ? String(q.year) : ''
     }));
