@@ -1,1373 +1,267 @@
-
 <!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>Admin Panel | NMCLE &amp; PGCEE Manager — CEE Medico Nepal</title>
-  <meta name="robots" content="noindex, nofollow">
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><title>NMCLE Admin | CEE Medico Nepal</title>
+<style>
+:root{--p:#0284c7;--ph:#0369a1;--bg:#f0f9ff;--sf:#fff;--sb:#f8fafc;--tx:#0f172a;--mu:#64748b;--bd:#bae6fd;--ok:#16a34a;--er:#dc2626;--wn:#d97706}
+@media(prefers-color-scheme:dark){:root{--p:#38bdf8;--ph:#7dd3fc;--bg:#0b1220;--sf:#111c2e;--sb:#17243b;--tx:#f1f5f9;--mu:#94a3b8;--bd:#1e3a5f;--ok:#22c55e;--er:#f87171;--wn:#fbbf24}}
+*{box-sizing:border-box;margin:0}body{font:14px/1.5 system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--tx)}
+header{position:sticky;top:0;z-index:5;background:var(--sf);border-bottom:1px solid var(--bd);padding:10px 16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+nav{display:flex;gap:4px;flex-wrap:wrap;flex:1}nav button{border:0;background:none;color:var(--mu);font:inherit;font-weight:700;padding:7px 12px;border-radius:8px;cursor:pointer}
+nav button.on{background:var(--p);color:#fff}main{max-width:1100px;margin:0 auto;padding:18px 14px 60px}
+.card{background:var(--sf);border:1px solid var(--bd);border-radius:12px;padding:16px;margin-bottom:14px}
+h2,h3{margin-bottom:8px}.mu{color:var(--mu);font-size:.85em}.er{color:var(--er)}.ok{color:var(--ok)}
+input,select,textarea{width:100%;padding:8px 10px;border:1px solid var(--bd);border-radius:8px;background:var(--sb);color:var(--tx);font:inherit;margin-top:3px}
+input[type=checkbox],input[type=radio]{width:auto;margin:0 6px 0 0}textarea{resize:vertical;font-family:ui-monospace,monospace}
+label{font-size:.82rem;font-weight:700;display:block}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-bottom:10px}
+.bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0}.bar input,.bar select{width:auto;flex:1;min-width:140px;margin:0}
+.btn{border:1px solid var(--p);background:var(--p);color:#fff;border-radius:8px;padding:7px 13px;font:inherit;font-weight:700;cursor:pointer}.btn:hover{background:var(--ph)}
+.btn.g{background:var(--sb);color:var(--p)}.btn.d{background:var(--sb);color:var(--er);border-color:var(--er)}.btn:disabled{opacity:.5}
+table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:8px;border-bottom:1px solid var(--bd);vertical-align:top}th{font-size:.75rem;text-transform:uppercase;color:var(--mu)}.nw{white-space:nowrap}
+.q{border-left:4px solid var(--p)}.opt{display:flex;align-items:center;gap:6px;margin:5px 0}.opt input[type=text]{margin:0}.opt .btn{padding:4px 9px}
+pre{background:var(--sb);padding:10px;border-radius:8px;overflow:auto;font-size:.8rem;white-space:pre-wrap}details{margin-top:6px}
+.chip{display:inline-block;background:var(--sb);border:1px solid var(--bd);border-radius:99px;padding:2px 10px;margin:2px;font-size:.82rem}
+#toast{position:fixed;right:16px;bottom:16px;padding:10px 16px;border-radius:10px;color:#fff;background:var(--p);font-weight:700;opacity:0;transform:translateY(20px);transition:.25s;z-index:9;max-width:320px}
+#toast.show{opacity:1;transform:none}#toast.er{background:#dc2626}#toast.ok{background:#16a34a}[hidden]{display:none!important}
+</style></head><body>
+<datalist id="subjl"></datalist>
+<div id="login" class="card" style="max-width:380px;margin:12vh auto"><h2>🩺 NMCLE Admin</h2><p class="mu" style="margin-bottom:10px">Only the verified admin Google account can enter.</p>
+<button class="btn" id="go" style="width:100%;padding:11px">🔐 Continue with Google</button><p id="err" class="er"></p></div>
 
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+<div id="app" hidden>
+<header><b>⚕ CEE Medico · Admin</b><nav id="nav"></nav><button class="btn g" id="out">Sign out</button></header>
+<main>
+<section id="t-sets"><div class="bar"><input id="s-q" placeholder="Search sets, chapters, topics…"><select id="s-sub"></select><button class="btn g" id="s-ref">↻ Refresh</button><span id="s-cnt" class="mu"></span></div>
+<div class="card"><h3>Bulk rename subject / chapter</h3><p class="mu">Changes only that one field in every matching set. Questions are untouched.</p>
+<div class="bar"><select id="r-f"><option>subject</option><option>chapter</option></select><select id="r-from"></select><input id="r-to" list="subjl" placeholder="New value"><button class="btn" id="r-go">Apply</button></div></div>
+<div class="card" style="overflow:auto"><table id="s-tbl"></table></div></section>
 
-  <style>
-    :root {
-      --primary:#0284c7; --primary-hover:#0369a1; --primary-soft:#e0f2fe;
-      --bg:#f0f9ff; --surface:#ffffff; --subtle:#f8fafc;
-      --text:#0f172a; --muted:#64748b; --border:#bae6fd; --border-light:#e2e8f0;
-      --success:#16a34a; --success-bg:#dcfce7;
-      --danger:#dc2626; --danger-bg:#fee2e2;
-      --warning:#d97706; --warning-bg:#fef3c7;
-      --radius:12px; --radius-sm:8px;
-      --shadow:0 4px 16px rgba(2,132,199,0.08);
-    }
-    *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
-    body{font-family:'Plus Jakarta Sans',-apple-system,BlinkMacSystemFont,sans-serif;background:var(--bg);color:var(--text);line-height:1.5;min-height:100vh;display:flex;flex-direction:column}
-    .container{width:95%;max-width:1320px;margin:0 auto}
+<section id="t-upload" hidden><div class="card"><h3>⬆ Bulk upload JSON</h3>
+<div class="grid"><label>Mode<select id="up-mode"><option value="new">Create new set(s)</option><option value="append">Append to existing set</option></select></label>
+<label id="up-tl" hidden>Target set<select id="up-tgt"></select></label>
+<label>Subject (default)<input id="up-sub" list="subjl"></label><label>Chapter (default)<input id="up-ch"></label>
+<label>Topic (default)<input id="up-tp"></label><label>Set name (optional)<input id="up-nm"></label></div>
+<textarea id="up-json" rows="10" placeholder="Paste JSON: array of questions, one set object, or an array of sets…"></textarea>
+<div class="bar"><input type="file" id="up-file" accept=".json,application/json"><label><input type="checkbox" id="up-dup" checked>Skip duplicate questions when appending</label></div>
+<div class="bar"><button class="btn g" id="up-chk">Validate</button><button class="btn" id="up-go">Upload</button></div><pre id="up-out" hidden></pre></div></section>
 
-    /* Header */
-    header{background:var(--surface);border-bottom:1px solid var(--border);position:sticky;top:0;z-index:1000;padding:12px 0;box-shadow:var(--shadow)}
-    header .container{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
-    .brand{display:flex;align-items:center;gap:10px}
-    .brand-icon{width:38px;height:38px;border-radius:10px;background:linear-gradient(135deg,#0284c7,#0c4a6e);color:#fff;display:flex;align-items:center;justify-content:center;font-size:1.1rem}
-    .brand h1{font-size:1.05rem;font-weight:800;line-height:1.1}
-    .brand small{color:var(--muted);font-size:.72rem;font-weight:700;text-transform:uppercase}
-    .header-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+<section id="t-editor" hidden><div id="ed-body"></div></section>
 
-    /* Login Wall */
-    #login-wall{min-height:calc(100vh - 120px);display:flex;align-items:center;justify-content:center;padding:24px 0}
-    .login-card{background:var(--surface);border:1.5px solid var(--border);border-radius:18px;padding:32px;width:100%;max-width:420px;box-shadow:var(--shadow);text-align:center}
-    .login-card h2{font-size:1.35rem;font-weight:800;margin-bottom:6px}
-    .login-card p{color:var(--muted);font-size:.86rem;margin-bottom:20px}
+<section id="t-schedule" hidden>
+<div class="card"><h3>🗓 Regular exam schedule</h3><p class="mu">Saved in <code>examSchedules</code>. Editing only changes the fields shown here and keeps any other fields.</p><div id="sc-form"></div><div id="sc-list"></div></div>
+<div class="card"><h3>📅 Daily quiz</h3><p class="mu">Picks random questions and writes <code>dailyQuizzes/{module}/{date}</code> and <code>dailyIndex/{module}/{date}</code>.</p>
+<div class="grid"><label>Module<select id="dq-mod"><option value="nmcle">NMCLE</option><option value="neetpg">NEET PG</option></select></label><label>Date<input type="date" id="dq-date"></label>
+<label>Subject<select id="dq-sub"></select></label><label>Questions<input type="number" id="dq-n" value="10" min="1"></label></div>
+<button class="btn" id="dq-go">Generate &amp; publish</button><div id="dq-list" style="margin-top:10px"></div></div>
+<div class="card"><h3>⚙ Daily config (<code>dailyConfig</code>)</h3><textarea id="cf-json" rows="7"></textarea><div class="bar"><button class="btn" id="cf-save">Save (merge)</button></div></div></section>
 
-    /* Main Panel */
-    #admin-panel{display:none;padding:20px 0 60px;flex:1}
-    .nav-tabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:8px;margin-bottom:16px;border-bottom:1px solid var(--border)}
-    .nav-tab{border:1px solid transparent;background:transparent;color:var(--muted);padding:9px 14px;border-radius:99px;font-size:.82rem;font-weight:700;cursor:pointer;white-space:nowrap;display:inline-flex;align-items:center;gap:6px}
-    .nav-tab:hover{background:var(--primary-soft);color:var(--primary)}
-    .nav-tab.active{background:var(--primary);color:#fff}
-    .nav-panel{display:none}
-    .nav-panel.active{display:block}
+<section id="t-users" hidden><div class="bar"><input id="us-q" placeholder="Search users by name, email or UID…"><button class="btn g" id="us-ref">↻ Refresh</button><span id="us-cnt" class="mu"></span></div><div id="us-list"></div></section>
 
-    /* Cards & Layout */
-    .card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:20px;margin-bottom:18px;box-shadow:var(--shadow)}
-    .card h3{font-size:1.02rem;font-weight:800;display:flex;align-items:center;gap:8px}
-    .toolbar-head{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px}
-    .filter-bar{display:flex;gap:8px;flex-wrap:wrap;width:100%}
-    .grid-2{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
-    .grid-3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
-    .grid-4{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
-    .form-group{margin-bottom:12px}
-    .form-group label{display:block;font-size:.78rem;font-weight:700;color:var(--muted);margin-bottom:4px}
+<section id="t-flags" hidden><div class="bar"><select id="fl-f"><option value="open">Open</option><option value="resolved">Resolved</option><option value="all">All</option></select><span id="fl-cnt" class="mu"></span></div><div id="fl-list"></div></section>
 
-    /* Controls */
-    .input,select,textarea{width:100%;padding:9px 12px;border:1.5px solid var(--border);border-radius:var(--radius-sm);background:var(--surface);color:var(--text);font-family:inherit;font-size:.86rem;min-height:38px}
-    .input:focus,select:focus,textarea:focus{outline:none;border-color:var(--primary)}
-    .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:9px 14px;border-radius:var(--radius-sm);border:none;font-size:.82rem;font-weight:700;cursor:pointer;text-decoration:none;min-height:38px;transition:.15s}
-    .btn-sm{padding:6px 10px;font-size:.75rem;min-height:32px}
-    .btn-primary{background:var(--primary);color:#fff}
-    .btn-primary:hover{background:var(--primary-hover)}
-    .btn-success{background:var(--success);color:#fff}
-    .btn-danger{background:var(--danger);color:#fff}
-    .btn-warning{background:var(--warning);color:#fff}
-    .btn-light{background:var(--subtle);color:var(--text);border:1px solid var(--border)}
-    .btn-wa{background:#25d366;color:#fff}
-    .btn-wa:hover{background:#1ebe5d}
+<section id="t-guide" hidden>
+<div class="card"><h3>Question fields</h3><table><tr><th>Field<th>Type<th>Required</tr>
+<tr><td>question<td>string<td>Yes</tr><tr><td>options<td>string[]<td>Yes (≥2)</tr><tr><td>correct<td>number (0-based, or letter A–F)<td>Yes</tr><tr><td>explanation<td>string<td>Optional</tr></table>
+<h3 style="margin-top:14px">Accepted JSON shapes</h3><pre>// 1) Array of questions (uses the form defaults for subject/chapter/topic)
+[{"question":"…","options":["A","B","C","D"],"correct":2,"explanation":"…"}]
 
-    /* Badges & Tables */
-    .badge{display:inline-block;padding:3px 9px;border-radius:99px;font-size:.68rem;font-weight:800;text-transform:uppercase}
-    .b-demo{background:var(--warning-bg);color:var(--warning)}
-    .b-approved{background:var(--success-bg);color:var(--success)}
-    .b-blocked{background:var(--danger-bg);color:var(--danger)}
-    .b-blue{background:var(--primary-soft);color:var(--primary)}
-    .table-wrap{overflow-x:auto}
-    table{width:100%;border-collapse:collapse;font-size:.84rem;min-width:680px}
-    th,td{padding:10px;text-align:left;border-bottom:1px solid var(--border-light);vertical-align:middle}
-    th{background:var(--subtle);font-size:.72rem;text-transform:uppercase;color:var(--muted)}
+// 2) One set
+{"name":"01. Upper Limb: Brachial Plexus","subject":"Anatomy","chapter":"01. Upper Limb","topic":"Brachial Plexus","questions":[ … ]}
 
-    /* Question Items */
-    .q-item{border:1px solid var(--border-light);border-radius:var(--radius-sm);padding:12px;margin-bottom:10px;background:var(--subtle)}
-    .q-item-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap}
-
-    /* Auto Publisher Preview */
-    .auto-preview-box{border:1px dashed var(--border);background:var(--subtle);border-radius:var(--radius-sm);padding:12px;margin-top:12px;max-height:280px;overflow-y:auto}
-    .auto-preview-row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 8px;border-bottom:1px solid var(--border-light);font-size:.82rem;flex-wrap:wrap}
-    .auto-preview-row:last-child{border-bottom:none}
-    .file-drop{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px;border:1.5px dashed var(--border);border-radius:var(--radius-sm);background:var(--subtle);margin-bottom:12px}
-
-    /* Modal & Toast */
-    .modal-bg{display:none;position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:2000;align-items:center;justify-content:center;padding:16px}
-    .modal-bg.open{display:flex}
-    .modal{background:var(--surface);border-radius:var(--radius);width:100%;max-width:440px;padding:22px;box-shadow:0 20px 40px rgba(0,0,0,0.2)}
-    .toast{position:fixed;bottom:20px;right:20px;background:#0f172a;color:#fff;padding:11px 18px;border-radius:var(--radius-sm);font-size:.84rem;font-weight:700;z-index:3000;opacity:0;transform:translateY(20px);transition:.2s;pointer-events:none}
-    .toast.show{opacity:1;transform:translateY(0)}
-    footer{text-align:center;padding:14px;font-size:.78rem;color:var(--muted);border-top:1px solid var(--border);background:var(--surface);margin-top:auto}
-
-    @media(max-width:768px){
-      .grid-2,.grid-3,.grid-4{grid-template-columns:1fr}
-      .card{padding:14px}
-    }
-  </style>
-</head>
-<body>
-
-<header>
-  <div class="container">
-    <div class="brand">
-      <div class="brand-icon"><i class="fa-solid fa-user-shield"></i></div>
-      <div>
-        <h1>CEE Medico Nepal — Admin</h1>
-        <small id="adm-mod-hint">NMCLE (mcq_sets)</small>
-      </div>
-    </div>
-    <div class="header-actions">
-      <button type="button" class="btn btn-primary btn-sm" id="adm-mod-nmcle">NMCLE</button>
-      <button type="button" class="btn btn-light btn-sm" id="adm-mod-pgcee">PGCEE</button>
-      <button type="button" class="btn btn-danger btn-sm" id="btn-logout" style="display:none"><i class="fas fa-sign-out-alt"></i> Logout</button>
-    </div>
-  </div>
-</header>
-
-<main class="container">
-  <!-- LOGIN WALL -->
-  <section id="login-wall">
-    <div class="login-card">
-      <div class="brand-icon" style="margin:0 auto 14px;width:54px;height:54px;font-size:1.5rem"><i class="fas fa-lock"></i></div>
-      <h2>Admin Sign In</h2>
-      <p>Sign in with your Google Admin account or passkey to manage students, subscriptions, MCQs, and Daily PYQs.</p>
-      <button type="button" class="btn btn-primary" id="btn-adm-google" style="width:100%;margin-bottom:12px">
-        <i class="fab fa-google"></i> Sign in with Google
-      </button>
-      <div style="display:flex;gap:6px">
-        <input type="password" id="adm-pass" class="input" placeholder="Passkey login disabled" disabled>
-        <button type="button" class="btn btn-light" id="btn-adm-pass" disabled>Disabled</button>
-      </div>
-      <small id="login-status" style="display:block;color:var(--danger);margin-top:10px;font-weight:600"></small>
-    </div>
-  </section>
-
-  <!-- ADMIN PANEL -->
-  <section id="admin-panel">
-    <div class="nav-tabs">
-      <button type="button" class="nav-tab active" data-panel="panel-users"><i class="fas fa-users"></i> Users</button>
-      <button type="button" class="nav-tab" data-panel="panel-sets"><i class="fas fa-layer-group"></i> MCQ Sets</button>
-      <button type="button" class="nav-tab" data-panel="panel-add"><i class="fas fa-plus-circle"></i> Add / Edit MCQ</button>
-      <button type="button" class="nav-tab" data-panel="panel-bulk"><i class="fas fa-file-import"></i> Bulk Import</button>
-      <button type="button" class="nav-tab" data-panel="panel-daily"><i class="fas fa-sun"></i> Daily PYQ</button>
-      <button type="button" class="nav-tab" data-panel="panel-schedule"><i class="fas fa-calendar-plus"></i> Scheduler</button>
-      <button type="button" class="nav-tab" data-panel="panel-flags"><i class="fas fa-flag"></i> Flags</button>
-      <button type="button" class="nav-tab" data-panel="panel-rules"><i class="fas fa-shield-alt"></i> Rules</button>
-    </div>
-
-    <!-- 1. USERS & SUBSCRIPTIONS -->
-    <div class="nav-panel active" id="panel-users">
-      <div class="card">
-        <div class="toolbar-head">
-          <h3><i class="fas fa-user-check"></i> Registered Students (<span id="user-count">0</span>)</h3>
-          <div class="filter-bar" style="max-width:560px">
-            <select id="user-filter" class="input" style="flex:0 0 120px">
-              <option value="all">All Status</option>
-              <option value="demo">Demo</option>
-              <option value="approved">Approved</option>
-              <option value="blocked">Blocked</option>
-            </select>
-            <input type="text" id="user-search" class="input" style="flex:1;min-width:160px" placeholder="Search name or email…">
-            <button type="button" class="btn btn-light btn-sm" id="btn-export-users"><i class="fas fa-file-csv"></i> CSV</button>
-            <button type="button" class="btn btn-light btn-sm" id="btn-refresh-users"><i class="fas fa-sync"></i> Refresh</button>
-          </div>
-        </div>
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr><th>Student</th><th>Status</th><th>Plan / Expiry</th><th>Set Custom Date</th><th>Actions</th></tr>
-            </thead>
-            <tbody id="users-tbody"><tr><td colspan="5" style="text-align:center;color:var(--muted)">Loading users…</td></tr></tbody>
-          </table>
-        </div>
-      </div>
-    </div>
-
-    <!-- 2. MCQ SETS -->
-    <div class="nav-panel" id="panel-sets">
-      <div class="card">
-        <div class="toolbar-head">
-          <h3><i class="fas fa-folder-open"></i> MCQ Sets (<span id="sets-count">0</span>)</h3>
-          <div style="display:flex;gap:8px;flex-wrap:wrap">
-            <input type="text" id="new-set-name" class="input" placeholder="New Set Name" style="width:180px">
-            <input type="text" id="new-set-subj" class="input" placeholder="Subject" style="width:150px">
-            <button type="button" class="btn btn-primary btn-sm" id="btn-create-set"><i class="fas fa-plus"></i> Create Set</button>
-          </div>
-        </div>
-        <div id="sets-list"><p style="color:var(--muted)">Loading sets…</p></div>
-      </div>
-
-      <div class="card" id="set-questions-card" style="display:none">
-        <div class="toolbar-head">
-          <h3><i class="fas fa-list"></i> Questions in: <span id="active-set-title" style="color:var(--primary)"></span></h3>
-          <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
-            <input type="text" id="active-set-search" class="input" style="width:200px;min-height:32px;padding:5px 10px" placeholder="Search questions…">
-            <button type="button" class="btn btn-light btn-sm" id="btn-export-set-json"><i class="fas fa-download"></i> Export JSON</button>
-            <button type="button" class="btn btn-light btn-sm" id="btn-close-qlist"><i class="fas fa-times"></i> Close</button>
-          </div>
-        </div>
-        <div id="active-set-questions"></div>
-      </div>
-    </div>
-
-    <!-- 3. ADD / EDIT MCQ -->
-    <div class="nav-panel" id="panel-add">
-      <div class="card">
-        <h3 style="margin-bottom:14px"><i class="fas fa-pen-to-square"></i> <span id="q-form-title">Add New MCQ</span></h3>
-        <input type="hidden" id="edit-q-set">
-        <input type="hidden" id="edit-q-key">
-        <div class="grid-3">
-          <div class="form-group"><label for="q-set-select">Target Set</label><select id="q-set-select" class="input"></select></div>
-          <div class="form-group"><label for="q-subject">Subject</label><input type="text" id="q-subject" class="input" placeholder="e.g., Medicine"></div>
-          <div class="form-group"><label for="q-year">Year (Optional, for PYQ)</label><input type="text" id="q-year" class="input" placeholder="e.g., 2024"></div>
-        </div>
-        <div class="form-group"><label for="q-text">Question</label><textarea id="q-text" rows="3" class="input" placeholder="Enter question text…"></textarea></div>
-        <div class="grid-2">
-          <div class="form-group"><label for="q-opt-0">Option A</label><input type="text" id="q-opt-0" class="input"></div>
-          <div class="form-group"><label for="q-opt-1">Option B</label><input type="text" id="q-opt-1" class="input"></div>
-          <div class="form-group"><label for="q-opt-2">Option C</label><input type="text" id="q-opt-2" class="input"></div>
-          <div class="form-group"><label for="q-opt-3">Option D</label><input type="text" id="q-opt-3" class="input"></div>
-        </div>
-        <div class="grid-2">
-          <div class="form-group">
-            <label for="q-correct">Correct Option</label>
-            <select id="q-correct" class="input">
-              <option value="0">A</option><option value="1">B</option><option value="2">C</option><option value="3">D</option>
-            </select>
-          </div>
-          <div class="form-group"><label for="q-exp">Explanation (Optional)</label><input type="text" id="q-exp" class="input" placeholder="Brief clinical explanation…"></div>
-        </div>
-        <div style="display:flex;gap:8px">
-          <button type="button" class="btn btn-success" id="btn-save-q"><i class="fas fa-save"></i> Save MCQ</button>
-          <button type="button" class="btn btn-light" id="btn-reset-q">Clear Form</button>
-        </div>
-      </div>
-    </div>
-
-    <!-- 4. BULK IMPORT -->
-    <div class="nav-panel" id="panel-bulk">
-      <div class="card">
-        <h3 style="margin-bottom:8px"><i class="fas fa-file-import"></i> Bulk Import MCQs (JSON Array)</h3>
-        <p style="font-size:.82rem;color:var(--muted);margin-bottom:12px">Format: <code>[{"question":"...","options":["A","B","C","D"],"correct":0,"explanation":"...","subject":"...","year":"2024"}]</code></p>
-        <div class="form-group"><label for="bulk-set-select">Target Set</label><select id="bulk-set-select" class="input" style="max-width:360px"></select></div>
-        <div class="form-group"><textarea id="bulk-json" rows="9" class="input" placeholder='Paste JSON array here…'></textarea></div>
-        <button type="button" class="btn btn-success" id="btn-bulk-import"><i class="fas fa-upload"></i> Import Questions</button>
-      </div>
-    </div>
-
-    <!-- 4A. DAILY PYQ CHALLENGE CONFIG & PUBLISH -->
-    <div class="nav-panel" id="panel-daily">
-      <div class="card">
-        <h3 style="margin-bottom:8px"><i class="fas fa-sun"></i> Daily PYQ Challenge Settings (<span id="daily-mod-lbl">NMCLE</span>)</h3>
-        <p style="font-size:.84rem;color:var(--muted);margin-bottom:14px">Configure today’s shared Daily PYQ Challenge (Nepal Time, Asia/Kathmandu). Only today’s exam is shown in this panel.</p>
-        <div class="grid-3">
-          <div class="form-group"><label for="daily-count">Questions per Day</label><input type="number" id="daily-count" class="input" value="50" min="5" max="200"></div>
-          <div class="form-group"><label for="daily-mins">Duration (Minutes)</label><input type="number" id="daily-mins" class="input" value="60" min="5" max="240"></div>
-          <div class="form-group"><label for="daily-pos">Positive Marks</label><input type="number" id="daily-pos" class="input" value="1" step="0.5"></div>
-        </div>
-        <div class="grid-2">
-          <div class="form-group"><label for="daily-neg">Negative Marks</label><input type="number" id="daily-neg" class="input" value="0" step="0.25"></div>
-          <div class="form-group" style="display:flex;align-items:flex-end;gap:8px">
-            <button type="button" class="btn btn-primary" id="btn-save-daily-cfg"><i class="fas fa-save"></i> Save Daily Config</button>
-            <button type="button" class="btn btn-light" id="btn-refresh-daily"><i class="fas fa-sync"></i> Refresh</button>
-          </div>
-        </div>
-      </div>
-
-      <!-- AUTO DAILY SCHEDULE & RANDOM QUIZ JSON PUBLISHER -->
-      <div class="card">
-        <h3 style="margin-bottom:8px"><i class="fas fa-wand-magic-sparkles"></i> Today’s Auto-Random Quiz Publisher</h3>
-        <p style="font-size:.84rem;color:var(--muted);margin-bottom:14px">
-          Upload a <code>.json</code> file or load MCQs from your database, generate one random quiz for today, preview it, and publish today’s exam only. Past and future dates cannot be published from this panel.
-        </p>
-
-        <div class="file-drop">
-          <input type="file" id="auto-json-file" accept=".json,application/json" style="max-width:280px">
-          <button type="button" class="btn btn-light btn-sm" id="btn-auto-load-db"><i class="fas fa-database"></i> Load Pool from DB</button>
-          <span id="auto-pool-info" class="badge b-blue">0 questions in pool</span>
-        </div>
-
-        <div class="grid-4">
-          <div class="form-group">
-            <label for="auto-start-date">Today’s Date (NST)</label>
-            <input type="date" id="auto-start-date" class="input">
-          </div>
-          <div class="form-group">
-            <label for="auto-days">Days (fixed to 1)</label>
-            <input type="number" id="auto-days" class="input" value="7" min="1" max="365">
-          </div>
-          <div class="form-group">
-            <label for="auto-per-day">Questions per Day</label>
-            <input type="number" id="auto-per-day" class="input" value="50" min="1" max="200">
-          </div>
-          <div class="form-group">
-            <label for="auto-mins">Duration (Minutes)</label>
-            <input type="number" id="auto-mins" class="input" value="60" min="5" max="240">
-          </div>
-        </div>
-
-        <div class="grid-3">
-          <div class="form-group">
-            <label for="auto-pos">Positive Marks</label>
-            <input type="number" id="auto-pos" class="input" value="1" step="0.5">
-          </div>
-          <div class="form-group">
-            <label for="auto-neg">Negative Marks</label>
-            <input type="number" id="auto-neg" class="input" value="0" step="0.25">
-          </div>
-          <div class="form-group">
-            <label for="auto-mode">Selection Mode</label>
-            <select id="auto-mode" class="input">
-              <option value="random_norepeat">Random (No Repeat Until Pool Ends)</option>
-              <option value="random_each">Random Fresh Each Day</option>
-              <option value="sequential">Sequential Order</option>
-            </select>
-          </div>
-        </div>
-
-        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
-          <button type="button" class="btn btn-warning" id="btn-auto-preview"><i class="fas fa-eye"></i> Generate &amp; Preview Schedule</button>
-          <button type="button" class="btn btn-success" id="btn-auto-publish-all" disabled><i class="fas fa-cloud-upload-alt"></i> Publish Today’s Exam</button>
-          <button type="button" class="btn btn-light" id="btn-auto-clear"><i class="fas fa-eraser"></i> Clear</button>
-        </div>
-
-        <div class="auto-preview-box" id="auto-preview-box" style="display:none"></div>
-      </div>
-
-      <div class="card">
-        <h3 style="margin-bottom:8px"><i class="fas fa-paper-plane"></i> Publish Daily Quiz Questions (Manual or Auto-Random)</h3>
-        <p style="font-size:.84rem;color:var(--muted);margin-bottom:14px">
-          Publish questions for today only, or click <strong>Auto-Pick Random from DB</strong>. Past and future dates are not accepted.
-        </p>
-        <div class="grid-2">
-          <div class="form-group"><label for="daily-pub-date">Today’s Quiz Date (NST)</label><input type="date" id="daily-pub-date" class="input"></div>
-          <div class="form-group" style="display:flex;align-items:flex-end;gap:8px;flex-wrap:wrap">
-            <button type="button" class="btn btn-warning" id="btn-daily-autopick"><i class="fas fa-shuffle"></i> Auto-Pick Random from DB</button>
-            <button type="button" class="btn btn-success" id="btn-daily-publish"><i class="fas fa-cloud-upload-alt"></i> Publish Daily Quiz</button>
-          </div>
-        </div>
-        <div class="form-group">
-          <label for="daily-pub-json">Questions JSON Array</label>
-          <textarea id="daily-pub-json" rows="7" class="input" placeholder='[{"question":"...","options":["A","B","C","D"],"correct":0,"explanation":"...","subject":"...","year":"2024"}]'></textarea>
-        </div>
-      </div>
-
-      <div class="card">
-        <h3 style="margin-bottom:12px"><i class="fas fa-calendar-day"></i> Today’s Published Exam Only</h3>
-        <div id="daily-index-list"><p style="color:var(--muted)">Loading daily quizzes…</p></div>
-      </div>
-    </div>
-
-    <!-- 4B. TEST SCHEDULER -->
-    <div class="nav-panel" id="panel-schedule">
-      <div class="card">
-        <h3 style="margin-bottom:12px"><i class="fas fa-calendar-plus"></i> Publish Scheduled Exam</h3>
-        <div class="grid-3">
-          <div class="form-group"><label for="sch-title">Title</label><input type="text" id="sch-title" class="input" placeholder="e.g., Grand Mock Test #5"></div>
-          <div class="form-group"><label for="sch-mins">Duration (Mins)</label><input type="number" id="sch-mins" class="input" value="120"></div>
-          <div class="form-group"><label for="sch-status">Status</label><input type="text" id="sch-status" class="input" value="Scheduled"></div>
-        </div>
-        <div class="form-group"><label for="sch-desc">Description / Date (NST)</label><input type="text" id="sch-desc" class="input" placeholder="Saturday 10:00 AM NST — Full Syllabus"></div>
-        <button type="button" class="btn btn-primary" id="btn-add-schedule"><i class="fas fa-plus"></i> Publish Schedule</button>
-      </div>
-      <div class="card">
-        <h3 style="margin-bottom:12px"><i class="fas fa-list"></i> Active Schedules</h3>
-        <div id="schedules-admin-list"></div>
-      </div>
-    </div>
-
-    <!-- 5. FLAGS -->
-    <div class="nav-panel" id="panel-flags">
-      <div class="card">
-        <div class="toolbar-head">
-          <h3><i class="fas fa-flag"></i> Reported Questions</h3>
-          <button type="button" class="btn btn-light btn-sm" id="btn-refresh-flags"><i class="fas fa-sync"></i> Refresh</button>
-        </div>
-        <div id="flags-list"><p style="color:var(--muted)">No reported flags.</p></div>
-      </div>
-    </div>
-
-    <!-- 6. FIREBASE RULES -->
-    <div class="nav-panel" id="panel-rules">
-      <div class="card">
-        <div class="toolbar-head">
-          <h3><i class="fas fa-shield-alt"></i> Recommended Firebase Realtime Database Rules</h3>
-          <button type="button" class="btn btn-primary btn-sm" id="btn-copy-rules"><i class="fas fa-copy"></i> Copy Rules</button>
-        </div>
-        <p style="margin:0 0 12px;padding:10px 12px;border-left:4px solid #d97706;background:#fffbeb;color:#92400e;border-radius:6px;font-size:.86rem"><strong>Important:</strong> After copying, publish these rules in Firebase Console → Realtime Database → Rules. MCQ bank writes and subscription/access changes are admin-only. Student demo-access creation must use a trusted backend (for example, a Cloud Function). Daily quiz records are readable by students only during the Nepal calendar day stored in visibleFrom/visibleUntil. The student-facing page must request dailyQuizzes/{module}/{todayNST} and dailyIndex/{module}/{todayNST}, not either whole node. Republish today’s quiz once after applying these rules so it receives the visibility timestamps. Deleting a user database record does not delete their Firebase Authentication account.</p>
-        <pre id="rules-pre" style="background:#1b2d45;color:#a8e6c8;padding:16px;border-radius:8px;overflow:auto;font-size:.82rem">{
-  "rules": {
-    ".read": false,
-    ".write": false,
-    "mcq_sets": {
-      ".read": "auth != null",
-      ".write": "auth != null && auth.token.email == 'avik96045@gmail.com' && auth.token.email_verified == true"
-    },
-    "neetpg_mcq_sets": {
-      ".read": "auth != null",
-      ".write": "auth != null && auth.token.email == 'avik96045@gmail.com' && auth.token.email_verified == true"
-    },
-    "dailyConfig": {
-      ".read": "auth != null",
-      ".write": "auth != null && auth.token.email == 'avik96045@gmail.com' && auth.token.email_verified == true"
-    },
-    "dailyQuizzes": {
-      "$mod": {
-        "$date": {
-          ".read": "auth != null && ((auth.token.email == 'avik96045@gmail.com' && auth.token.email_verified == true) || (data.child('visibleFrom').isNumber() && data.child('visibleUntil').isNumber() && data.child('visibleFrom').val() <= now && data.child('visibleUntil').val() > now))",
-          ".write": "auth != null && auth.token.email == 'avik96045@gmail.com' && auth.token.email_verified == true"
-        }
-      }
-    },
-    "dailyIndex": {
-      "$mod": {
-        "$date": {
-          ".read": "auth != null && ((auth.token.email == 'avik96045@gmail.com' && auth.token.email_verified == true) || (root.child('dailyQuizzes').child($mod).child($date).child('visibleFrom').isNumber() && root.child('dailyQuizzes').child($mod).child($date).child('visibleUntil').isNumber() && root.child('dailyQuizzes').child($mod).child($date).child('visibleFrom').val() <= now && root.child('dailyQuizzes').child($mod).child($date).child('visibleUntil').val() > now))",
-          ".write": "auth != null && auth.token.email == 'avik96045@gmail.com' && auth.token.email_verified == true"
-        }
-      }
-    },
-    "dailyHistory": {
-      ".read": "auth != null",
-      "$mod": {
-        "$questionId": {
-          ".write": "auth != null && auth.token.email == 'avik96045@gmail.com' && auth.token.email_verified == true"
-        }
-      }
-    },
-    "examSchedules": {
-      ".read": "auth != null",
-      ".write": "auth != null && auth.token.email == 'avik96045@gmail.com' && auth.token.email_verified == true"
-    },
-    "leaderboard": {
-      ".read": "auth != null",
-      "$entryId": {
-        ".write": "auth != null && ((!data.exists() && newData.child('uid').val() == auth.uid) || (auth.token.email == 'avik96045@gmail.com' && auth.token.email_verified == true))",
-        ".validate": "!newData.exists() || (newData.hasChildren(['uid','module','marks','maxMarks','submittedAt']) && newData.child('uid').isString() && newData.child('module').isString() && newData.child('marks').isNumber() && newData.child('maxMarks').isNumber() && newData.child('maxMarks').val() > 0 && newData.child('submittedAt').isNumber() && (newData.child('uid').val() == auth.uid || (auth.token.email == 'avik96045@gmail.com' && auth.token.email_verified == true)))"
-      }
-    },
-    "flags": {
-      ".read": "auth != null && auth.token.email == 'avik96045@gmail.com' && auth.token.email_verified == true",
-      "$id": {
-        ".write": "auth != null && ((!data.exists() && newData.child('uid').val() == auth.uid) || (auth.token.email == 'avik96045@gmail.com' && auth.token.email_verified == true))",
-        ".validate": "!newData.exists() || (newData.hasChild('uid') && newData.child('uid').isString() && (newData.child('uid').val() == auth.uid || (auth.token.email == 'avik96045@gmail.com' && auth.token.email_verified == true)))"
-      }
-    },
-    "users": {
-      ".read": "auth != null && auth.token.email == 'avik96045@gmail.com' && auth.token.email_verified == true",
-      "$uid": {
-        ".read": "auth != null && (auth.uid == $uid || (auth.token.email == 'avik96045@gmail.com' && auth.token.email_verified == true))",
-        ".write": "auth != null && auth.token.email == 'avik96045@gmail.com' && auth.token.email_verified == true",
-        "profile": {
-          ".write": "auth != null && (auth.uid == $uid || (auth.token.email == 'avik96045@gmail.com' && auth.token.email_verified == true))"
-        },
-        "bookmarks": {
-          ".write": "auth != null && (auth.uid == $uid || (auth.token.email == 'avik96045@gmail.com' && auth.token.email_verified == true))"
-        },
-        "personalNotes": {
-          ".write": "auth != null && (auth.uid == $uid || (auth.token.email == 'avik96045@gmail.com' && auth.token.email_verified == true))"
-        },
-        "revisionQuestions": {
-          ".write": "auth != null && (auth.uid == $uid || (auth.token.email == 'avik96045@gmail.com' && auth.token.email_verified == true))"
-        },
-        "examResults": {
-          ".write": "auth != null && (auth.uid == $uid || (auth.token.email == 'avik96045@gmail.com' && auth.token.email_verified == true))"
-        },
-        "reviews": {
-          ".write": "auth != null && (auth.uid == $uid || (auth.token.email == 'avik96045@gmail.com' && auth.token.email_verified == true))"
-        },
-        "attempted": {
-          ".write": "auth != null && (auth.uid == $uid || (auth.token.email == 'avik96045@gmail.com' && auth.token.email_verified == true))"
-        },
-        "access": {
-          ".read": "auth != null && (auth.uid == $uid || (auth.token.email == 'avik96045@gmail.com' && auth.token.email_verified == true))",
-          ".write": "auth != null && auth.token.email == 'avik96045@gmail.com' && auth.token.email_verified == true"
-        }
-      }
-    }
-  }
-}</pre>
-      </div>
-    </div>
-  </section>
-</main>
-
-<!-- CONFIRM MODAL -->
-<div class="modal-bg" id="confirm-modal">
-  <div class="modal">
-    <h3 id="confirm-title" style="margin-bottom:8px">Confirm</h3>
-    <p id="confirm-msg" style="color:var(--muted);font-size:.88rem;margin-bottom:18px"></p>
-    <div style="display:flex;gap:8px;justify-content:flex-end">
-      <button type="button" class="btn btn-light" onclick="$('confirm-modal').classList.remove('open')">Cancel</button>
-      <button type="button" class="btn btn-danger" id="confirm-yes">Confirm</button>
-    </div>
-  </div>
-</div>
-
-<footer>&copy; 2026 CEE Medico Nepal — Admin Manager</footer>
-<div class="toast" id="toast"></div>
+// 3) Many sets
+[{"subject":"Anatomy","chapter":"…","topic":"…","questions":[ … ]}, { … }]   or   {"sets":[ … ]}</pre></div>
+<div class="card"><h3>NMCLE subjects</h3><div id="g-subj"></div></div>
+<div class="card"><h3>Admin controls reference</h3><table>
+<tr><td>✏ Edit<td>Open set in the Question Editor</tr><tr><td>Name / Subject / Chapter / Topic<td>Edit in the editor header, or use Bulk rename on the Sets tab</tr>
+<tr><td>⬇ Export<td>Download the set as JSON (re-uploadable)</tr><tr><td>🗑 Delete<td>Permanently delete a set</tr>
+<tr><td>➕ Add question<td>Adds a blank question inside the editor</tr><tr><td>↑ ↓ ⧉ 🗑<td>Reorder, duplicate, delete a question</tr><tr><td>💾 Save<td>Pushes all editor changes to Firebase</tr></table>
+<h3 style="margin-top:14px">Tips</h3><p class="mu">• Appending never touches existing questions. • Edits and additions keep the original question keys. Reorder, delete and duplicate rewrite the set's question keys, so older flags on that set may no longer match. • Questions are shown to students in key order. • Upload the same file twice safely using "skip duplicates".</p></div></section>
+</main></div><div id="toast"></div>
 
 <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-database-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-auth-compat.js"></script>
 <script>
-  const firebaseConfig = {
-    apiKey: "AIzaSyD7oo7cXU3KxNimQ8BK8T8GtKeQOSpU_Sc",
-    authDomain: "nmcle-94a3d.firebaseapp.com",
-    databaseURL: "https://nmcle-94a3d-default-rtdb.asia-southeast1.firebasedatabase.app",
-    projectId: "nmcle-94a3d",
-    storageBucket: "nmcle-94a3d.firebasestorage.app",
-    messagingSenderId: "1024414109225",
-    appId: "1:1024414109225:web:7505bbb4a3a9551303d638"
-  };
-  firebase.initializeApp(firebaseConfig);
-  const db = firebase.database();
-  const auth = firebase.auth();
+const ADMIN='avik96045@gmail.com',LET='ABCDEF';
+const SUBJ={Anatomy:'🦴',Physiology:'❤️',Biochemistry:'🧪',Pathology:'🔬',Pharmacology:'💊',Microbiology:'🦠','Forensic Medicine':'⚖️','Community Medicine':'🏘️','Internal Medicine':'🩺','General Surgery':'🔪','Obs & Gynaecology':'🤰',Paediatrics:'👶',Orthopaedics:'🦿',Ophthalmology:'👁️',ENT:'👂',Psychiatry:'🧠',Dermatology:'🩹',Radiology:'🩻',Anaesthesia:'💉','Emergency Medicine':'🚑',Dentistry:'🦷',Mixed:'📚'};
+firebase.initializeApp({apiKey:"AIzaSyD7oo7cXU3KxNimQ8BK8T8GtKeQOSpU_Sc",authDomain:"nmcle-94a3d.firebaseapp.com",databaseURL:"https://nmcle-94a3d-default-rtdb.asia-southeast1.firebasedatabase.app",projectId:"nmcle-94a3d",storageBucket:"nmcle-94a3d.firebasestorage.app",messagingSenderId:"1024414109225",appId:"1:1024414109225:web:7505bbb4a3a9551303d638"});
+const db=firebase.database(),au=firebase.auth(),$=id=>document.getElementById(id);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function toast(m,t){const e=$('toast');e.textContent=m;e.className='show '+(t||'');clearTimeout(toast.t);toast.t=setTimeout(()=>e.className='',3000)}
+addEventListener('unhandledrejection',e=>toast((e.reason&&e.reason.message)||String(e.reason),'er'));
+const qEntries=v=>Object.entries(v||{}).filter(([,x])=>x&&x.question).sort((a,b)=>String(a[0]).localeCompare(String(b[0]),undefined,{numeric:true}));
+const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+const slug=s=>String(s).toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_|_$/g,'')||'set';
+const dl=(n,o)=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(o,null,2)],{type:'application/json'}));a.download=slug(n)+'.json';a.click()};
+const today=()=>new Date().toISOString().slice(0,10);
+let sets={},ed=null,dirty=false,users={},sch={},flags={};
 
-  const $ = id => document.getElementById(id);
-  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  const toast = m => {
-    const el = $('toast');
-    el.textContent = m;
-    el.classList.add('show');
-    clearTimeout(toast._t);
-    toast._t = setTimeout(() => el.classList.remove('show'), 2600);
-  };
+/* Tabs */
+const TABS=[['sets','📚 Sets'],['upload','⬆ Upload'],['editor','✏ Editor'],['schedule','🗓 Schedule'],['users','👥 Users'],['flags','🚩 Flags'],['guide','ℹ Guide']];
+$('nav').innerHTML=TABS.map(([k,l])=>`<button id="b-${k}" onclick="show('${k}')">${l}</button>`).join('');
+const LOAD={schedule(){loadSched();loadDaily();loadCfg()},users:loadUsers,flags:loadFlags};
+function show(t){TABS.forEach(([k])=>{$('t-'+k).hidden=k!==t;$('b-'+k).classList.toggle('on',k===t)});if(LOAD[t])LOAD[t]()}
+$('g-subj').innerHTML=Object.entries(SUBJ).map(([s,i])=>`<span class="chip">${i} ${esc(s)}</span>`).join('');
 
-  let admModule = 'nmcle';
-  const dbPath = () => admModule === 'pgcee' ? 'neetpg_mcq_sets' : 'mcq_sets';
-  let usersData = {};
-  let setsData = {};
-  let activeSetKey = null;
+/* Auth */
+au.onAuthStateChanged(u=>{const ok=u&&u.email===ADMIN&&u.emailVerified;$('login').hidden=!!ok;$('app').hidden=!ok;
+ if(u&&!ok){$('err').textContent='This account is not the verified admin.';au.signOut()}
+ if(ok){show('sets');loadSets();$('dq-date').value=today()}});
+$('go').onclick=()=>{$('err').textContent='';const pr=new firebase.auth.GoogleAuthProvider();pr.setCustomParameters({prompt:'select_account'});
+ au.signInWithPopup(pr).catch(e=>$('err').textContent=e.code==='auth/popup-closed-by-user'?'':e.message)};
+$('out').onclick=()=>au.signOut();
+addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=''}});
 
-  function askConfirm(title, msg, onYes) {
-    $('confirm-title').textContent = title;
-    $('confirm-msg').textContent = msg;
-    $('confirm-modal').classList.add('open');
-    $('confirm-yes').onclick = () => {
-      $('confirm-modal').classList.remove('open');
-      onYes();
-    };
-  }
+/* Sets */
+async function loadSets(){sets=(await db.ref('mcq_sets').once('value')).val()||{};fillSel();renderSets()}
+function fillSel(){
+ const subs=[...new Set([...Object.keys(SUBJ),...Object.values(sets).map(v=>v.subject).filter(Boolean)])];
+ const o=subs.map(s=>`<option>${esc(s)}</option>`).join('');
+ $('subjl').innerHTML=subs.map(s=>`<option value="${esc(s)}">`).join('');
+ const c=$('s-sub').value;$('s-sub').innerHTML='<option value="">All subjects</option>'+o;$('s-sub').value=c;
+ $('dq-sub').innerHTML='<option value="">Mixed (all)</option>'+o;
+ $('up-tgt').innerHTML=Object.entries(sets).map(([k,v])=>`<option value="${esc(k)}">${esc(v.name||k)}</option>`).join('');fillFrom()}
+function fillFrom(){const f=$('r-f').value;$('r-from').innerHTML=[...new Set(Object.values(sets).map(v=>v[f]).filter(Boolean))].sort().map(x=>`<option>${esc(x)}</option>`).join('')}
+function renderSets(){
+ const q=$('s-q').value.toLowerCase(),sf=$('s-sub').value;
+ const rows=Object.entries(sets).filter(([k,v])=>(!sf||v.subject===sf)&&(k+' '+v.name+' '+v.chapter+' '+v.topic).toLowerCase().includes(q))
+  .sort((a,b)=>(a[1].subject||'').localeCompare(b[1].subject||'')||(a[1].name||a[0]).localeCompare(b[1].name||b[0],undefined,{numeric:true}));
+ $('s-cnt').textContent=`${rows.length} sets · ${rows.reduce((n,[,v])=>n+qEntries(v.questions).length,0)} MCQs`;
+ $('s-tbl').innerHTML='<tr><th>Set<th>Subject<th>Chapter › Topic<th>Qs<th></tr>'+rows.map(([k,v])=>{const a=`data-k="${esc(k)}"`;
+  return `<tr><td>${esc(v.name||k)}<td>${SUBJ[v.subject]||'📋'} ${esc(v.subject||'—')}<td>${esc(v.chapter||'')}${v.topic?' › '+esc(v.topic):''}<td>${qEntries(v.questions).length}<td class="nw"><button class="btn" data-a="edit" ${a}>✏ Edit</button> <button class="btn g" data-a="exp" ${a}>⬇</button> <button class="btn d" data-a="del" ${a}>🗑</button></tr>`}).join('');
+}
+$('s-q').oninput=$('s-sub').onchange=renderSets;$('s-ref').onclick=loadSets;$('r-f').onchange=fillFrom;
+const toExport=(v,k)=>({name:v.name||k,subject:v.subject||'',chapter:v.chapter||'',topic:v.topic||'',questions:qEntries(v.questions).map(([,q])=>q)});
+$('s-tbl').onclick=async e=>{const b=e.target.closest('button');if(!b)return;const k=b.dataset.k,v=sets[k];
+ if(b.dataset.a==='edit')openEd(k);else if(b.dataset.a==='exp')dl(v.name||k,toExport(v,k));
+ else if(b.dataset.a==='del'&&confirm(`Permanently delete "${v.name||k}" (${qEntries(v.questions).length} questions)?`)){await db.ref('mcq_sets/'+k).remove();toast('Set deleted','ok');loadSets()}};
+$('r-go').onclick=async()=>{const f=$('r-f').value,a=$('r-from').value,b=$('r-to').value.trim();if(!a||!b)return;
+ const u={};Object.entries(sets).forEach(([k,v])=>{if(v[f]===a)u[k+'/'+f]=b});const n=Object.keys(u).length;
+ if(n&&confirm(`Change ${f} "${a}" → "${b}" in ${n} set(s)?`)){await db.ref('mcq_sets').update(u);toast('Updated '+n+' sets','ok');loadSets()}};
 
-  /* ── AUTH ── */
-  const ADMIN_EMAIL = 'avik96045@gmail.com';
+/* Upload */
+$('up-mode').onchange=()=>$('up-tl').hidden=$('up-mode').value!=='append';
+$('up-file').onchange=async e=>{const f=e.target.files[0];if(f)$('up-json').value=await f.text()};
+function normQ(q,i){const e=[];if(!q||typeof q.question!=='string'||!q.question.trim())e.push('no question text');
+ if(!q||!Array.isArray(q.options)||q.options.length<2)e.push('needs ≥2 options');
+ let c=q&&q.correct;if(typeof c==='string'&&/^[A-Fa-f]$/.test(c))c=LET.indexOf(c.toUpperCase());
+ if(!e.length&&(!Number.isInteger(c)||c<0||c>=q.options.length))e.push('invalid correct index');
+ return e.length?{err:`#${i+1}: ${e.join(', ')}`}:{q:{question:q.question.trim(),options:q.options.map(x=>String(x)),correct:c,explanation:String(q.explanation||'')}}}
+function plan(){
+ let j=JSON.parse($('up-json').value);if(j&&j.sets)j=j.sets;
+ const list=Array.isArray(j)?(j[0]&&j[0].questions?j:[{questions:j}]):[j];
+ return list.map((s,n)=>{const raw=Array.isArray(s.questions)?s.questions:Object.values(s.questions||{});
+  const ch=s.chapter||$('up-ch').value.trim(),tp=s.topic||$('up-tp').value.trim();
+  const meta={subject:s.subject||$('up-sub').value.trim()||'Mixed',chapter:ch,topic:tp,name:s.name||(list.length===1&&$('up-nm').value.trim())||(ch&&tp?ch+': '+tp:tp||ch||'Set '+(n+1))};
+  const res=raw.map(normQ);return{meta,qs:res.filter(r=>r.q).map(r=>r.q),errs:res.filter(r=>r.err).map(r=>r.err)}})}
+function showPlan(p){const o=$('up-out');o.hidden=false;o.textContent=p.map(s=>`${s.meta.subject} · ${s.meta.name}\n  ✔ ${s.qs.length} valid${s.errs.length?`, ✖ ${s.errs.length} invalid:\n    `+s.errs.slice(0,8).join('\n    '):''}`).join('\n')}
+$('up-chk').onclick=()=>{try{showPlan(plan())}catch(e){toast('Invalid JSON: '+e.message,'er')}};
+$('up-go').onclick=async()=>{let p;try{p=plan()}catch(e){return toast('Invalid JSON: '+e.message,'er')}
+ showPlan(p);const total=p.reduce((n,s)=>n+s.qs.length,0);if(!total)return toast('No valid questions','er');
+ const bad=p.reduce((n,s)=>n+s.errs.length,0);if(bad&&!confirm(`${bad} invalid question(s) will be skipped. Continue?`))return;
+ const ts=new Date().toISOString();
+ if($('up-mode').value==='new'){for(const s of p){if(!s.qs.length)continue;let k=slug(s.meta.name);if(sets[k])k+='_'+Date.now().toString(36);
+   const q={};s.qs.forEach((x,i)=>q[i]=x);await db.ref('mcq_sets/'+k).set({...s.meta,uploadedAt:ts,questions:q})}}
+ else{const k=$('up-tgt').value;if(!k)return toast('Choose a target set','er');const ex=qEntries(sets[k].questions);
+  let n=Math.max(-1,...ex.map(([i])=>+i).filter(x=>!isNaN(x)))+1;const seen=new Set(ex.map(([,q])=>q.question.trim().toLowerCase()));const u={};let skip=0;
+  p.forEach(s=>s.qs.forEach(q=>{const t=q.question.toLowerCase();if($('up-dup').checked&&seen.has(t)){skip++;return}seen.add(t);u[n++]=q}));
+  if(Object.keys(u).length)await db.ref(`mcq_sets/${k}/questions`).update(u);toast(`Appended ${Object.keys(u).length}, skipped ${skip} duplicates`,'ok')}
+ toast('Upload complete','ok');$('up-json').value='';await loadSets()};
 
-  function isAuthorizedAdmin(user) {
-    return !!user && !!user.email &&
-      user.email.toLowerCase() === ADMIN_EMAIL &&
-      user.emailVerified === true;
-  }
+/* Editor */
+function openEd(k,qk){const v=sets[k];if(!v)return;
+ ed={k,meta:{name:v.name||k,subject:v.subject||'',chapter:v.chapter||'',topic:v.topic||''},struct:false,
+  qs:qEntries(v.questions).map(([id,q])=>({...q,_k:id,options:[...(q.options||[])],explanation:q.explanation||''}))};
+ dirty=false;renderEd();show('editor');if(qk!=null)setTimeout(()=>{const e=document.querySelector(`[data-qk="${CSS.escape(String(qk))}"]`);if(e)e.scrollIntoView()},60)}
+function renderEd(){const b=$('ed-body');if(!ed){b.innerHTML='<p class="mu">Open a set from the Sets tab to edit it.</p>';return}
+ b.innerHTML=`<div class="card"><h3>✏ ${esc(ed.k)}</h3><div class="grid">`+['name','subject','chapter','topic'].map(f=>`<label>${f}<input data-m="${f}" value="${esc(ed.meta[f])}" ${f==='subject'?'list="subjl"':''}></label>`).join('')+
+ `</div><div class="bar"><button class="btn" data-a="save">💾 Save all to Firebase</button><button class="btn g" data-a="addq">➕ Add question</button><button class="btn g" data-a="exp">⬇ Export</button><button class="btn g" data-a="close">Close</button><span class="mu">${ed.qs.length} questions${dirty?' · <b class="er">unsaved</b>':''}</span></div></div>`+
+ ed.qs.map((q,i)=>`<div class="card q" data-qk="${esc(q._k)}"><div class="bar"><b>Q${i+1}</b><span style="flex:1"></span><button class="btn g" data-a="up" data-i="${i}">↑</button><button class="btn g" data-a="dn" data-i="${i}">↓</button><button class="btn g" data-a="dup" data-i="${i}">⧉</button><button class="btn d" data-a="del" data-i="${i}">🗑</button></div>
+ <textarea rows="3" data-q="question" data-i="${i}">${esc(q.question)}</textarea>`+
+ q.options.map((o,j)=>`<div class="opt"><input type="radio" name="c${i}" data-c="${j}" data-i="${i}" ${q.correct===j?'checked':''}><b>${LET[j]}</b><input type="text" data-o="${j}" data-i="${i}" value="${esc(o)}"><button class="btn d" data-a="delo" data-i="${i}" data-j="${j}">✕</button></div>`).join('')+
+ `<button class="btn g" data-a="addo" data-i="${i}">+ option</button><label style="margin-top:8px">Explanation<textarea rows="2" data-q="explanation" data-i="${i}">${esc(q.explanation)}</textarea></label></div>`).join('')}
+$('t-editor').addEventListener('input',e=>{const t=e.target,i=+t.dataset.i;if(!ed)return;dirty=true;
+ if(t.dataset.m)ed.meta[t.dataset.m]=t.value;else if(t.dataset.q)ed.qs[i][t.dataset.q]=t.value;
+ else if(t.dataset.c!=null){if(t.checked)ed.qs[i].correct=+t.dataset.c}else if(t.dataset.o!=null)ed.qs[i].options[+t.dataset.o]=t.value});
+$('t-editor').addEventListener('click',async e=>{const b=e.target.closest('button[data-a]');if(!b||!ed)return;const a=b.dataset.a,i=+b.dataset.i,q=ed.qs[i];let ch=true;
+ if(a==='save')return saveEd();
+ if(a==='close'){if(dirty&&!confirm('Discard unsaved changes?'))return;ed=null;dirty=false;return show('sets')}
+ if(a==='exp')return dl(ed.meta.name,{...ed.meta,questions:ed.qs.map(({_k,...x})=>x)});
+ if(a==='addq')ed.qs.push({_k:null,question:'',options:['','','',''],correct:0,explanation:''});
+ else if(a==='addo'){if(q.options.length<6)q.options.push('');else ch=false}
+ else if(a==='delo'){const j=+b.dataset.j;if(q.options.length<=2)return toast('Minimum 2 options','er');q.options.splice(j,1);if(q.correct===j)q.correct=0;else if(q.correct>j)q.correct--}
+ else if(a==='del'){if(!confirm('Delete this question?'))return;ed.qs.splice(i,1);ed.struct=true}
+ else if(a==='dup'){ed.qs.splice(i+1,0,{...q,options:[...q.options],_k:null});ed.struct=true}
+ else if(a==='up'||a==='dn'){const j=a==='up'?i-1:i+1;if(j<0||j>=ed.qs.length)return;[ed.qs[i],ed.qs[j]]=[ed.qs[j],ed.qs[i]];ed.struct=true}
+ if(ch){dirty=true;const y=scrollY;renderEd();scrollTo(0,y)}});
+async function saveEd(){
+ for(const[i,q]of ed.qs.entries())if(!q.question.trim()||q.options.some(o=>!o.trim()))return toast(`Fix Q${i+1}: question and all options are required`,'er');
+ const clean=({_k,...q})=>({...q,question:q.question.trim(),options:q.options.map(o=>o.trim()),explanation:(q.explanation||'').trim()});
+ const path='mcq_sets/'+ed.k,obj={};
+ if(ed.struct){ed.qs.forEach((q,i)=>obj[i]=clean(q));await db.ref(path+'/questions').set(obj)}
+ else{let n=Math.max(-1,...ed.qs.map(q=>+q._k).filter(x=>!isNaN(x)))+1;ed.qs.forEach(q=>obj[q._k!=null?q._k:n++]=clean(q));await db.ref(path+'/questions').update(obj)}
+ await db.ref(path).update({...ed.meta,updatedAt:Date.now()});
+ sets[ed.k]=(await db.ref(path).once('value')).val();toast('Saved to Firebase','ok');const k=ed.k;openEd(k);fillSel()}
 
-  function openAdmin(user = auth.currentUser) {
-    if (!isAuthorizedAdmin(user)) {
-      $('login-wall').style.display = 'flex';
-      $('admin-panel').style.display = 'none';
-      $('btn-logout').style.display = 'none';
-      $('login-status').textContent =
-        'Access denied. Sign in with the verified administrator Google account.';
-      return;
-    }
-    $('login-status').textContent = '';
-    $('login-wall').style.display = 'none';
-    $('admin-panel').style.display = 'block';
-    $('btn-logout').style.display = 'inline-flex';
-    loadUsers();
-    loadSets();
-    loadDailyAdmin();
-    loadSchedulesAdmin();
-    loadFlags();
-  }
+/* Schedule */
+const SF=[['title','Title'],['date','Date','date'],['time','Time','time'],['duration','Duration (min)','number'],['subject','Subject'],['setKey','Set key'],['note','Note']];
+function schForm(id,r={}){$('sc-form').innerHTML=`<input type="hidden" id="sc-id" value="${esc(id||'')}"><div class="grid">`+SF.map(([f,l,t])=>`<label>${l}<input data-s="${f}" type="${t||'text'}" value="${esc(r[f])}"></label>`).join('')+
+ `<label><input type="checkbox" data-s="active" ${r.active!==false?'checked':''}>Active</label></div><div class="bar"><button class="btn" data-a="ssave">${id?'Update':'Add'} schedule</button>${id?'<button class="btn g" data-a="snew">Cancel</button>':''}</div>`}
+async function loadSched(){sch=(await db.ref('examSchedules').once('value')).val()||{};schForm();
+ const rows=Object.entries(sch).sort((a,b)=>String(b[1].date||'').localeCompare(String(a[1].date||'')));
+ $('sc-list').innerHTML=rows.length?'<table><tr><th>Title<th>When<th>Status<th></tr>'+rows.map(([id,r])=>`<tr><td>${esc(r.title||r.name||id)}<br><span class="mu">${esc(r.subject||'')} ${esc(r.note||'')}</span><td>${esc(r.date||'')} ${esc(r.time||'')}<td>${r.active===false?'⏸ paused':'✅ active'}<td class="nw"><button class="btn g" data-a="sedit" data-id="${esc(id)}">Edit</button> <button class="btn g" data-a="stog" data-id="${esc(id)}">${r.active===false?'Activate':'Pause'}</button> <button class="btn d" data-a="sdel" data-id="${esc(id)}">🗑</button></tr>`).join('')+'</table>':'<p class="mu">No schedules yet.</p>'}
+$('t-schedule').addEventListener('click',async e=>{const b=e.target.closest('button[data-a]');if(!b)return;const a=b.dataset.a,id=b.dataset.id;
+ if(a==='sedit'){schForm(id,sch[id]);scrollTo(0,0)}else if(a==='snew')schForm();
+ else if(a==='stog'){await db.ref('examSchedules/'+id).update({active:sch[id].active===false});loadSched()}
+ else if(a==='sdel'&&confirm('Delete this schedule?')){await db.ref('examSchedules/'+id).remove();loadSched()}
+ else if(a==='ssave'){const sid=$('sc-id').value,o={};
+  document.querySelectorAll('[data-s]').forEach(i=>{const f=i.dataset.s;let v=i.type==='checkbox'?i.checked:i.value.trim();if(f==='duration'&&v!=='')v=+v;if(v===''){if(sid)o[f]=null}else o[f]=v});
+  if(sid)await db.ref('examSchedules/'+sid).update({...o,updatedAt:Date.now()});else await db.ref('examSchedules').push({...o,createdAt:Date.now()});
+  toast('Schedule saved','ok');loadSched()}
+ else if(a==='ddel'&&confirm('Delete daily quiz '+id+'?')){const m=$('dq-mod').value;await db.ref(`dailyQuizzes/${m}/${id}`).remove();await db.ref(`dailyIndex/${m}/${id}`).remove();loadDaily()}});
+async function loadDaily(){const m=$('dq-mod').value,d=(await db.ref('dailyIndex/'+m).once('value')).val()||{};
+ $('dq-list').innerHTML=Object.entries(d).sort().reverse().slice(0,30).map(([k,v])=>`<span class="chip">${esc(k)} · ${esc(v.subject||'')} · ${esc(v.count||'')}Q <a href="#" data-a="ddel" data-id="${esc(k)}" class="er" onclick="return false">✕</a></span>`).join('')||'<p class="mu">No daily quizzes for this module.</p>'}
+$('dq-mod').onchange=loadDaily;
+$('dq-go').onclick=async()=>{const m=$('dq-mod').value,date=$('dq-date').value,n=+$('dq-n').value,sub=$('dq-sub').value;if(!date||!n)return toast('Date and count required','er');
+ const bank=m==='neetpg'?((await db.ref('neetpg_mcq_sets').once('value')).val()||{}):sets,pool=[];
+ Object.entries(bank).forEach(([k,s])=>{if(sub&&s.subject!==sub)return;qEntries(s.questions).forEach(([id,q])=>pool.push({...q,setKey:k,qKey:id}))});
+ if(!pool.length)return toast('No questions match','er');
+ if((await db.ref(`dailyIndex/${m}/${date}`).once('value')).exists()&&!confirm('A quiz exists for this date. Overwrite?'))return;
+ const pick=shuffle(pool).slice(0,n),s=sub||'Mixed';
+ await db.ref(`dailyQuizzes/${m}/${date}`).set({date,subject:s,questions:pick,createdAt:Date.now()});
+ await db.ref(`dailyIndex/${m}/${date}`).set({date,subject:s,count:pick.length,createdAt:Date.now()});toast('Daily quiz published','ok');loadDaily()};
+async function loadCfg(){$('cf-json').value=JSON.stringify((await db.ref('dailyConfig').once('value')).val()||{},null,2)}
+$('cf-save').onclick=async()=>{let o;try{o=JSON.parse($('cf-json').value)}catch(e){return toast('Invalid JSON','er')}await db.ref('dailyConfig').update(o);toast('Config saved','ok')};
 
-  $('btn-adm-google').addEventListener('click', async () => {
-    try {
-      const provider = new firebase.auth.GoogleAuthProvider();
-      provider.setCustomParameters({ prompt: 'select_account' });
-      const credential = await auth.signInWithPopup(provider);
-      if (!isAuthorizedAdmin(credential.user)) {
-        await auth.signOut();
-        $('login-status').textContent =
-          'Access denied. Use the verified administrator Google account.';
-        return;
-      }
-      openAdmin(credential.user);
-    } catch (err) {
-      $('login-status').textContent = err.message || 'Administrator sign-in failed.';
-    }
-  });
+/* Users */
+async function loadUsers(){users=(await db.ref('users').once('value')).val()||{};renderUsers()}
+function renderUsers(){const q=$('us-q').value.toLowerCase();
+ const rows=Object.entries(users).map(([id,u])=>({id,u,p:u.profile||{},a:u.access||{}})).filter(r=>(r.id+JSON.stringify(r.p)).toLowerCase().includes(q));
+ $('us-cnt').textContent=rows.length+' users';
+ $('us-list').innerHTML=rows.map(({id,u,p,a})=>{const st=[...new Set([a.status,'demo','active','premium','blocked'].filter(Boolean))];
+  return `<div class="card"><div class="bar"><b>${esc(p.name||p.displayName||p.fullName||'(no name)')}</b><span class="mu">${esc(p.email||'')} · ${esc(id)}</span></div>
+  <div class="bar"><label>Access<select data-u="${esc(id)}" data-f="status">${st.map(s=>`<option ${a.status===s?'selected':''}>${esc(s)}</option>`).join('')}</select></label>
+  <label>Expires<input type="date" data-u="${esc(id)}" data-f="expiresAt" value="${esc(a.expiresAt||'')}"></label>
+  <span class="mu">${Object.keys(u.examResults||{}).length} results · ${Object.keys(u.bookmarks||{}).length} bookmarks</span>
+  <button class="btn g" data-a="rr" data-u="${esc(id)}">Reset results</button><button class="btn d" data-a="du" data-u="${esc(id)}">Delete data</button></div>
+  <details><summary class="mu">Profile &amp; access data</summary><pre>${esc(JSON.stringify({profile:p,access:a},null,1))}</pre></details></div>`}).join('')||'<p class="mu">No users found.</p>'}
+$('us-q').oninput=renderUsers;$('us-ref').onclick=loadUsers;
+$('us-list').onchange=async e=>{const t=e.target,id=t.dataset.u;if(!id)return;const a=(users[id]||{}).access||{};
+ const u={uid:id,status:a.status||'demo',registeredAt:a.registeredAt||Date.now(),updatedAt:Date.now()};u[t.dataset.f]=t.value||null;
+ await db.ref(`users/${id}/access`).update(u);toast('Access updated','ok');loadUsers()};
+$('us-list').onclick=async e=>{const b=e.target.closest('button[data-a]');if(!b)return;const id=b.dataset.u;
+ if(b.dataset.a==='rr'&&confirm('Remove all exam results for this user?')){await db.ref(`users/${id}/examResults`).remove();loadUsers()}
+ else if(b.dataset.a==='du'&&confirm('Delete ALL stored data for this user? (Login account is not removed.)')){await db.ref('users/'+id).remove();loadUsers()}};
 
-  // A client-side passkey cannot safely grant administrator privileges.
-  $('btn-adm-pass').addEventListener('click', () => {
-    $('login-status').textContent =
-      'Passkey login is disabled. Use the verified administrator Google account.';
-  });
-
-  $('btn-logout').addEventListener('click', () => {
-    auth.signOut().catch(() => {});
-    $('admin-panel').style.display = 'none';
-    $('btn-logout').style.display = 'none';
-    $('login-wall').style.display = 'flex';
-  });
-
-  auth.onAuthStateChanged(u => {
-    if (isAuthorizedAdmin(u)) {
-      openAdmin(u);
-    } else {
-      $('admin-panel').style.display = 'none';
-      $('btn-logout').style.display = 'none';
-      $('login-wall').style.display = 'flex';
-      if (u) {
-        $('login-status').textContent =
-          'Access denied. This Google account is not the authorized administrator.';
-        auth.signOut().catch(() => {});
-      }
-    }
-  });
-
-  /* ── TABS & MODULE SWITCH ── */
-  document.querySelectorAll('.nav-tab').forEach(tab => {
-    tab.addEventListener('click', () => {
-      document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
-      document.querySelectorAll('.nav-panel').forEach(p => p.classList.remove('active'));
-      tab.classList.add('active');
-      $(tab.dataset.panel).classList.add('active');
-    });
-  });
-
-  function setAdmModule(mod) {
-    admModule = mod;
-    activeSetKey = null;
-    $('set-questions-card').style.display = 'none';
-    $('adm-mod-nmcle').className = mod === 'nmcle' ? 'btn btn-primary btn-sm' : 'btn btn-light btn-sm';
-    $('adm-mod-pgcee').className = mod === 'pgcee' ? 'btn btn-primary btn-sm' : 'btn btn-light btn-sm';
-    $('adm-mod-hint').textContent = mod === 'pgcee' ? 'PGCEE (neetpg_mcq_sets)' : 'NMCLE (mcq_sets)';
-    $('daily-mod-lbl').textContent = mod.toUpperCase();
-    loadSets();
-    loadDailyAdmin();
-  }
-  $('adm-mod-nmcle').addEventListener('click', () => setAdmModule('nmcle'));
-  $('adm-mod-pgcee').addEventListener('click', () => setAdmModule('pgcee'));
-
-  /* ── 1. USERS & SUBSCRIPTIONS ── */
-  function loadUsers() {
-    db.ref('users').once('value').then(snap => {
-      usersData = snap.val() || {};
-      renderUsers();
-    }).catch(err => toast('Users load error: ' + err.message));
-  }
-
-  function renderUsers() {
-    const f = $('user-filter').value;
-    const term = ($('user-search').value || '').toLowerCase();
-    const entries = Object.entries(usersData).filter(([uid, u]) => {
-      const acc = (u && u.access) || {};
-      const prof = (u && u.profile) || {};
-      const st = acc.status || 'demo';
-      const name = (prof.name || acc.name || 'Student').toLowerCase();
-      const email = (prof.email || acc.email || uid).toLowerCase();
-      return (f === 'all' || st === f) && (!term || name.includes(term) || email.includes(term));
-    });
-    $('user-count').textContent = entries.length;
-    if (!entries.length) {
-      $('users-tbody').innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--muted)">No matching users found.</td></tr>';
-      return;
-    }
-    $('users-tbody').innerHTML = entries.map(([uid, u]) => {
-      const acc = (u && u.access) || {};
-      const prof = (u && u.profile) || {};
-      const name = prof.name || acc.name || 'Student';
-      const email = prof.email || acc.email || uid;
-      const st = acc.status || 'demo';
-      const exp = acc.expiresAt || acc.demoExpiresAt;
-      const expStr = exp ? new Date(Number(exp)).toLocaleDateString('en-GB') : '—';
-      const dateVal = exp ? new Date(Number(exp)).toISOString().slice(0, 10) : '';
-      const waMsg = `Hello ${name}, your NMCLE/PGCEE account (${email}) status is ${st.toUpperCase()}${expStr !== '—' ? ' (until ' + expStr + ')' : ''}.`;
-      return `<tr>
-        <td><strong>${esc(name)}</strong><br><small style="color:var(--muted)">${esc(email)}</small></td>
-        <td><span class="badge b-${esc(st)}">${esc(st)}</span></td>
-        <td>${esc(acc.plan || '1-Day Demo')}<br><small>Until: ${expStr}</small></td>
-        <td><input type="date" class="input" data-date-uid="${esc(uid)}" value="${dateVal}" style="min-width:140px"></td>
-        <td>
-          <div style="display:flex;gap:5px;flex-wrap:wrap">
-            <button type="button" class="btn btn-success btn-sm" data-act="monthly" data-uid="${esc(uid)}">+1 Month</button>
-            <button type="button" class="btn btn-primary btn-sm" data-act="fixed" data-uid="${esc(uid)}">Set Date</button>
-            <button type="button" class="btn btn-warning btn-sm" data-act="block" data-uid="${esc(uid)}" data-next="${st === 'blocked' ? 'demo' : 'blocked'}">${st === 'blocked' ? 'Unblock' : 'Block'}</button>
-            <a class="btn btn-wa btn-sm" href="https://wa.me/97798122240229?text=${encodeURIComponent(waMsg)}" target="_blank" rel="noopener" title="Message via WhatsApp"><i class="fab fa-whatsapp"></i></a>
-            <button type="button" class="btn btn-danger btn-sm" data-act="delete" data-uid="${esc(uid)}" aria-label="Delete user"><i class="fas fa-trash"></i></button>
-          </div>
-        </td>
-      </tr>`;
-    }).join('');
-  }
-
-  $('users-tbody').addEventListener('click', e => {
-    const btn = e.target.closest('button[data-act]');
-    if (!btn) return;
-    const uid = btn.dataset.uid;
-    const act = btn.dataset.act;
-    const ref = db.ref(`users/${uid}/access`);
-
-    if (act === 'monthly') {
-      const current = usersData[uid] && usersData[uid].access || {};
-      const base = Math.max(Date.now(), Number(current.expiresAt) || 0);
-      const exp = new Date(base);
-      exp.setDate(exp.getDate() + 30);
-      ref.update({ status: 'approved', plan: 'Monthly', expiresAt: exp.getTime(), blockedFromStatus: null })
-        .then(() => { toast('Approved for +1 Month'); loadUsers(); })
-        .catch(err => toast('Error: ' + err.message));
-    } else if (act === 'fixed') {
-      const inp = document.querySelector(`input[data-date-uid="${uid}"]`);
-      if (!inp || !inp.value) return toast('Pick a date first');
-      if (!isValidDateString(inp.value)) return toast('Choose a valid expiry date');
-      const exp = new Date(inp.value + 'T23:59:59+05:45').getTime();
-      ref.update({ status: 'approved', plan: 'Custom Date', expiresAt: exp, blockedFromStatus: null })
-        .then(() => { toast('Expiry updated'); loadUsers(); })
-        .catch(err => toast('Error: ' + err.message));
-    } else if (act === 'block') {
-      const current = usersData[uid] && usersData[uid].access || {};
-      const nextStatus = btn.dataset.next;
-      const patch = nextStatus === 'blocked'
-        ? { status: 'blocked', blockedFromStatus: current.status || 'demo' }
-        : { status: current.blockedFromStatus || 'demo', blockedFromStatus: null };
-      ref.update(patch)
-        .then(() => { toast('Status updated'); loadUsers(); })
-        .catch(err => toast('Error: ' + err.message));
-    } else if (act === 'delete') {
-      askConfirm('Delete User', 'Remove this student data record from Realtime Database? This does NOT delete the Firebase Authentication account.', () => {
-        db.ref(`users/${uid}`).remove()
-          .then(() => { toast('User deleted'); loadUsers(); })
-          .catch(err => toast('Error: ' + err.message));
-      });
-    }
-  });
-
-  $('user-search').addEventListener('input', renderUsers);
-  $('user-filter').addEventListener('change', renderUsers);
-  $('btn-refresh-users').addEventListener('click', loadUsers);
-
-  $('btn-export-users').addEventListener('click', () => {
-    const rows = [['Name', 'Email', 'Status', 'Plan', 'Expiry']];
-    Object.entries(usersData).forEach(([uid, u]) => {
-      const acc = (u && u.access) || {};
-      const prof = (u && u.profile) || {};
-      const name = String(prof.name || acc.name || 'Student').replace(/"/g, '""');
-      const email = String(prof.email || acc.email || uid).replace(/"/g, '""');
-      const exp = acc.expiresAt || acc.demoExpiresAt;
-      const expStr = exp ? new Date(Number(exp)).toISOString().slice(0, 10) : '';
-      rows.push([`"${name}"`, `"${email}"`, acc.status || 'demo', `"${acc.plan || '1-Day Demo'}"`, expStr]);
-    });
-    const blob = new Blob([rows.map(r => r.join(',')).join('\n')], { type: 'text/csv;charset=utf-8;' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = `nmcle_users_${new Date().toISOString().slice(0,10)}.csv`;
-    a.click();
-    toast('Users CSV exported');
-  });
-
-  /* ── 2. MCQ SETS MANAGEMENT ── */
-  function loadSets() {
-    db.ref(dbPath()).once('value').then(snap => {
-      setsData = snap.val() || {};
-      const entries = Object.entries(setsData);
-      $('sets-count').textContent = entries.length;
-      const opts = entries.map(([k, s]) => `<option value="${esc(k)}">${esc(s.name || k)} (${esc(s.subject || 'Other')})</option>`).join('');
-      $('q-set-select').innerHTML = opts;
-      $('bulk-set-select').innerHTML = opts;
-      $('sets-list').innerHTML = entries.length ? entries.map(([k, s]) => {
-        const cnt = Object.keys((s && s.questions) || {}).length;
-        return `<div class="q-item">
-          <div class="q-item-head">
-            <div><strong>${esc(s.name || k)}</strong> <span class="badge b-blue">${esc(s.subject || 'Other')}</span> <small style="color:var(--muted)">(${cnt} MCQs)</small></div>
-            <div style="display:flex;gap:6px">
-              <button type="button" class="btn btn-primary btn-sm" data-open-set="${esc(k)}">Open Questions</button>
-              <button type="button" class="btn btn-danger btn-sm" data-del-set="${esc(k)}"><i class="fas fa-trash"></i></button>
-            </div>
-          </div>
-        </div>`;
-      }).join('') : '<p style="color:var(--muted)">No MCQ sets found.</p>';
-    }).catch(err => toast('Sets load error: ' + err.message));
-  }
-
-  $('btn-create-set').addEventListener('click', () => {
-    const name = $('new-set-name').value.trim();
-    const subject = $('new-set-subj').value.trim() || 'Other';
-    if (!name) return toast('Enter a set name');
-    db.ref(dbPath()).push({ name, subject, createdAt: Date.now() })
-      .then(() => { $('new-set-name').value = ''; $('new-set-subj').value = ''; toast('Set created'); loadSets(); })
-      .catch(err => toast('Error: ' + err.message));
-  });
-
-  $('sets-list').addEventListener('click', e => {
-    const openBtn = e.target.closest('button[data-open-set]');
-    if (openBtn) {
-      activeSetKey = openBtn.dataset.openSet;
-      $('set-questions-card').style.display = 'block';
-      renderActiveSetQuestions(activeSetKey);
-      return;
-    }
-    const delBtn = e.target.closest('button[data-del-set]');
-    if (delBtn) {
-      const k = delBtn.dataset.delSet;
-      askConfirm('Delete Set', 'Delete this entire MCQ set and all its questions?', () => {
-        db.ref(`${dbPath()}/${k}`).remove()
-          .then(() => { toast('Set deleted'); loadSets(); })
-          .catch(err => toast('Error: ' + err.message));
-      });
-    }
-  });
-
-  $('btn-close-qlist').addEventListener('click', () => { $('set-questions-card').style.display = 'none'; activeSetKey = null; });
-  $('active-set-search').addEventListener('input', () => { if (activeSetKey) renderActiveSetQuestions(activeSetKey); });
-  $('btn-export-set-json').addEventListener('click', () => {
-    if (!activeSetKey || !setsData[activeSetKey]) return;
-    const qs = Object.values(setsData[activeSetKey].questions || {});
-    const blob = new Blob([JSON.stringify(qs, null, 2)], { type: 'application/json' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = `${activeSetKey}.json`;
-    a.click();
-    toast('Exported set JSON');
-  });
-
-  function renderActiveSetQuestions(key) {
-    const set = setsData[key];
-    if (!set) return;
-    $('active-set-title').textContent = set.name || key;
-    const term = ($('active-set-search').value || '').toLowerCase();
-    const qs = Object.entries(set.questions || {}).filter(([, q]) => !term || String(q.question || '').toLowerCase().includes(term));
-    const box = $('active-set-questions');
-    if (!qs.length) { box.innerHTML = '<p style="color:var(--muted)">No questions found.</p>'; return; }
-    box.innerHTML = qs.map(([qk, q], i) => `
-      <div class="q-item">
-        <div class="q-item-head">
-          <div style="flex:1">
-            <strong>${i + 1}. ${esc(q.question)}</strong>
-            ${q.year ? `<span class="badge b-demo">${esc(q.year)}</span>` : ''}
-            <div style="font-size:.8rem;color:var(--muted);margin-top:4px">
-              Ans: <strong>${['A','B','C','D'][Number(q.correct)] || '?'}</strong> ${q.explanation ? '— ' + esc(q.explanation) : ''}
-            </div>
-          </div>
-          <div style="display:flex;gap:5px">
-            <button type="button" class="btn btn-light btn-sm" data-edit-q="${esc(qk)}"><i class="fas fa-pen"></i></button>
-            <button type="button" class="btn btn-danger btn-sm" data-del-q="${esc(qk)}"><i class="fas fa-trash"></i></button>
-          </div>
-        </div>
-      </div>`).join('');
-  }
-
-  $('active-set-questions').addEventListener('click', e => {
-    const delBtn = e.target.closest('button[data-del-q]');
-    if (delBtn && activeSetKey) {
-      const qk = delBtn.dataset.delQ;
-      askConfirm('Delete Question', 'Remove this question?', () => {
-        db.ref(`${dbPath()}/${activeSetKey}/questions/${qk}`).remove()
-          .then(() => { delete setsData[activeSetKey].questions[qk]; renderActiveSetQuestions(activeSetKey); toast('Deleted'); })
-          .catch(err => toast('Error: ' + err.message));
-      });
-      return;
-    }
-    const editBtn = e.target.closest('button[data-edit-q]');
-    if (editBtn && activeSetKey) {
-      const qk = editBtn.dataset.editQ;
-      const q = setsData[activeSetKey].questions[qk];
-      if (!q) return;
-      $('edit-q-set').value = activeSetKey;
-      $('edit-q-key').value = qk;
-      $('q-set-select').value = activeSetKey;
-      $('q-subject').value = q.subject || '';
-      $('q-year').value = q.year || '';
-      $('q-text').value = q.question || '';
-      (q.options || []).forEach((o, i) => { if ($('q-opt-' + i)) $('q-opt-' + i).value = o; });
-      $('q-correct').value = Number.isInteger(q.correct) && q.correct >= 0 && q.correct <= 3 ? String(q.correct) : '';
-      $('q-exp').value = q.explanation || '';
-      $('q-form-title').textContent = 'Edit MCQ';
-      document.querySelector('[data-panel="panel-add"]').click();
-    }
-  });
-
-  /* ── 3. ADD / EDIT MCQ ── */
-  $('btn-reset-q').addEventListener('click', () => {
-    ['edit-q-set','edit-q-key','q-subject','q-year','q-text','q-opt-0','q-opt-1','q-opt-2','q-opt-3','q-exp'].forEach(id => $(id).value = '');
-    $('q-correct').value = '0';
-    $('q-form-title').textContent = 'Add New MCQ';
-  });
-
-  $('btn-save-q').addEventListener('click', () => {
-    const setKey = $('q-set-select').value;
-    const question = $('q-text').value.trim();
-    const options = [0,1,2,3].map(i => $('q-opt-' + i).value.trim());
-    if (!setKey || !question || options.some(o => !o)) return toast('Fill target set, question, and all 4 options');
-    const correct = Number($('q-correct').value);
-    if (!Number.isInteger(correct) || correct < 0 || correct > 3) return toast('Select a valid correct option (0–3)');
-    const payload = {
-      question, options,
-      correct,
-      explanation: $('q-exp').value.trim(),
-      subject: $('q-subject').value.trim() || (setsData[setKey] && setsData[setKey].subject) || 'Other',
-      year: $('q-year').value.trim()
-    };
-    const editKey = $('edit-q-key').value;
-    const ref = editKey ? db.ref(`${dbPath()}/${setKey}/questions/${editKey}`) : db.ref(`${dbPath()}/${setKey}/questions`).push();
-    ref.set(payload)
-      .then(() => { toast(editKey ? 'MCQ updated' : 'MCQ added'); $('btn-reset-q').click(); loadSets(); })
-      .catch(err => toast('Error: ' + err.message));
-  });
-
-  /* ── 4. BULK IMPORT ── */
-  $('btn-bulk-import').addEventListener('click', () => {
-    const setKey = $('bulk-set-select').value;
-    if (!setKey) return toast('Select a target set');
-    let arr;
-    try { arr = JSON.parse($('bulk-json').value); } catch { return toast('Invalid JSON format'); }
-    if (!Array.isArray(arr) || !arr.length) return toast('Provide a non-empty JSON array');
-    const invalid = arr.map((q, i) => ({ index: i + 1, error: validateQuestion(q) })).filter(x => x.error);
-    if (invalid.length) return toast(`Import stopped: ${invalid.length} invalid row(s). First error: Q${invalid[0].index} — ${invalid[0].error}`);
-    const updates = {};
-    arr.forEach(q => {
-      const k = db.ref(`${dbPath()}/${setKey}/questions`).push().key;
-      updates[k] = {
-        question: q.question.trim(), options: q.options.map(o => o.trim()),
-        correct: q.correct,
-        explanation: String(q.explanation || ''),
-        subject: q.subject || (setsData[setKey] && setsData[setKey].subject) || 'Other',
-        year: q.year ? String(q.year) : ''
-      };
-    });
-    db.ref(`${dbPath()}/${setKey}/questions`).update(updates)
-      .then(() => { $('bulk-json').value = ''; toast(`Imported ${Object.keys(updates).length} validated MCQs`); loadSets(); })
-      .catch(err => toast('Import error: ' + err.message));
-  });
-
-  /* ── 4A. DAILY PYQ CHALLENGE CONFIG & MANUAL/AUTO PUBLISH ── */
-  const todayNST = () => {
-    const parts = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kathmandu', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date());
-    const p = Object.fromEntries(parts.map(x => [x.type, x.value]));
-    return `${p.year}-${p.month}-${p.day}`;
-  };
-  function isValidDateString(value) {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-    const [y, m, d] = value.split('-').map(Number);
-    const dt = new Date(Date.UTC(y, m - 1, d));
-    return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
-  }
-
-  // Realtime Database rules use these timestamps to expose a quiz only during its Nepal calendar day.
-  function nstDayWindow(dateStr) {
-    const [y, m, d] = dateStr.split('-').map(Number);
-    const start = Date.UTC(y, m - 1, d) - (5 * 60 + 45) * 60 * 1000;
-    return { visibleFrom: start, visibleUntil: start + 24 * 60 * 60 * 1000 };
-  }
-
-  let autoPool = [];
-  let autoSchedulePlan = [];
-
-
-  function shuffleArr(arr) {
-    const a = arr.slice();
-    for (let i = a.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [a[i], a[j]] = [a[j], a[i]];
-    }
-    return a;
-  }
-
-  function validateQuestion(q) {
-    if (!q || typeof q !== 'object' || Array.isArray(q)) return 'Question must be an object';
-    if (typeof q.question !== 'string' || !q.question.trim()) return 'Question text is empty';
-    if (!Array.isArray(q.options) || q.options.length !== 4) return 'Every MCQ must contain exactly 4 options';
-    if (q.options.some(o => typeof o !== 'string' || !o.trim())) return 'All 4 options must be non-empty strings';
-    if (!Number.isInteger(q.correct) || q.correct < 0 || q.correct > 3) return 'Correct must be an integer from 0 to 3';
-    return '';
-  }
-
-  function normalizeAutoQuestion(q, fallbackId, fallbackSubject) {
-    if (validateQuestion(q)) return null;
-    return {
-      id: q.id || fallbackId,
-      question: q.question.trim(),
-      options: q.options.map(o => o.trim()),
-      correct: q.correct,
-      explanation: q.explanation ? String(q.explanation) : '',
-      subject: q.subject || fallbackSubject || 'Other',
-      year: q.year ? String(q.year) : ''
-    };
-  }
-
-  function removeDuplicateQuestions(list) {
-    const seen = new Set();
-    return list.filter(q => {
-      const key = String(q.question || '').toLocaleLowerCase().replace(/\s+/g, ' ').trim();
-      if (!key || seen.has(key)) return false;
-      seen.add(key);
-      return true;
-    });
-  }
-
-  $('auto-json-file').addEventListener('change', e => {
-    const file = e.target.files && e.target.files[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = ev => {
-      try {
-        const parsed = JSON.parse(String(ev.target.result || '[]'));
-        const rawList = Array.isArray(parsed) ? parsed : (Array.isArray(parsed.questions) ? parsed.questions : []);
-        const normalized = rawList.map((q, i) => normalizeAutoQuestion(q, `${admModule}_json_${Date.now()}_${i}`, 'Other'));
-        autoPool = removeDuplicateQuestions(normalized.filter(Boolean));
-        const rejected = normalized.length - autoPool.length;
-        autoSchedulePlan = [];
-        $('btn-auto-publish-all').disabled = true;
-        $('auto-preview-box').style.display = 'none';
-        $('auto-pool-info').textContent = `${autoPool.length} questions in pool`;
-        toast(autoPool.length ? `Loaded ${autoPool.length} valid MCQs${rejected ? `; skipped ${rejected} invalid` : ''}` : 'No valid MCQs found. Each needs a question, 4 options, and correct index 0–3.');
-      } catch (err) {
-        toast('Invalid JSON file: ' + err.message);
-      }
-    };
-    reader.readAsText(file);
-  });
-
-  $('btn-auto-load-db').addEventListener('click', () => {
-    const loaded = [];
-    Object.entries(setsData).forEach(([sk, s]) => {
-      Object.entries((s && s.questions) || {}).forEach(([k, q]) => {
-        const norm = normalizeAutoQuestion(q, `${admModule}_${sk}_${k}`, s && s.subject);
-        if (norm) loaded.push(norm);
-      });
-    });
-    if (!loaded.length) return toast('No MCQs loaded from DB yet. Check MCQ Sets tab.');
-    autoPool = removeDuplicateQuestions(loaded);
-    autoSchedulePlan = [];
-    $('btn-auto-publish-all').disabled = true;
-    $('auto-preview-box').style.display = 'none';
-    $('auto-pool-info').textContent = `${autoPool.length} questions in pool`;
-    toast(`Loaded ${autoPool.length} MCQs from ${admModule.toUpperCase()} database`);
-  });
-
-  $('btn-auto-preview').addEventListener('click', () => {
-    if (!autoPool.length) return toast('Upload a JSON file or click Load Pool from DB first');
-    const startDate = todayNST();
-    $('auto-start-date').value = startDate;
-    $('auto-days').value = '1';
-    const perDay = Number($('auto-per-day').value);
-    const minutes = Number($('auto-mins').value);
-    const pos = Number($('auto-pos').value);
-    const neg = Number($('auto-neg').value);
-    if (!Number.isInteger(perDay) || perDay < 1 || perDay > 200) return toast('Questions per day must be 1–200');
-    if (!Number.isInteger(minutes) || minutes < 5 || minutes > 240) return toast('Duration must be 5–240 minutes');
-    if (!Number.isFinite(pos) || pos <= 0) return toast('Positive marks must be greater than 0');
-    if (!Number.isFinite(neg) || neg < 0) return toast('Negative marks cannot be below 0');
-    const days = 1;
-    const mode = $('auto-mode').value;
-
-    let deck = mode === 'sequential' ? autoPool.slice() : shuffleArr(autoPool);
-    let cursor = 0;
-    autoSchedulePlan = [];
-
-    for (let d = 0; d < days; d++) {
-      const date = startDate;
-      let picked = [];
-
-      if (mode === 'random_each') {
-        picked = shuffleArr(autoPool).slice(0, Math.min(perDay, autoPool.length));
-      } else {
-        while (picked.length < perDay && picked.length < autoPool.length) {
-          if (cursor >= deck.length) {
-            deck = mode === 'sequential' ? autoPool.slice() : shuffleArr(autoPool);
-            cursor = 0;
-          }
-          picked.push(deck[cursor++]);
-        }
-      }
-
-      const subjects = {};
-      picked.forEach(q => { subjects[q.subject] = (subjects[q.subject] || 0) + 1; });
-      const topSubj = Object.entries(subjects).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([s, c]) => `${s} (${c})`).join(', ');
-
-      autoSchedulePlan.push({
-        date,
-        questions: picked.map((q, i) => ({ ...q, id: q.id || `${admModule}_auto_${date}_${i}` })),
-        cfg: { count: picked.length, minutes, pos, neg },
-        summary: topSubj || 'Mixed'
-      });
-    }
-
-    const box = $('auto-preview-box');
-    box.style.display = 'block';
-    box.innerHTML = `<div style="font-size:.82rem;font-weight:800;margin-bottom:8px;color:var(--primary)">
-      Today only: ${startDate} (${admModule.toUpperCase()})
-    </div>` + autoSchedulePlan.map(item => `
-      <div class="auto-preview-row">
-        <span><strong>${esc(item.date)}</strong> — ${item.questions.length} MCQs • ${item.cfg.minutes} min</span>
-        <small style="color:var(--muted)">${esc(item.summary)}</small>
-      </div>
-    `).join('');
-
-    $('btn-auto-publish-all').disabled = false;
-    toast(`Today's preview ready: ${autoSchedulePlan[0].questions.length} MCQs`);
-  });
-
-  $('btn-auto-publish-all').addEventListener('click', () => {
-    if (!autoSchedulePlan.length) return toast('Generate today’s preview first');
-    if (autoSchedulePlan.length !== 1 || autoSchedulePlan[0].date !== todayNST()) return toast('Only today’s exam can be published. Generate the preview again.');
-    askConfirm(
-      'Publish Today’s Exam',
-      `Publish today’s ${admModule.toUpperCase()} quiz? The existing quiz for today will be overwritten.`,
-      () => {
-        const updates = {};
-        const now = Date.now();
-        autoSchedulePlan.forEach(item => {
-          updates[`dailyQuizzes/${admModule}/${item.date}`] = {
-            date: item.date,
-            timezone: 'Asia/Kathmandu',
-            releaseTimeNST: '00:00 NST',
-            ...nstDayWindow(item.date),
-            cfg: item.cfg,
-            questions: item.questions,
-            publishedAt: now,
-            autoScheduled: true
-          };
-          updates[`dailyIndex/${admModule}/${item.date}`] = item.questions.length;
-          updates[`dailyConfig/${admModule}/activeDate`] = item.date;
-        });
-
-        db.ref().update(updates)
-          .then(() => {
-            toast(`Published today’s exam (${autoSchedulePlan[0].questions.length} MCQs)`);
-            loadDailyAdmin();
-          })
-          .catch(err => toast('Publish error: ' + err.message));
-      }
-    );
-  });
-
-  $('btn-auto-clear').addEventListener('click', () => {
-    autoPool = [];
-    autoSchedulePlan = [];
-    $('auto-json-file').value = '';
-    $('auto-pool-info').textContent = '0 questions in pool';
-    $('auto-preview-box').style.display = 'none';
-    $('auto-preview-box').innerHTML = '';
-    $('btn-auto-publish-all').disabled = true;
-    toast('Auto publisher cleared');
-  });
-
-  function loadDailyAdmin() {
-    const today = todayNST();
-    if ($('daily-pub-date')) {
-      $('daily-pub-date').value = today;
-      $('daily-pub-date').disabled = true;
-      $('daily-pub-date').min = today;
-      $('daily-pub-date').max = today;
-    }
-    if ($('auto-start-date')) {
-      $('auto-start-date').value = today;
-      $('auto-start-date').disabled = true;
-      $('auto-start-date').min = today;
-      $('auto-start-date').max = today;
-    }
-    if ($('auto-days')) {
-      $('auto-days').value = '1';
-      $('auto-days').min = '1';
-      $('auto-days').max = '1';
-      $('auto-days').disabled = true;
-    }
-
-    db.ref('dailyConfig/' + admModule).once('value').then(snap => {
-      const cfg = snap.val() || {};
-      $('daily-count').value = cfg.count ?? 50;
-      $('daily-mins').value = cfg.minutes ?? 60;
-      $('daily-pos').value = cfg.pos ?? 1;
-      $('daily-neg').value = cfg.neg ?? 0;
-      $('auto-per-day').value = cfg.count ?? 50;
-      $('auto-mins').value = cfg.minutes ?? 60;
-      $('auto-pos').value = cfg.pos ?? 1;
-      $('auto-neg').value = cfg.neg ?? 0;
-    }).catch(() => {});
-
-    db.ref(`dailyQuizzes/${admModule}/${today}`).once('value').then(snap => {
-      const quiz = snap.val();
-      if (!quiz || !Array.isArray(quiz.questions)) {
-        $('daily-index-list').innerHTML = `<p style="color:var(--muted)">No exam published for today (${esc(today)}). Past and future quizzes are hidden from this daily view.</p>`;
-        return;
-      }
-      const count = quiz.questions.length;
-      const published = quiz.publishedAt ? new Date(quiz.publishedAt).toLocaleString('en-GB', { timeZone: 'Asia/Kathmandu' }) + ' NST' : '—';
-      $('daily-index-list').innerHTML = `
-        <div class="q-item">
-          <div class="q-item-head">
-            <div><strong>Today: ${esc(today)}</strong><br><small style="color:var(--muted)">${count} questions • ${esc(quiz.cfg && quiz.cfg.minutes || 60)} minutes • Published: ${esc(published)}</small></div>
-            <button type="button" class="btn btn-danger btn-sm" data-daily-del="${esc(today)}" title="Delete today's exam"><i class="fas fa-trash"></i> Delete Today</button>
-          </div>
-        </div>`;
-    }).catch(err => toast('Today’s quiz load error: ' + err.message));
-  }
-
-  $('btn-refresh-daily').addEventListener('click', loadDailyAdmin);
-  $('btn-save-daily-cfg').addEventListener('click', () => {
-    const count = Number($('daily-count').value);
-    const minutes = Number($('daily-mins').value);
-    const pos = Number($('daily-pos').value);
-    const neg = Number($('daily-neg').value);
-    if (!Number.isInteger(count) || count < 5 || count > 200) return toast('Daily question count must be 5–200');
-    if (!Number.isInteger(minutes) || minutes < 5 || minutes > 240) return toast('Duration must be 5–240 minutes');
-    if (!Number.isFinite(pos) || pos <= 0) return toast('Positive marks must be greater than 0');
-    if (!Number.isFinite(neg) || neg < 0) return toast('Negative marks cannot be below 0');
-    const cfg = { count, minutes, pos, neg, updatedAt: Date.now() };
-    db.ref('dailyConfig/' + admModule).update(cfg)
-      .then(() => toast('Daily PYQ config saved for ' + admModule.toUpperCase()))
-      .catch(err => toast('Error: ' + err.message));
-  });
-
-  $('btn-daily-autopick').addEventListener('click', () => {
-    const count = Math.max(5, Number($('daily-count').value) || 50);
-    const pool = [];
-    Object.entries(setsData).forEach(([sk, s]) => {
-      Object.entries((s && s.questions) || {}).forEach(([k, q]) => {
-        if (validateQuestion(q)) return;
-        pool.push({
-          id: `${admModule}_${sk}_${k}`,
-          question: q.question,
-          options: q.options,
-          correct: q.correct,
-          explanation: q.explanation || '',
-          subject: q.subject || (s && s.subject) || 'Other',
-          year: q.year ? String(q.year) : ''
-        });
-      });
-    });
-    if (!pool.length) return toast('No MCQs loaded yet. Click MCQ Sets to verify.');
-    pool.sort(() => Math.random() - 0.5);
-    const picked = pool.slice(0, Math.min(count, pool.length));
-    $('daily-pub-json').value = JSON.stringify(picked, null, 2);
-    toast(`Picked ${picked.length} random MCQs from DB!`);
-  });
-
-  $('btn-daily-publish').addEventListener('click', () => {
-    const date = todayNST();
-    $('daily-pub-date').value = date;
-    if (!isValidDateString(date)) return toast('Invalid Nepal date. Refresh and try again.');
-    let arr;
-    try { arr = JSON.parse($('daily-pub-json').value); } catch { return toast('Invalid JSON array'); }
-    if (!Array.isArray(arr) || !arr.length) return toast('Add questions or click Auto-Pick Random first');
-    if (arr.length > 200) return toast('A daily exam cannot contain more than 200 questions');
-
-    const invalid = arr.map((q, i) => ({ index: i + 1, error: validateQuestion(q) })).filter(x => x.error);
-    if (invalid.length) return toast(`Publish stopped: Q${invalid[0].index} — ${invalid[0].error}`);
-    const questions = arr.map((q, i) => ({
-      id: q.id || `${admModule}_custom_${date}_${i}`,
-      question: q.question.trim(),
-      options: q.options.map(o => o.trim()),
-      correct: q.correct,
-      explanation: String(q.explanation || ''),
-      subject: q.subject || 'Other',
-      year: q.year ? String(q.year) : ''
-    }));
-    const minutes = Number($('daily-mins').value);
-    const pos = Number($('daily-pos').value);
-    const neg = Number($('daily-neg').value);
-    if (!Number.isInteger(minutes) || minutes < 5 || minutes > 240) return toast('Duration must be 5–240 minutes');
-    if (!Number.isFinite(pos) || pos <= 0) return toast('Positive marks must be greater than 0');
-    if (!Number.isFinite(neg) || neg < 0) return toast('Negative marks cannot be below 0');
-    const cfg = { count: questions.length, minutes, pos, neg };
-    const payload = { date, timezone: 'Asia/Kathmandu', releaseTimeNST: '00:00 NST', ...nstDayWindow(date), cfg, questions, publishedAt: Date.now() };
-    const updates = {
-      [`dailyQuizzes/${admModule}/${date}`]: payload,
-      [`dailyIndex/${admModule}/${date}`]: questions.length,
-      [`dailyConfig/${admModule}/activeDate`]: date
-    };
-    db.ref().update(updates)
-      .then(() => { toast(`Published Daily Quiz for ${date} (${questions.length} MCQs)`); loadDailyAdmin(); })
-      .catch(err => toast('Publish error: ' + err.message));
-  });
-
-  $('daily-index-list').addEventListener('click', e => {
-    const btn = e.target.closest('button[data-daily-del]');
-    if (!btn) return;
-    const d = btn.dataset.dailyDel;
-    askConfirm('Delete Daily Quiz', `Remove published Daily PYQ for ${d}? It will regenerate on next load.`, () => {
-      Promise.all([
-        db.ref(`dailyQuizzes/${admModule}/${d}`).remove(),
-        db.ref(`dailyIndex/${admModule}/${d}`).remove()
-      ]).then(() => { toast('Daily quiz deleted'); loadDailyAdmin(); })
-        .catch(err => toast('Error: ' + err.message));
-    });
-  });
-
-  /* ── 4B. TEST SCHEDULER ADMIN ── */
-  function loadSchedulesAdmin() {
-    db.ref('examSchedules').once('value').then(snap => {
-      const data = snap.val() || {};
-      const entries = Object.entries(data);
-      $('schedules-admin-list').innerHTML = entries.length ? entries.map(([id, s]) => `
-        <div class="q-item">
-          <div class="q-item-head">
-            <div><strong>${esc(s.title)}</strong> <span class="badge b-blue">${esc(s.status || 'Scheduled')}</span><br><small style="color:var(--muted)">${esc(s.description || '')} • ${esc(s.durationMins || 60)} min</small></div>
-            <button type="button" class="btn btn-danger btn-sm" data-sch-del="${esc(id)}"><i class="fas fa-trash"></i></button>
-          </div>
-        </div>`).join('') : '<p style="color:var(--muted)">No schedules published.</p>';
-    }).catch(() => {});
-  }
-
-  $('btn-add-schedule').addEventListener('click', () => {
-    const title = $('sch-title').value.trim();
-    if (!title) return toast('Enter schedule title');
-    db.ref('examSchedules').push({
-      title,
-      durationMins: Number($('sch-mins').value) || 120,
-      status: $('sch-status').value.trim() || 'Scheduled',
-      description: $('sch-desc').value.trim(),
-      createdAt: Date.now()
-    }).then(() => { $('sch-title').value = ''; $('sch-desc').value = ''; toast('Schedule published'); loadSchedulesAdmin(); })
-      .catch(err => toast('Error: ' + err.message));
-  });
-
-  $('schedules-admin-list').addEventListener('click', e => {
-    const btn = e.target.closest('button[data-sch-del]');
-    if (!btn) return;
-    db.ref(`examSchedules/${btn.dataset.schDel}`).remove()
-      .then(() => { toast('Schedule removed'); loadSchedulesAdmin(); })
-      .catch(err => toast('Error: ' + err.message));
-  });
-
-  /* ── 5. FLAGS ── */
-  function loadFlags() {
-    db.ref('flags').once('value').then(snap => {
-      const entries = Object.entries(snap.val() || {});
-      $('flags-list').innerHTML = entries.length ? entries.map(([id, f]) => `
-        <div class="q-item">
-          <div class="q-item-head">
-            <div><strong>${esc(f.reason || 'Flagged MCQ')}</strong><br><small style="color:var(--muted)">${esc(f.question || id)}</small></div>
-            <button type="button" class="btn btn-danger btn-sm" data-flag-del="${esc(id)}">Resolve</button>
-          </div>
-        </div>`).join('') : '<p style="color:var(--muted)">No reported flags.</p>';
-    }).catch(() => {});
-  }
-  $('btn-refresh-flags').addEventListener('click', loadFlags);
-  $('flags-list').addEventListener('click', e => {
-    const btn = e.target.closest('button[data-flag-del]');
-    if (!btn) return;
-    db.ref(`flags/${btn.dataset.flagDel}`).remove()
-      .then(() => { toast('Flag resolved'); loadFlags(); });
-  });
-
-  /* ── 6. COPY RULES ── */
-  $('btn-copy-rules').addEventListener('click', () => {
-    const ta = document.createElement('textarea');
-    ta.value = $('rules-pre').textContent;
-    document.body.appendChild(ta);
-    ta.select();
-    document.execCommand('copy');
-    ta.remove();
-    toast('Firebase rules copied to clipboard!');
-  });
-</script>
-</body>
-</html>
-nmcle1-updated.html
-Displaying nmcle1-updated.html.
+/* Flags */
+async function loadFlags(){flags=(await db.ref('flags').once('value')).val()||{};renderFlags()}
+function renderFlags(){const f=$('fl-f').value;
+ const rows=Object.entries(flags).map(([id,v])=>({id,...v,n:Object.keys(v.reporters||{}).length,st:v.status||'open'})).filter(r=>f==='all'||r.st===f).sort((a,b)=>b.n-a.n);
+ $('fl-cnt').textContent=rows.length+' flagged';
+ $('fl-list').innerHTML=rows.map(r=>`<div class="card"><div class="mu">${esc(r.subject||'')} · ${esc(r.setName||r.setKey||'')} · Q#${esc(r.qKey)} · 🚩 ${r.n} · ${esc(r.st)}</div><p style="margin:6px 0">${esc(r.question||r.message||'')}</p>
+ <div class="bar"><button class="btn" data-a="fo" data-id="${esc(r.id)}">✏ Open in editor</button><button class="btn g" data-a="ft" data-id="${esc(r.id)}">${r.st==='open'?'Mark resolved':'Reopen'}</button><button class="btn d" data-a="fd" data-id="${esc(r.id)}">🗑</button></div></div>`).join('')||'<p class="mu">No flagged questions.</p>'}
+$('fl-f').onchange=renderFlags;
+$('fl-list').onclick=async e=>{const b=e.target.closest('button[data-a]');if(!b)return;const id=b.dataset.id,r=flags[id];
+ if(b.dataset.a==='fo'){if(!sets[r.setKey])await loadSets();sets[r.setKey]?openEd(r.setKey,r.qKey):toast('Set no longer exists','er')}
+ else if(b.dataset.a==='ft'){await db.ref('flags/'+id).update({status:(r.status||'open')==='open'?'resolved':'open',resolvedAt:Date.now()});loadFlags()}
+ else if(b.dataset.a==='fd'&&confirm('Delete this flag?')){await db.ref('flags/'+id).remove();loadFlags()}};
+</script></body></html>
