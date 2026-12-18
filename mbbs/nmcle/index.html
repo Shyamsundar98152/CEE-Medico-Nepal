@@ -452,6 +452,15 @@
             <small id="menu-user-email">—</small>
           </div>
           <button type="button" class="user-menu-item" id="btn-privacy-toggle"><i class="fas fa-user-secret"></i> Toggle Leaderboard Privacy</button>
+          <div style="padding:6px 10px">
+            <label for="menu-course-select" style="display:block;font-size:.7rem;font-weight:800;color:var(--text-muted);text-transform:uppercase;margin-bottom:4px">Selected Course</label>
+            <select id="menu-course-select" class="input" style="min-height:34px;padding:6px 8px;font-size:.8rem">
+              <option value="nmcle">NMCLE</option>
+              <option value="pgcee">PGCEE</option>
+              <option value="nursing">Nursing License</option>
+            </select>
+          </div>
+          <button type="button" class="user-menu-item danger" id="btn-delete-account"><i class="fas fa-trash-can"></i> Delete Account &amp; Data</button>
           <button type="button" class="user-menu-item danger" id="btn-user-signout"><i class="fas fa-sign-out-alt"></i> Sign Out</button>
         </div>
       </div>
@@ -1146,7 +1155,7 @@
     const uid = currentUser.uid;
     await cacheSet('user_' + uid, {
       uid, bookmarks, personalNotes, revisionQuestions, attemptedQuestions,
-      examResults, privacyAnon, userAccess, savedAt: Date.now()
+      examResults, privacyAnon, userAccess, selectedCourse: activeModule, savedAt: Date.now()
     });
   }
 
@@ -1162,6 +1171,8 @@
     examResults = Array.isArray(snap.examResults) ? snap.examResults : [];
     privacyAnon = !!snap.privacyAnon;
     if (snap.userAccess) userAccess = snap.userAccess;
+    const cachedCourse = normalizeCourse(snap.selectedCourse) || normalizeCourse(lsGet('ceemed_course_' + uid));
+    if (cachedCourse) syncCourseUI(cachedCourse);
     return true;
   }
 
@@ -1378,24 +1389,51 @@
   $('dash-theme-select').onchange = e => applyPalette(e.target.value);
   applyPalette(lsGet('nmcle_palette') || 'Default colours');
 
-  /* ── MODULE SWITCHER ── */
-  document.querySelectorAll('.mod-btn').forEach(btn => {
-    btn.onclick = async () => {
-      document.querySelectorAll('.mod-btn').forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
-      activeModule = btn.dataset.mod;
-      document.querySelectorAll('.mod-btn').forEach(b => b.classList.toggle('active', b.dataset.mod === activeModule));
-      activeSubject = 'All';
-      $('module-subtitle').textContent = MODULE_LABEL[activeModule] || MODULE_LABEL.nmcle;
-      $('mock-mod-lbl').textContent = activeModule === 'nursing' ? 'NURSING' : activeModule.toUpperCase();
-      $('mock-neg').value = activeModule === 'pgcee' ? '0.25' : '0';
-      if (currentUser) {
+  /* ── COURSE PERSISTENCE & SWITCHER ── */
+  const VALID_COURSES = ['nmcle', 'pgcee', 'nursing'];
+  const normalizeCourse = c => VALID_COURSES.includes(String(c || '').toLowerCase()) ? String(c).toLowerCase() : null;
+
+  function syncCourseUI(course) {
+    const mod = normalizeCourse(course) || 'nmcle';
+    activeModule = mod;
+    document.querySelectorAll('.mod-btn').forEach(b => b.classList.toggle('active', b.dataset.mod === mod));
+    $('module-subtitle').textContent = MODULE_LABEL[mod] || MODULE_LABEL.nmcle;
+    $('mock-mod-lbl').textContent = mod === 'nursing' ? 'NURSING' : mod.toUpperCase();
+    $('mock-neg').value = mod === 'pgcee' ? '0.25' : '0';
+    const sel = $('menu-course-select');
+    if (sel) sel.value = mod;
+  }
+
+  async function setSelectedCourse(course, opts) {
+    const options = Object.assign({ persistRemote: true, reloadData: true }, opts || {});
+    const mod = normalizeCourse(course);
+    if (!mod) return;
+    activeSubject = 'All';
+    syncCourseUI(mod);
+    if (currentUser) {
+      lsSet(`ceemed_course_${currentUser.uid}`, mod);
+      await persistUserSnapshot();
+      if (options.persistRemote && navigator.onLine) {
+        await offlineAwareWrite(`users/${currentUser.uid}/profile/selectedCourse`, mod, 'set');
+      }
+      if (options.reloadData) {
         checkSavedMock();
         await loadSyllabusWithCache(false);
         loadDaily();
       }
-    };
+    }
+  }
+
+  document.querySelectorAll('.mod-btn').forEach(btn => {
+    btn.onclick = () => setSelectedCourse(btn.dataset.mod, { persistRemote: true, reloadData: true });
   });
+  const menuCourseSelect = $('menu-course-select');
+  if (menuCourseSelect) {
+    menuCourseSelect.onchange = e => {
+      setSelectedCourse(e.target.value, { persistRemote: true, reloadData: true });
+      $('user-menu-dropdown').classList.remove('open');
+    };
+  }
 
   /* ── VIEW SWITCHER ── */
   window.switchView = name => {
@@ -1598,6 +1636,42 @@
     }
   };
 
+  $('btn-delete-account').onclick = async () => {
+    if (!currentUser) return;
+    const ok = confirm(
+      'Delete your account data (bookmarks, notes, exam history, selected course, and leaderboard entries)? This cannot be undone.'
+    );
+    if (!ok) return;
+    const uid = currentUser.uid;
+    try {
+      if (navigator.onLine) {
+        const lbSnap = await db.ref('leaderboard').orderByChild('uid').equalTo(uid).once('value');
+        const lbUpdates = {};
+        lbSnap.forEach(child => { lbUpdates[child.key] = null; });
+        if (Object.keys(lbUpdates).length) {
+          await db.ref('leaderboard').update(lbUpdates);
+        }
+        await db.ref(`users/${uid}`).remove();
+      }
+      lsDel(`ceemed_course_${uid}`);
+      lsDel('ceemed_saved_mock_nmcle');
+      lsDel('ceemed_saved_mock_pgcee');
+      lsDel('ceemed_saved_mock_nursing');
+      await cacheDel('user_' + uid);
+      await cacheDel('access_' + uid);
+      try {
+        await currentUser.delete();
+      } catch (authDelErr) {
+        await auth.signOut();
+        toast('Account data deleted. Sign out completed (re-login to remove Auth profile).', 'info');
+        return;
+      }
+      toast('Account and data deleted.', 'success');
+    } catch (err) {
+      toast('Could not delete account: ' + authErrorMessage(err), 'error');
+    }
+  };
+
   async function checkAccess(user) {
     const now = serverNow();
     let access = null;
@@ -1620,11 +1694,20 @@
           access = { ...access, status: 'approved' };
         }
 
+        const profileSnap = await db.ref(`users/${user.uid}/profile`).once('value');
+        const profileVal = profileSnap.val() || {};
+        const savedCourse =
+          normalizeCourse(profileVal.selectedCourse) ||
+          normalizeCourse(lsGet(`ceemed_course_${user.uid}`)) ||
+          'nmcle';
         await db.ref(`users/${user.uid}/profile`).update({
           name: user.displayName || 'Student',
           email: user.email || '',
-          photoURL: user.photoURL || ''
+          photoURL: user.photoURL || '',
+          selectedCourse: savedCourse
         });
+        syncCourseUI(savedCourse);
+        lsSet(`ceemed_course_${user.uid}`, savedCourse);
 
         if (!access) {
           const expires = now + ONE_DAY_MS;
