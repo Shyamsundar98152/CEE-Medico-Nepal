@@ -265,7 +265,7 @@
     <div class="nav-panel" id="panel-daily">
       <div class="card">
         <h3 style="margin-bottom:8px"><i class="fas fa-sun"></i> Daily PYQ Challenge Settings (<span id="daily-mod-lbl">NMCLE</span>)</h3>
-        <p style="font-size:.84rem;color:var(--muted);margin-bottom:14px">Configure the shared Daily PYQ Challenge synced at 00:00 NST for all students.</p>
+        <p style="font-size:.84rem;color:var(--muted);margin-bottom:14px">Configure today’s shared Daily PYQ Challenge (Nepal Time, Asia/Kathmandu). Only today’s exam is shown in this panel.</p>
         <div class="grid-3">
           <div class="form-group"><label for="daily-count">Questions per Day</label><input type="number" id="daily-count" class="input" value="50" min="5" max="200"></div>
           <div class="form-group"><label for="daily-mins">Duration (Minutes)</label><input type="number" id="daily-mins" class="input" value="60" min="5" max="240"></div>
@@ -282,9 +282,9 @@
 
       <!-- AUTO DAILY SCHEDULE & RANDOM QUIZ JSON PUBLISHER -->
       <div class="card">
-        <h3 style="margin-bottom:8px"><i class="fas fa-wand-magic-sparkles"></i> Auto Daily Schedule &amp; Random Quiz JSON Publisher</h3>
+        <h3 style="margin-bottom:8px"><i class="fas fa-wand-magic-sparkles"></i> Today’s Auto-Random Quiz Publisher</h3>
         <p style="font-size:.84rem;color:var(--muted);margin-bottom:14px">
-          Upload a <code>.json</code> file once (or load all MCQs from your database), choose a start date and number of days, preview the schedule, and publish all days to Firebase in a single click.
+          Upload a <code>.json</code> file or load MCQs from your database, generate one random quiz for today, preview it, and publish today’s exam only. Past and future dates cannot be published from this panel.
         </p>
 
         <div class="file-drop">
@@ -295,11 +295,11 @@
 
         <div class="grid-4">
           <div class="form-group">
-            <label for="auto-start-date">Start Date (NST)</label>
+            <label for="auto-start-date">Today’s Date (NST)</label>
             <input type="date" id="auto-start-date" class="input">
           </div>
           <div class="form-group">
-            <label for="auto-days">Number of Days</label>
+            <label for="auto-days">Days (fixed to 1)</label>
             <input type="number" id="auto-days" class="input" value="7" min="1" max="365">
           </div>
           <div class="form-group">
@@ -333,7 +333,7 @@
 
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
           <button type="button" class="btn btn-warning" id="btn-auto-preview"><i class="fas fa-eye"></i> Generate &amp; Preview Schedule</button>
-          <button type="button" class="btn btn-success" id="btn-auto-publish-all" disabled><i class="fas fa-cloud-upload-alt"></i> Publish All Scheduled Days</button>
+          <button type="button" class="btn btn-success" id="btn-auto-publish-all" disabled><i class="fas fa-cloud-upload-alt"></i> Publish Today’s Exam</button>
           <button type="button" class="btn btn-light" id="btn-auto-clear"><i class="fas fa-eraser"></i> Clear</button>
         </div>
 
@@ -343,10 +343,10 @@
       <div class="card">
         <h3 style="margin-bottom:8px"><i class="fas fa-paper-plane"></i> Publish Daily Quiz Questions (Manual or Auto-Random)</h3>
         <p style="font-size:.84rem;color:var(--muted);margin-bottom:14px">
-          Pick a date to manually publish questions, or click <strong>Auto-Pick Random from DB</strong>. If you forget to publish for a day, the Student Dashboard automatically loads a random set from the database.
+          Publish questions for today only, or click <strong>Auto-Pick Random from DB</strong>. Past and future dates are not accepted.
         </p>
         <div class="grid-2">
-          <div class="form-group"><label for="daily-pub-date">Quiz Date (NST)</label><input type="date" id="daily-pub-date" class="input"></div>
+          <div class="form-group"><label for="daily-pub-date">Today’s Quiz Date (NST)</label><input type="date" id="daily-pub-date" class="input"></div>
           <div class="form-group" style="display:flex;align-items:flex-end;gap:8px;flex-wrap:wrap">
             <button type="button" class="btn btn-warning" id="btn-daily-autopick"><i class="fas fa-shuffle"></i> Auto-Pick Random from DB</button>
             <button type="button" class="btn btn-success" id="btn-daily-publish"><i class="fas fa-cloud-upload-alt"></i> Publish Daily Quiz</button>
@@ -359,7 +359,7 @@
       </div>
 
       <div class="card">
-        <h3 style="margin-bottom:12px"><i class="fas fa-calendar-day"></i> Published Daily Quizzes</h3>
+        <h3 style="margin-bottom:12px"><i class="fas fa-calendar-day"></i> Today’s Published Exam Only</h3>
         <div id="daily-index-list"><p style="color:var(--muted)">Loading daily quizzes…</p></div>
       </div>
     </div>
@@ -400,7 +400,7 @@
           <h3><i class="fas fa-shield-alt"></i> Recommended Firebase Realtime Database Rules</h3>
           <button type="button" class="btn btn-primary btn-sm" id="btn-copy-rules"><i class="fas fa-copy"></i> Copy Rules</button>
         </div>
-        <p style="margin:0 0 12px;padding:10px 12px;border-left:4px solid #d97706;background:#fffbeb;color:#92400e;border-radius:6px;font-size:.86rem"><strong>Important:</strong> After copying, publish these rules in Firebase Console → Realtime Database → Rules. The access rule is admin-write-only; create demo access records through a trusted backend (for example, a Cloud Function), not directly from student-side JavaScript. These rules do not delete Firebase Authentication accounts when a user record is removed.</p>
+        <p style="margin:0 0 12px;padding:10px 12px;border-left:4px solid #d97706;background:#fffbeb;color:#92400e;border-radius:6px;font-size:.86rem"><strong>Important:</strong> After copying, publish these rules in Firebase Console → Realtime Database → Rules. MCQ bank writes and subscription/access changes are admin-only. Student demo-access creation must use a trusted backend (for example, a Cloud Function). Daily quiz records are readable by students only during the Nepal calendar day stored in visibleFrom/visibleUntil. The student-facing page must request dailyQuizzes/{module}/{todayNST} and dailyIndex/{module}/{todayNST}, not either whole node. Republish today’s quiz once after applying these rules so it receives the visibility timestamps. Deleting a user database record does not delete their Firebase Authentication account.</p>
         <pre id="rules-pre" style="background:#1b2d45;color:#a8e6c8;padding:16px;border-radius:8px;overflow:auto;font-size:.82rem">{
   "rules": {
     ".read": false,
@@ -418,17 +418,17 @@
       ".write": "auth != null && auth.token.email == 'avik96045@gmail.com' && auth.token.email_verified == true"
     },
     "dailyQuizzes": {
-      ".read": "auth != null",
       "$mod": {
         "$date": {
+          ".read": "auth != null && ((auth.token.email == 'avik96045@gmail.com' && auth.token.email_verified == true) || (data.child('visibleFrom').isNumber() && data.child('visibleUntil').isNumber() && data.child('visibleFrom').val() <= now && data.child('visibleUntil').val() > now))",
           ".write": "auth != null && auth.token.email == 'avik96045@gmail.com' && auth.token.email_verified == true"
         }
       }
     },
     "dailyIndex": {
-      ".read": "auth != null",
       "$mod": {
         "$date": {
+          ".read": "auth != null && ((auth.token.email == 'avik96045@gmail.com' && auth.token.email_verified == true) || (root.child('dailyQuizzes').child($mod).child($date).child('visibleFrom').isNumber() && root.child('dailyQuizzes').child($mod).child($date).child('visibleUntil').isNumber() && root.child('dailyQuizzes').child($mod).child($date).child('visibleFrom').val() <= now && root.child('dailyQuizzes').child($mod).child($date).child('visibleUntil').val() > now))",
           ".write": "auth != null && auth.token.email == 'avik96045@gmail.com' && auth.token.email_verified == true"
         }
       }
@@ -448,14 +448,15 @@
     "leaderboard": {
       ".read": "auth != null",
       "$entryId": {
-        ".write": "auth != null && (( !data.exists() && newData.child('uid').val() == auth.uid ) || (auth.token.email == 'avik96045@gmail.com' && auth.token.email_verified == true))",
-        ".validate": "!newData.exists() || (newData.hasChildren(['uid','module','marks','maxMarks','submittedAt']) && newData.child('uid').isString() && newData.child('uid').val() == auth.uid || (auth.token.email == 'avik96045@gmail.com' && auth.token.email_verified == true))"
+        ".write": "auth != null && ((!data.exists() && newData.child('uid').val() == auth.uid) || (auth.token.email == 'avik96045@gmail.com' && auth.token.email_verified == true))",
+        ".validate": "!newData.exists() || (newData.hasChildren(['uid','module','marks','maxMarks','submittedAt']) && newData.child('uid').isString() && newData.child('module').isString() && newData.child('marks').isNumber() && newData.child('maxMarks').isNumber() && newData.child('maxMarks').val() > 0 && newData.child('submittedAt').isNumber() && (newData.child('uid').val() == auth.uid || (auth.token.email == 'avik96045@gmail.com' && auth.token.email_verified == true)))"
       }
     },
     "flags": {
       ".read": "auth != null && auth.token.email == 'avik96045@gmail.com' && auth.token.email_verified == true",
       "$id": {
-        ".write": "auth != null && (( !data.exists() && newData.child('uid').val() == auth.uid ) || (auth.token.email == 'avik96045@gmail.com' && auth.token.email_verified == true))"
+        ".write": "auth != null && ((!data.exists() && newData.child('uid').val() == auth.uid) || (auth.token.email == 'avik96045@gmail.com' && auth.token.email_verified == true))",
+        ".validate": "!newData.exists() || (newData.hasChild('uid') && newData.child('uid').isString() && (newData.child('uid').val() == auth.uid || (auth.token.email == 'avik96045@gmail.com' && auth.token.email_verified == true)))"
       }
     },
     "users": {
@@ -883,7 +884,7 @@
       $('q-year').value = q.year || '';
       $('q-text').value = q.question || '';
       (q.options || []).forEach((o, i) => { if ($('q-opt-' + i)) $('q-opt-' + i).value = o; });
-      $('q-correct').value = String(Number(q.correct) || 0);
+      $('q-correct').value = Number.isInteger(q.correct) && q.correct >= 0 && q.correct <= 3 ? String(q.correct) : '';
       $('q-exp').value = q.explanation || '';
       $('q-form-title').textContent = 'Edit MCQ';
       document.querySelector('[data-panel="panel-add"]').click();
@@ -944,7 +945,11 @@
   });
 
   /* ── 4A. DAILY PYQ CHALLENGE CONFIG & MANUAL/AUTO PUBLISH ── */
-  const todayNST = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kathmandu' }).format(new Date());
+  const todayNST = () => {
+    const parts = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kathmandu', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date());
+    const p = Object.fromEntries(parts.map(x => [x.type, x.value]));
+    return `${p.year}-${p.month}-${p.day}`;
+  };
   function isValidDateString(value) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
     const [y, m, d] = value.split('-').map(Number);
@@ -952,14 +957,16 @@
     return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
   }
 
+  // Realtime Database rules use these timestamps to expose a quiz only during its Nepal calendar day.
+  function nstDayWindow(dateStr) {
+    const [y, m, d] = dateStr.split('-').map(Number);
+    const start = Date.UTC(y, m - 1, d) - (5 * 60 + 45) * 60 * 1000;
+    return { visibleFrom: start, visibleUntil: start + 24 * 60 * 60 * 1000 };
+  }
+
   let autoPool = [];
   let autoSchedulePlan = [];
 
-  function addDaysToDateStr(dateStr, offsetDays) {
-    const [y, m, d] = dateStr.split('-').map(Number);
-    const dt = new Date(Date.UTC(y, m - 1, d + offsetDays));
-    return dt.toISOString().slice(0, 10);
-  }
 
   function shuffleArr(arr) {
     const a = arr.slice();
@@ -992,6 +999,16 @@
     };
   }
 
+  function removeDuplicateQuestions(list) {
+    const seen = new Set();
+    return list.filter(q => {
+      const key = String(q.question || '').toLocaleLowerCase().replace(/\s+/g, ' ').trim();
+      if (!key || seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  }
+
   $('auto-json-file').addEventListener('change', e => {
     const file = e.target.files && e.target.files[0];
     if (!file) return;
@@ -1001,7 +1018,7 @@
         const parsed = JSON.parse(String(ev.target.result || '[]'));
         const rawList = Array.isArray(parsed) ? parsed : (Array.isArray(parsed.questions) ? parsed.questions : []);
         const normalized = rawList.map((q, i) => normalizeAutoQuestion(q, `${admModule}_json_${Date.now()}_${i}`, 'Other'));
-        autoPool = normalized.filter(Boolean);
+        autoPool = removeDuplicateQuestions(normalized.filter(Boolean));
         const rejected = normalized.length - autoPool.length;
         autoSchedulePlan = [];
         $('btn-auto-publish-all').disabled = true;
@@ -1024,7 +1041,7 @@
       });
     });
     if (!loaded.length) return toast('No MCQs loaded from DB yet. Check MCQ Sets tab.');
-    autoPool = loaded;
+    autoPool = removeDuplicateQuestions(loaded);
     autoSchedulePlan = [];
     $('btn-auto-publish-all').disabled = true;
     $('auto-preview-box').style.display = 'none';
@@ -1034,13 +1051,18 @@
 
   $('btn-auto-preview').addEventListener('click', () => {
     if (!autoPool.length) return toast('Upload a JSON file or click Load Pool from DB first');
-    const startDate = $('auto-start-date').value || todayNST();
-    if (!isValidDateString(startDate)) return toast('Choose a valid start date');
-    const days = Math.min(365, Math.max(1, Number($('auto-days').value) || 7));
-    const perDay = Math.min(200, Math.max(1, Number($('auto-per-day').value) || 50));
-    const minutes = Math.min(240, Math.max(5, Number($('auto-mins').value) || 60));
-    const pos = Number($('auto-pos').value) || 1;
-    const neg = Number($('auto-neg').value) || 0;
+    const startDate = todayNST();
+    $('auto-start-date').value = startDate;
+    $('auto-days').value = '1';
+    const perDay = Number($('auto-per-day').value);
+    const minutes = Number($('auto-mins').value);
+    const pos = Number($('auto-pos').value);
+    const neg = Number($('auto-neg').value);
+    if (!Number.isInteger(perDay) || perDay < 1 || perDay > 200) return toast('Questions per day must be 1–200');
+    if (!Number.isInteger(minutes) || minutes < 5 || minutes > 240) return toast('Duration must be 5–240 minutes');
+    if (!Number.isFinite(pos) || pos <= 0) return toast('Positive marks must be greater than 0');
+    if (!Number.isFinite(neg) || neg < 0) return toast('Negative marks cannot be below 0');
+    const days = 1;
     const mode = $('auto-mode').value;
 
     let deck = mode === 'sequential' ? autoPool.slice() : shuffleArr(autoPool);
@@ -1048,7 +1070,7 @@
     autoSchedulePlan = [];
 
     for (let d = 0; d < days; d++) {
-      const date = addDaysToDateStr(startDate, d);
+      const date = startDate;
       let picked = [];
 
       if (mode === 'random_each') {
@@ -1078,7 +1100,7 @@
     const box = $('auto-preview-box');
     box.style.display = 'block';
     box.innerHTML = `<div style="font-size:.82rem;font-weight:800;margin-bottom:8px;color:var(--primary)">
-      Preview: ${autoSchedulePlan.length} Day(s) • ${startDate} to ${autoSchedulePlan[autoSchedulePlan.length - 1].date} (${admModule.toUpperCase()})
+      Today only: ${startDate} (${admModule.toUpperCase()})
     </div>` + autoSchedulePlan.map(item => `
       <div class="auto-preview-row">
         <span><strong>${esc(item.date)}</strong> — ${item.questions.length} MCQs • ${item.cfg.minutes} min</span>
@@ -1087,14 +1109,15 @@
     `).join('');
 
     $('btn-auto-publish-all').disabled = false;
-    toast(`Preview ready for ${autoSchedulePlan.length} days`);
+    toast(`Today's preview ready: ${autoSchedulePlan[0].questions.length} MCQs`);
   });
 
   $('btn-auto-publish-all').addEventListener('click', () => {
-    if (!autoSchedulePlan.length) return toast('Generate a preview first');
+    if (!autoSchedulePlan.length) return toast('Generate today’s preview first');
+    if (autoSchedulePlan.length !== 1 || autoSchedulePlan[0].date !== todayNST()) return toast('Only today’s exam can be published. Generate the preview again.');
     askConfirm(
-      'Publish Auto Daily Schedule',
-      `Publish ${autoSchedulePlan.length} daily quizzes for ${admModule.toUpperCase()}? Existing quizzes on matching dates will be overwritten.`,
+      'Publish Today’s Exam',
+      `Publish today’s ${admModule.toUpperCase()} quiz? The existing quiz for today will be overwritten.`,
       () => {
         const updates = {};
         const now = Date.now();
@@ -1103,17 +1126,19 @@
             date: item.date,
             timezone: 'Asia/Kathmandu',
             releaseTimeNST: '00:00 NST',
+            ...nstDayWindow(item.date),
             cfg: item.cfg,
             questions: item.questions,
             publishedAt: now,
             autoScheduled: true
           };
           updates[`dailyIndex/${admModule}/${item.date}`] = item.questions.length;
+          updates[`dailyConfig/${admModule}/activeDate`] = item.date;
         });
 
         db.ref().update(updates)
           .then(() => {
-            toast(`Published ${autoSchedulePlan.length} scheduled daily quizzes!`);
+            toast(`Published today’s exam (${autoSchedulePlan[0].questions.length} MCQs)`);
             loadDailyAdmin();
           })
           .catch(err => toast('Publish error: ' + err.message));
@@ -1133,40 +1158,68 @@
   });
 
   function loadDailyAdmin() {
-    if ($('daily-pub-date') && !$('daily-pub-date').value) $('daily-pub-date').value = todayNST();
-    if ($('auto-start-date') && !$('auto-start-date').value) $('auto-start-date').value = todayNST();
+    const today = todayNST();
+    if ($('daily-pub-date')) {
+      $('daily-pub-date').value = today;
+      $('daily-pub-date').disabled = true;
+      $('daily-pub-date').min = today;
+      $('daily-pub-date').max = today;
+    }
+    if ($('auto-start-date')) {
+      $('auto-start-date').value = today;
+      $('auto-start-date').disabled = true;
+      $('auto-start-date').min = today;
+      $('auto-start-date').max = today;
+    }
+    if ($('auto-days')) {
+      $('auto-days').value = '1';
+      $('auto-days').min = '1';
+      $('auto-days').max = '1';
+      $('auto-days').disabled = true;
+    }
 
     db.ref('dailyConfig/' + admModule).once('value').then(snap => {
       const cfg = snap.val() || {};
-      $('daily-count').value = cfg.count || 50;
-      $('daily-mins').value = cfg.minutes || 60;
-      $('daily-pos').value = cfg.pos != null ? cfg.pos : 1;
-      $('daily-neg').value = cfg.neg != null ? cfg.neg : 0;
+      $('daily-count').value = cfg.count ?? 50;
+      $('daily-mins').value = cfg.minutes ?? 60;
+      $('daily-pos').value = cfg.pos ?? 1;
+      $('daily-neg').value = cfg.neg ?? 0;
+      $('auto-per-day').value = cfg.count ?? 50;
+      $('auto-mins').value = cfg.minutes ?? 60;
+      $('auto-pos').value = cfg.pos ?? 1;
+      $('auto-neg').value = cfg.neg ?? 0;
     }).catch(() => {});
 
-    db.ref('dailyIndex/' + admModule).once('value').then(snap => {
-      const idx = snap.val() || {};
-      const dates = Object.keys(idx).sort().reverse();
-      $('daily-index-list').innerHTML = dates.length ? dates.map(d => `
+    db.ref(`dailyQuizzes/${admModule}/${today}`).once('value').then(snap => {
+      const quiz = snap.val();
+      if (!quiz || !Array.isArray(quiz.questions)) {
+        $('daily-index-list').innerHTML = `<p style="color:var(--muted)">No exam published for today (${esc(today)}). Past and future quizzes are hidden from this daily view.</p>`;
+        return;
+      }
+      const count = quiz.questions.length;
+      const published = quiz.publishedAt ? new Date(quiz.publishedAt).toLocaleString('en-GB', { timeZone: 'Asia/Kathmandu' }) + ' NST' : '—';
+      $('daily-index-list').innerHTML = `
         <div class="q-item">
           <div class="q-item-head">
-            <div><strong>${esc(d)}</strong> — <small style="color:var(--muted)">${esc(idx[d])} questions published</small></div>
-            <button type="button" class="btn btn-danger btn-sm" data-daily-del="${esc(d)}" title="Delete daily quiz"><i class="fas fa-trash"></i></button>
+            <div><strong>Today: ${esc(today)}</strong><br><small style="color:var(--muted)">${count} questions • ${esc(quiz.cfg && quiz.cfg.minutes || 60)} minutes • Published: ${esc(published)}</small></div>
+            <button type="button" class="btn btn-danger btn-sm" data-daily-del="${esc(today)}" title="Delete today's exam"><i class="fas fa-trash"></i> Delete Today</button>
           </div>
-        </div>`).join('') : '<p style="color:var(--muted)">No daily quizzes published yet for ' + admModule.toUpperCase() + '.</p>';
-    }).catch(err => toast('Daily index error: ' + err.message));
+        </div>`;
+    }).catch(err => toast('Today’s quiz load error: ' + err.message));
   }
 
   $('btn-refresh-daily').addEventListener('click', loadDailyAdmin);
   $('btn-save-daily-cfg').addEventListener('click', () => {
-    const cfg = {
-      count: Math.max(5, Number($('daily-count').value) || 50),
-      minutes: Math.max(5, Number($('daily-mins').value) || 60),
-      pos: Number($('daily-pos').value) || 1,
-      neg: Number($('daily-neg').value) || 0,
-      updatedAt: Date.now()
-    };
-    db.ref('dailyConfig/' + admModule).set(cfg)
+    const count = Number($('daily-count').value);
+    const minutes = Number($('daily-mins').value);
+    const pos = Number($('daily-pos').value);
+    const neg = Number($('daily-neg').value);
+    if (!Number.isInteger(count) || count < 5 || count > 200) return toast('Daily question count must be 5–200');
+    if (!Number.isInteger(minutes) || minutes < 5 || minutes > 240) return toast('Duration must be 5–240 minutes');
+    if (!Number.isFinite(pos) || pos <= 0) return toast('Positive marks must be greater than 0');
+    if (!Number.isFinite(neg) || neg < 0) return toast('Negative marks cannot be below 0');
+    const cfg = { count, minutes, pos, neg, updatedAt: Date.now() };
+    db.ref('dailyConfig/' + admModule).update(cfg)
       .then(() => toast('Daily PYQ config saved for ' + admModule.toUpperCase()))
       .catch(err => toast('Error: ' + err.message));
   });
@@ -1196,11 +1249,13 @@
   });
 
   $('btn-daily-publish').addEventListener('click', () => {
-    const date = $('daily-pub-date').value || todayNST();
-    if (!isValidDateString(date)) return toast('Choose a valid quiz date');
+    const date = todayNST();
+    $('daily-pub-date').value = date;
+    if (!isValidDateString(date)) return toast('Invalid Nepal date. Refresh and try again.');
     let arr;
     try { arr = JSON.parse($('daily-pub-json').value); } catch { return toast('Invalid JSON array'); }
     if (!Array.isArray(arr) || !arr.length) return toast('Add questions or click Auto-Pick Random first');
+    if (arr.length > 200) return toast('A daily exam cannot contain more than 200 questions');
 
     const invalid = arr.map((q, i) => ({ index: i + 1, error: validateQuestion(q) })).filter(x => x.error);
     if (invalid.length) return toast(`Publish stopped: Q${invalid[0].index} — ${invalid[0].error}`);
@@ -1213,16 +1268,18 @@
       subject: q.subject || 'Other',
       year: q.year ? String(q.year) : ''
     }));
-    const cfg = {
-      count: questions.length,
-      minutes: Math.max(5, Number($('daily-mins').value) || 60),
-      pos: Number($('daily-pos').value) || 1,
-      neg: Number($('daily-neg').value) || 0
-    };
-    const payload = { date, timezone: 'Asia/Kathmandu', releaseTimeNST: '00:00 NST', cfg, questions, publishedAt: Date.now() };
+    const minutes = Number($('daily-mins').value);
+    const pos = Number($('daily-pos').value);
+    const neg = Number($('daily-neg').value);
+    if (!Number.isInteger(minutes) || minutes < 5 || minutes > 240) return toast('Duration must be 5–240 minutes');
+    if (!Number.isFinite(pos) || pos <= 0) return toast('Positive marks must be greater than 0');
+    if (!Number.isFinite(neg) || neg < 0) return toast('Negative marks cannot be below 0');
+    const cfg = { count: questions.length, minutes, pos, neg };
+    const payload = { date, timezone: 'Asia/Kathmandu', releaseTimeNST: '00:00 NST', ...nstDayWindow(date), cfg, questions, publishedAt: Date.now() };
     const updates = {
       [`dailyQuizzes/${admModule}/${date}`]: payload,
-      [`dailyIndex/${admModule}/${date}`]: questions.length
+      [`dailyIndex/${admModule}/${date}`]: questions.length,
+      [`dailyConfig/${admModule}/activeDate`]: date
     };
     db.ref().update(updates)
       .then(() => { toast(`Published Daily Quiz for ${date} (${questions.length} MCQs)`); loadDailyAdmin(); })
