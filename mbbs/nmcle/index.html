@@ -853,7 +853,6 @@
       <div><strong>Safari (iPhone / iPad):</strong> Tap the <strong>Share</strong> icon and select <strong>Add to Home Screen</strong>.</div>
     </div>
     <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap">
-      <button type="button" class="btn btn-primary" id="btn-download-html"><i class="fas fa-file-arrow-down"></i> Download Offline HTML</button>
       <button type="button" class="btn btn-ghost" onclick="$('install-modal').classList.remove('open')">Close</button>
     </div>
   </div>
@@ -950,6 +949,174 @@
     toast._t = setTimeout(() => el.classList.remove('show'), 2800);
   };
   const dbGet = async p => (await db.ref(p).once('value')).val();
+
+  /* Global error surface (avoids opaque "Script error.") */
+  window.addEventListener('error', ev => {
+    if (ev && ev.message && ev.message !== 'Script error.') {
+      try { toast(String(ev.message).slice(0, 140), 'error'); } catch {}
+    }
+  });
+  window.addEventListener('unhandledrejection', ev => {
+    const msg = (ev && ev.reason && (ev.reason.message || String(ev.reason))) || 'Unhandled promise rejection';
+    try { toast(String(msg).slice(0, 140), 'error'); } catch {}
+  });
+
+  /* ── INDEXEDDB CACHE (OFFLINE-FIRST) — defined early for auth/access ── */
+  const IDB_NAME = 'ceemedico-offline-v2';
+  const IDB_VER = 2;
+  const idb = () => new Promise((res, rej) => {
+    try {
+      const r = indexedDB.open(IDB_NAME, IDB_VER);
+      r.onupgradeneeded = () => {
+        const dbx = r.result;
+        if (!dbx.objectStoreNames.contains('kv')) dbx.createObjectStore('kv');
+        if (!dbx.objectStoreNames.contains('syncQueue')) dbx.createObjectStore('syncQueue', { keyPath: 'id', autoIncrement: true });
+      };
+      r.onsuccess = () => res(r.result);
+      r.onerror = () => rej(r.error || new Error('IndexedDB open failed'));
+    } catch (e) { rej(e); }
+  });
+  const cacheGet = k => idb().then(d => new Promise(res => {
+    try {
+      const q = d.transaction('kv').objectStore('kv').get(k);
+      q.onsuccess = () => res(q.result == null ? null : q.result);
+      q.onerror = () => res(null);
+    } catch { res(null); }
+  })).catch(() => null);
+  const cacheSet = (k, v) => idb().then(d => new Promise(res => {
+    try {
+      const t = d.transaction('kv', 'readwrite');
+      t.objectStore('kv').put(v, k);
+      t.oncomplete = () => res(true);
+      t.onerror = () => res(false);
+    } catch { res(false); }
+  })).catch(() => false);
+  const cacheDel = k => idb().then(d => new Promise(res => {
+    try {
+      const t = d.transaction('kv', 'readwrite');
+      t.objectStore('kv').delete(k);
+      t.oncomplete = () => res(true);
+      t.onerror = () => res(false);
+    } catch { res(false); }
+  })).catch(() => false);
+  const calcSig = o => {
+    const s = JSON.stringify(o || {}); let h = 5381;
+    for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0;
+    return s.length + ':' + h;
+  };
+
+  async function persistUserSnapshot() {
+    if (!currentUser) return;
+    const uid = currentUser.uid;
+    await cacheSet('user_' + uid, {
+      uid, bookmarks, personalNotes, revisionQuestions, attemptedQuestions,
+      examResults, privacyAnon, userAccess, savedAt: Date.now()
+    });
+  }
+
+  async function loadUserSnapshotFromCache(uid) {
+    const snap = await cacheGet('user_' + uid);
+    if (!snap) return false;
+    bookmarks = snap.bookmarks || {};
+    personalNotes = snap.personalNotes || {};
+    revisionQuestions = snap.revisionQuestions || { wrong: {}, unattempted: {} };
+    if (!revisionQuestions.wrong) revisionQuestions.wrong = {};
+    if (!revisionQuestions.unattempted) revisionQuestions.unattempted = {};
+    attemptedQuestions = snap.attemptedQuestions || {};
+    examResults = Array.isArray(snap.examResults) ? snap.examResults : [];
+    privacyAnon = !!snap.privacyAnon;
+    if (snap.userAccess) userAccess = snap.userAccess;
+    return true;
+  }
+
+  async function enqueueSync(op) {
+    try {
+      const d = await idb();
+      await new Promise((res, rej) => {
+        const t = d.transaction('syncQueue', 'readwrite');
+        t.objectStore('syncQueue').add(Object.assign({}, op, { createdAt: Date.now() }));
+        t.oncomplete = () => res();
+        t.onerror = () => rej(t.error);
+      });
+    } catch (e) { console.warn('enqueueSync failed', e); }
+  }
+
+  function idbGetAll(store) {
+    return new Promise(res => {
+      try {
+        if (typeof store.getAll === 'function') {
+          const q = store.getAll();
+          q.onsuccess = () => res(q.result || []);
+          q.onerror = () => res([]);
+          return;
+        }
+        const out = [];
+        const q = store.openCursor();
+        q.onsuccess = () => {
+          const c = q.result;
+          if (c) { out.push(c.value); c.continue(); }
+          else res(out);
+        };
+        q.onerror = () => res(out);
+      } catch { res([]); }
+    });
+  }
+
+  async function flushSyncQueue() {
+    if (!navigator.onLine || !currentUser) return;
+    let items = [];
+    try {
+      const d = await idb();
+      items = await idbGetAll(d.transaction('syncQueue').objectStore('syncQueue'));
+    } catch (e) { return; }
+    if (!items.length) return;
+
+    const succeeded = [];
+    for (const item of items) {
+      try {
+        if (item.type === 'update') await db.ref(item.path).update(item.data);
+        else if (item.type === 'set') await db.ref(item.path).set(item.data);
+        else if (item.type === 'remove') await db.ref(item.path).remove();
+        else if (item.type === 'push') await db.ref(item.path).push(item.data);
+        if (item.id != null) succeeded.push(item.id);
+      } catch (e) {
+        console.warn('sync item failed', item, e);
+        break;
+      }
+    }
+    if (succeeded.length) {
+      try {
+        const d = await idb();
+        const t = d.transaction('syncQueue', 'readwrite');
+        const store = t.objectStore('syncQueue');
+        succeeded.forEach(id => store.delete(id));
+        await new Promise(res => { t.oncomplete = () => res(); t.onerror = () => res(); });
+      } catch (e) {}
+      toast('Synced ' + succeeded.length + ' offline change(s)', 'success');
+    }
+  }
+
+  async function offlineAwareWrite(path, data, mode) {
+    mode = mode || 'set';
+    if (navigator.onLine && currentUser) {
+      try {
+        if (mode === 'set') await db.ref(path).set(data);
+        else if (mode === 'update') await db.ref(path).update(data);
+        else if (mode === 'remove') await db.ref(path).remove();
+        else if (mode === 'push') {
+          const ref = db.ref(path).push();
+          await ref.set(data);
+          return ref.key;
+        }
+        return true;
+      } catch (e) {
+        await enqueueSync({ type: mode, path: path, data: data });
+        return false;
+      }
+    }
+    await enqueueSync({ type: mode, path: path, data: data });
+    return false;
+  }
 
   /* ── SERVER TIME, NST CLOCK & AUTO COUNTDOWN ── */
   db.ref('.info/serverTimeOffset').on('value', s => { clockOffset = s.val() || 0; });
@@ -1185,8 +1352,16 @@
   $('btn-privacy-toggle').onclick = async () => {
     privacyAnon = !privacyAnon;
     try {
-      if (currentUser) await db.ref(`users/${currentUser.uid}/profile/anonLeaderboard`).set(privacyAnon);
-      toast(privacyAnon ? 'Leaderboard name set to Anonymous' : 'Leaderboard shows your first name', 'info');
+      if (currentUser) {
+        await offlineAwareWrite(`users/${currentUser.uid}/profile/anonLeaderboard`, privacyAnon, 'set');
+        await persistUserSnapshot();
+      }
+      toast(
+        privacyAnon
+          ? (navigator.onLine ? 'Leaderboard name set to Anonymous' : 'Privacy saved offline — will sync later')
+          : (navigator.onLine ? 'Leaderboard shows your first name' : 'Privacy saved offline — will sync later'),
+        'info'
+      );
     } catch (err) {
       privacyAnon = !privacyAnon;
       toast('Could not update privacy setting: ' + authErrorMessage(err), 'error');
@@ -1194,32 +1369,70 @@
   };
 
   async function checkAccess(user) {
-    const accessRef = db.ref(`users/${user.uid}/access`);
-    const snap = await accessRef.once('value');
-    let access = snap.val();
     const now = serverNow();
+    let access = null;
 
-    await db.ref(`users/${user.uid}/profile`).update({
-      name: user.displayName || 'Student',
-      email: user.email || '',
-      photoURL: user.photoURL || ''
-    });
+    if (navigator.onLine) {
+      try {
+        const accessRef = db.ref(`users/${user.uid}/access`);
+        const snap = await accessRef.once('value');
+        access = snap.val();
 
-    if (!access) {
-      const expires = now + ONE_DAY_MS;
-      const demoRecord = {
-        uid: user.uid,
-        name: user.displayName || 'Student',
-        email: user.email || '',
-        status: 'demo',
-        plan: '1-Day Free Demo',
-        registeredAt: now,
-        demoExpiresAt: expires,
-        expiresAt: expires
-      };
-      const created = await accessRef.transaction(current => current || demoRecord);
-      access = created.snapshot.val();
-      if (!access) throw new Error('Account access record could not be created.');
+        await db.ref(`users/${user.uid}/profile`).update({
+          name: user.displayName || 'Student',
+          email: user.email || '',
+          photoURL: user.photoURL || ''
+        });
+
+        if (!access) {
+          const expires = now + ONE_DAY_MS;
+          const demoRecord = {
+            uid: user.uid,
+            name: user.displayName || 'Student',
+            email: user.email || '',
+            status: 'demo',
+            plan: '1-Day Free Demo',
+            registeredAt: now,
+            demoExpiresAt: expires,
+            expiresAt: expires
+          };
+          const created = await accessRef.transaction(current => current || demoRecord);
+          access = created.snapshot.val();
+          if (!access) throw new Error('Account access record could not be created.');
+        }
+        // Cache access for offline use
+        await cacheSet('access_' + user.uid, access);
+      } catch (e) {
+        // Fall through to offline cache
+        access = await cacheGet('access_' + user.uid);
+        if (!access) {
+          const cachedUser = await cacheGet('user_' + user.uid);
+          access = cachedUser && cachedUser.userAccess;
+        }
+        if (!access) throw e;
+        toast('Using cached access (offline/server error)', 'info');
+      }
+    } else {
+      access = await cacheGet('access_' + user.uid);
+      if (!access) {
+        const cachedUser = await cacheGet('user_' + user.uid);
+        access = cachedUser && cachedUser.userAccess;
+      }
+      if (!access) {
+        // First-time offline sign-in impossible without prior online session;
+        // allow a temporary local demo so cached MCQs remain usable.
+        access = {
+          uid: user.uid,
+          name: user.displayName || 'Student',
+          email: user.email || '',
+          status: 'demo',
+          plan: 'Offline Session',
+          registeredAt: now,
+          demoExpiresAt: now + ONE_DAY_MS,
+          expiresAt: now + ONE_DAY_MS
+        };
+        toast('Offline mode — limited demo access from cache', 'info');
+      }
     }
 
     userAccess = access;
@@ -1236,7 +1449,7 @@
       return true;
     }
     const demoEnd = Number(access.demoExpiresAt || ((access.registeredAt || now) + ONE_DAY_MS));
-    if (access.status === 'demo' && now <= demoEnd) {
+    if ((access.status === 'demo' || access.status === 'Offline Session') && now <= demoEnd) {
       updateAccountCountdown();
       return true;
     }
@@ -1301,14 +1514,14 @@
 
     try {
       const ok = await checkAccess(user);
-      if (runId !== authStateVersion || auth.currentUser?.uid !== user.uid) return;
+      if (runId !== authStateVersion || (auth.currentUser && auth.currentUser.uid) !== user.uid) return;
       if (!ok) return;
       $('access-lock-view').style.display = 'none';
       $('app-workspace').style.display = 'block';
       $('app-nav-strip').style.display = 'block';
       $('mobile-bottom-nav').classList.add('show');
       await loadUserRecords();
-      if (runId !== authStateVersion || auth.currentUser?.uid !== user.uid) return;
+      if (runId !== authStateVersion || (auth.currentUser && auth.currentUser.uid) !== user.uid) return;
       await loadSyllabusWithCache(false);
       checkSavedMock();
       loadDaily();
@@ -1323,43 +1536,39 @@
   /* ── USER SYNCED RECORDS ── */
   async function loadUserRecords() {
     const uid = currentUser.uid;
-    const [bSnap, nSnap, rSnap, hSnap, pSnap, aSnap] = await Promise.all([
-      db.ref(`users/${uid}/bookmarks`).once('value'),
-      db.ref(`users/${uid}/personalNotes`).once('value'),
-      db.ref(`users/${uid}/revisionQuestions`).once('value'),
-      db.ref(`users/${uid}/examResults`).once('value'),
-      db.ref(`users/${uid}/profile/anonLeaderboard`).once('value'),
-      db.ref(`users/${uid}/attempted`).once('value')
-    ]);
-    bookmarks = bSnap.val() || {};
-    personalNotes = nSnap.val() || {};
-    const rv = rSnap.val() || {};
-    revisionQuestions = { wrong: rv.wrong || {}, unattempted: rv.unattempted || {} };
-    attemptedQuestions = aSnap.val() || {};
-    examResults = Object.entries(hSnap.val() || {}).map(([id, v]) => ({ id, ...v })).sort((a, b) => (b.submittedAt || 0) - (a.submittedAt || 0));
-    privacyAnon = !!pSnap.val();
-    renderDashboard();
-  }
+    // Always hydrate from local cache first so UI is instant offline
+    const hadCache = await loadUserSnapshotFromCache(uid);
+    if (hadCache) renderDashboard();
 
-  /* ── INDEXEDDB CACHE ── */
-  const idb = () => new Promise((res, rej) => {
-    const r = indexedDB.open('nmcle-cache', 1);
-    r.onupgradeneeded = () => r.result.createObjectStore('kv');
-    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
-  });
-  const cacheGet = k => idb().then(d => new Promise(res => {
-    const q = d.transaction('kv').objectStore('kv').get(k);
-    q.onsuccess = () => res(q.result || null); q.onerror = () => res(null);
-  })).catch(() => null);
-  const cacheSet = (k, v) => idb().then(d => new Promise(res => {
-    const t = d.transaction('kv', 'readwrite'); t.objectStore('kv').put(v, k);
-    t.oncomplete = () => res(true); t.onerror = () => res(false);
-  })).catch(() => false);
-  const calcSig = o => {
-    const s = JSON.stringify(o || {}); let h = 5381;
-    for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0;
-    return s.length + ':' + h;
-  };
+    if (!navigator.onLine) {
+      if (hadCache) toast('Loaded offline cache — quizzes available', 'info');
+      return;
+    }
+
+    try {
+      const [bSnap, nSnap, rSnap, hSnap, pSnap, aSnap] = await Promise.all([
+        db.ref(`users/${uid}/bookmarks`).once('value'),
+        db.ref(`users/${uid}/personalNotes`).once('value'),
+        db.ref(`users/${uid}/revisionQuestions`).once('value'),
+        db.ref(`users/${uid}/examResults`).once('value'),
+        db.ref(`users/${uid}/profile/anonLeaderboard`).once('value'),
+        db.ref(`users/${uid}/attempted`).once('value')
+      ]);
+      bookmarks = bSnap.val() || {};
+      personalNotes = nSnap.val() || {};
+      const rv = rSnap.val() || {};
+      revisionQuestions = { wrong: rv.wrong || {}, unattempted: rv.unattempted || {} };
+      attemptedQuestions = aSnap.val() || {};
+      examResults = Object.entries(hSnap.val() || {}).map(([id, v]) => ({ id, ...v })).sort((a, b) => (b.submittedAt || 0) - (a.submittedAt || 0));
+      privacyAnon = !!pSnap.val();
+      await persistUserSnapshot();
+      renderDashboard();
+      await flushSyncQueue();
+    } catch (e) {
+      if (hadCache) toast('Server unreachable — using local cache', 'info');
+      else throw e;
+    }
+  }
 
   function applySets(raw) {
     flatQuestions = [];
@@ -1374,7 +1583,8 @@
       return { key, name: (val && val.name) || key, subject: (val && val.subject) || 'Other', count: qs.length, questions: qs };
     }).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
 
-    $('dash-cache-info').textContent = `${activeModule.toUpperCase()}: ${allSets.length} sets • ${flatQuestions.length.toLocaleString()} MCQs loaded (auto-cached).`;
+    const offlineHint = navigator.onLine ? '' : ' • OFFLINE CACHE';
+    $('dash-cache-info').textContent = `${activeModule.toUpperCase()}: ${allSets.length} sets • ${flatQuestions.length.toLocaleString()} MCQs loaded (auto-cached)${offlineHint}.`;
     populateSubjectDropdowns();
     renderPracticeIndex();
     renderMockSelectors();
@@ -1389,18 +1599,46 @@
         db.ref(modPath()).once('value').then(snap => {
           const raw = snap.val() || {};
           const sig = calcSig(raw);
-          if (sig !== cached.sig) { applySets(raw); cacheSet(key, { sig, raw }); toast('New MCQs synced!', 'success'); }
+          if (sig !== cached.sig) {
+            applySets(raw);
+            cacheSet(key, { sig, raw, savedAt: Date.now() });
+            toast('New MCQs synced!', 'success');
+          }
         }).catch(() => {});
       }
       return;
     }
-    const snap = await db.ref(modPath()).once('value');
-    const raw = snap.val() || {};
-    await cacheSet(key, { sig: calcSig(raw), raw });
-    applySets(raw);
-    if (force) toast('Question bank synced from server.', 'success');
+    if (!navigator.onLine) {
+      if (cached && cached.raw) {
+        applySets(cached.raw);
+        toast('Using offline question bank', 'info');
+        return;
+      }
+      toast('No cached question bank offline. Connect once to download MCQs.', 'error');
+      applySets({});
+      return;
+    }
+    try {
+      const snap = await db.ref(modPath()).once('value');
+      const raw = snap.val() || {};
+      await cacheSet(key, { sig: calcSig(raw), raw, savedAt: Date.now() });
+      applySets(raw);
+      if (force) toast('Question bank synced from server.', 'success');
+    } catch (e) {
+      if (cached && cached.raw) {
+        applySets(cached.raw);
+        toast('Server error — using cached MCQs', 'info');
+      } else {
+        toast('Could not load question bank', 'error');
+        applySets({});
+      }
+    }
   }
-  $('btn-force-sync').onclick = () => loadSyllabusWithCache(true);
+  $('btn-force-sync').onclick = async () => {
+    await loadSyllabusWithCache(true);
+    await flushSyncQueue();
+    if (currentUser) await loadUserRecords();
+  };
 
   function populateSubjectDropdowns() {
     const subjs = [...new Set(allSets.map(s => s.subject))].sort();
@@ -1743,14 +1981,15 @@
     try {
       if (bookmarks[q.id]) {
         delete bookmarks[q.id];
-        await db.ref(`users/${currentUser.uid}/bookmarks/${q.id}`).remove();
-        toast('Bookmark removed');
+        await offlineAwareWrite(`users/${currentUser.uid}/bookmarks/${q.id}`, null, 'remove');
+        toast(navigator.onLine ? 'Bookmark removed' : 'Bookmark removed (offline — will sync)');
       } else {
         const b = { id: q.id, question: q.question, options: q.options, correct: q.correct, explanation: q.explanation || '', subject: q.subject, savedAt: Date.now() };
         bookmarks[q.id] = b;
-        await db.ref(`users/${currentUser.uid}/bookmarks/${q.id}`).set(b);
-        toast('Bookmarked!', 'success');
+        await offlineAwareWrite(`users/${currentUser.uid}/bookmarks/${q.id}`, b, 'set');
+        toast(navigator.onLine ? 'Bookmarked!' : 'Bookmarked offline — will sync', 'success');
       }
+      await persistUserSnapshot();
       renderQuestion();
     } catch (e) { toast('Could not update bookmark', 'error'); }
   };
@@ -1761,13 +2000,15 @@
     try {
       if (!note) {
         delete personalNotes[q.id];
-        await db.ref(`users/${currentUser.uid}/personalNotes/${q.id}`).remove();
-        toast('Note deleted');
+        await offlineAwareWrite(`users/${currentUser.uid}/personalNotes/${q.id}`, null, 'remove');
+        await persistUserSnapshot();
+        toast(navigator.onLine ? 'Note deleted' : 'Note deleted offline — will sync');
         return;
       }
       personalNotes[q.id] = { id: q.id, note, question: q.question, subject: q.subject, updatedAt: Date.now() };
-      await db.ref(`users/${currentUser.uid}/personalNotes/${q.id}`).set(personalNotes[q.id]);
-      toast('Personal note saved!', 'success');
+      await offlineAwareWrite(`users/${currentUser.uid}/personalNotes/${q.id}`, personalNotes[q.id], 'set');
+      await persistUserSnapshot();
+      toast(navigator.onLine ? 'Personal note saved!' : 'Note saved offline — will sync', 'success');
     } catch (e) { toast('Could not save note', 'error'); }
   };
 
@@ -1832,27 +2073,55 @@
       total: quiz.questions.length, accuracy: acc, durationSec, subjStats, submittedAt: serverNow()
     };
 
+    const localId = 'local_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
+    let resultId = localId;
     try {
-      const resRef = db.ref(`users/${currentUser.uid}/examResults`).push();
-      const userBatch = {
-        [`examResults/${resRef.key}`]: result,
-        [`reviews/${resRef.key}`]: reviewItems,
-        ...revUpdates,
-        ...attemptUpdates
-      };
-
-      await Promise.all([
-        db.ref(`users/${currentUser.uid}`).update(userBatch),
-        retake ? Promise.resolve() : db.ref(`leaderboard/${resRef.key}`).set({
-          uid: currentUser.uid,
-          name: privacyAnon ? 'Anonymous' : (currentUser.displayName || 'Student').split(' ')[0],
-          module: quiz.module, marks, maxMarks, submittedAt: serverNow()
-        })
-      ]);
-
-      examResults.unshift({ id: resRef.key, ...result });
+      if (navigator.onLine && currentUser) {
+        const resRef = db.ref(`users/${currentUser.uid}/examResults`).push();
+        resultId = resRef.key;
+        const userBatch = {
+          [`examResults/${resRef.key}`]: result,
+          [`reviews/${resRef.key}`]: reviewItems,
+          ...revUpdates,
+          ...attemptUpdates
+        };
+        await Promise.all([
+          db.ref(`users/${currentUser.uid}`).update(userBatch),
+          retake ? Promise.resolve() : db.ref(`leaderboard/${resRef.key}`).set({
+            uid: currentUser.uid,
+            name: privacyAnon ? 'Anonymous' : (currentUser.displayName || 'Student').split(' ')[0],
+            module: quiz.module, marks, maxMarks, submittedAt: serverNow()
+          })
+        ]);
+      } else if (currentUser) {
+        // Offline: queue each write for later sync
+        await enqueueSync({ type: 'set', path: `users/${currentUser.uid}/examResults/${localId}`, data: result });
+        await enqueueSync({ type: 'set', path: `users/${currentUser.uid}/reviews/${localId}`, data: reviewItems });
+        for (const [p, v] of Object.entries(revUpdates)) {
+          await enqueueSync({ type: 'set', path: `users/${currentUser.uid}/${p}`, data: v });
+        }
+        for (const [p, v] of Object.entries(attemptUpdates)) {
+          await enqueueSync({ type: 'set', path: `users/${currentUser.uid}/${p}`, data: v });
+        }
+        if (!retake) {
+          await enqueueSync({
+            type: 'set',
+            path: `leaderboard/${localId}`,
+            data: {
+              uid: currentUser.uid,
+              name: privacyAnon ? 'Anonymous' : (currentUser.displayName || 'Student').split(' ')[0],
+              module: quiz.module, marks, maxMarks, submittedAt: serverNow()
+            }
+          });
+        }
+        toast('Exam saved offline — will auto-sync when online', 'info');
+      }
+      examResults.unshift({ id: resultId, ...result });
+      await persistUserSnapshot();
     } catch (err) {
-      toast('Saved locally, but sync failed: ' + err.message, 'error');
+      examResults.unshift({ id: localId, ...result });
+      await persistUserSnapshot();
+      toast('Saved locally, sync pending: ' + (err.message || 'offline'), 'info');
     }
 
     renderDashboard();
@@ -1882,6 +2151,17 @@
   async function ensureDaily(mod) {
     const date = nptDate();
     const cfgDefault = { count: 50, minutes: 60, pos: 1, neg: 0 };
+    const dailyCacheKey = `daily_${mod}_${date}`;
+
+    // 0. Instant offline: use IndexedDB / memory cache first
+    try {
+      const cachedDaily = await cacheGet(dailyCacheKey);
+      if (cachedDaily && Array.isArray(cachedDaily.questions) && cachedDaily.questions.length) {
+        window._localDailyCache = window._localDailyCache || {};
+        window._localDailyCache[`${mod}_${date}`] = cachedDaily;
+        if (!navigator.onLine) return cachedDaily;
+      }
+    } catch (e) {}
 
     // 1. Try reading the shared daily quiz from Firebase
     let old = null;
@@ -1890,6 +2170,7 @@
       if (old && Array.isArray(old.questions) && old.questions.length) {
         window._localDailyCache = window._localDailyCache || {};
         window._localDailyCache[`${mod}_${date}`] = old;
+        await cacheSet(dailyCacheKey, old);
         return old;
       }
     } catch (e) {
@@ -1983,6 +2264,7 @@
 
     window._localDailyCache = window._localDailyCache || {};
     window._localDailyCache[`${mod}_${date}`] = localQuiz;
+    await cacheSet(`daily_${mod}_${date}`, localQuiz);
 
     // Students must never publish or mutate shared daily content.
     // If admin has not published today's quiz, use this deterministic local copy.
@@ -2150,8 +2432,9 @@
     if (!btn) return;
     const id = btn.dataset.masterId;
     delete revisionQuestions[revTab][id];
-    await db.ref(`users/${currentUser.uid}/revisionQuestions/${revTab}/${id}`).remove();
-    toast('Removed from notebook', 'success');
+    await offlineAwareWrite(`users/${currentUser.uid}/revisionQuestions/${revTab}/${id}`, null, 'remove');
+    await persistUserSnapshot();
+    toast(navigator.onLine ? 'Removed from notebook' : 'Removed offline — will sync', 'success');
     renderRevision();
     renderPracticeIndex();
   };
@@ -2191,16 +2474,16 @@
       ta.placeholder = 'Write or edit your personal note (clear and blur/change to delete)…';
       ta.value = (personalNotes[b.id] && personalNotes[b.id].note) || '';
       ta.onchange = async () => {
-        const ref = db.ref(`users/${currentUser.uid}/personalNotes/${b.id}`);
         const note = ta.value.trim();
         if (note) {
           personalNotes[b.id] = { id: b.id, note, question: b.question, subject: b.subject, updatedAt: Date.now() };
-          await ref.set(personalNotes[b.id]);
+          await offlineAwareWrite(`users/${currentUser.uid}/personalNotes/${b.id}`, personalNotes[b.id], 'set');
         } else {
           delete personalNotes[b.id];
-          await ref.remove();
+          await offlineAwareWrite(`users/${currentUser.uid}/personalNotes/${b.id}`, null, 'remove');
         }
-        toast('Note synced', 'success');
+        await persistUserSnapshot();
+        toast(navigator.onLine ? 'Note synced' : 'Note saved offline — will sync', 'success');
       };
       card.appendChild(ta);
       container.appendChild(card);
@@ -2211,13 +2494,24 @@
     if (!btn) return;
     const id = btn.dataset.rmBk;
     delete bookmarks[id];
-    await db.ref(`users/${currentUser.uid}/bookmarks/${id}`).remove();
+    await offlineAwareWrite(`users/${currentUser.uid}/bookmarks/${id}`, null, 'remove');
+    await persistUserSnapshot();
     renderBookmarks();
     renderPracticeIndex();
   };
 
   async function loadLeaderboard() {
-    const snap = await db.ref('leaderboard').once('value');
+    if (!navigator.onLine) {
+      $('lb-tbody').innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--text-muted)">Leaderboard needs internet. Your local scores are saved and will sync when online.</td></tr>';
+      return;
+    }
+    let snap;
+    try {
+      snap = await db.ref('leaderboard').once('value');
+    } catch (e) {
+      $('lb-tbody').innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--text-muted)">Could not load leaderboard.</td></tr>';
+      return;
+    }
     const period = $('lb-period').value;
     const modFilter = $('lb-module').value.toUpperCase();
     const now = serverNow();
@@ -2291,26 +2585,32 @@
 
   /* ── PWA INSTALL / CREATE SHORTCUT + OFFLINE CACHE & AUTO-UPDATE ── */
   let deferredInstallPrompt = null;
+  let installHintShown = false;
 
   (function setupManifest() {
     try {
       const manifest = {
         name: 'CEE Medico Nepal — NMCLE & PGCEE Prep',
         short_name: 'CEE Medico',
-        start_url: location.href,
+        start_url: location.href.split('?')[0],
+        scope: './',
         display: 'standalone',
+        orientation: 'any',
         background_color: '#f0f9ff',
         theme_color: '#0284c7',
+        description: 'NMCLE & PGCEE offline MCQ practice, mock exams, and daily PYQ challenge.',
         icons: [
           {
             src: 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192"><rect width="192" height="192" rx="36" fill="#0284c7"/><text x="50%" y="56%" dominant-baseline="middle" text-anchor="middle" font-family="Arial,sans-serif" font-weight="bold" font-size="84" fill="#ffffff">CM</text></svg>'),
             sizes: '192x192',
-            type: 'image/svg+xml'
+            type: 'image/svg+xml',
+            purpose: 'any maskable'
           },
           {
             src: 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="96" fill="#0284c7"/><text x="50%" y="56%" dominant-baseline="middle" text-anchor="middle" font-family="Arial,sans-serif" font-weight="bold" font-size="220" fill="#ffffff">CM</text></svg>'),
             sizes: '512x512',
-            type: 'image/svg+xml'
+            type: 'image/svg+xml',
+            purpose: 'any maskable'
           }
         ]
       };
@@ -2327,11 +2627,26 @@
     deferredInstallPrompt = e;
     const btn = $('btn-install-app');
     if (btn) btn.style.display = 'inline-flex';
+    // Auto-prompt install once per session after user is signed in (bottom shortcut)
+    if (currentUser && !installHintShown && !lsGet('ceemed_install_dismissed')) {
+      installHintShown = true;
+      setTimeout(() => {
+        if (deferredInstallPrompt) {
+          deferredInstallPrompt.prompt().then(async () => {
+            const { outcome } = await deferredInstallPrompt.userChoice;
+            if (outcome === 'accepted') toast('App shortcut created!', 'success');
+            else lsSet('ceemed_install_dismissed', '1');
+            deferredInstallPrompt = null;
+          }).catch(() => {});
+        }
+      }, 2500);
+    }
   });
 
   window.addEventListener('appinstalled', () => {
     deferredInstallPrompt = null;
-    toast('App shortcut installed successfully!', 'success');
+    lsSet('ceemed_install_dismissed', '1');
+    toast('App shortcut installed — works offline!', 'success');
   });
 
   $('btn-install-app').onclick = async () => {
@@ -2339,6 +2654,7 @@
       deferredInstallPrompt.prompt();
       const { outcome } = await deferredInstallPrompt.userChoice;
       if (outcome === 'accepted') toast('Installing app shortcut…', 'success');
+      else lsSet('ceemed_install_dismissed', '1');
       deferredInstallPrompt = null;
       return;
     }
@@ -2346,38 +2662,26 @@
   };
   $('install-modal').onclick = e => { if (e.target === $('install-modal')) $('install-modal').classList.remove('open'); };
 
-  $('btn-download-html').onclick = () => {
-    try {
-      const html = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
-      const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = 'CEE-Medico-NMCLE-Dashboard.html';
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      toast('Offline HTML file downloaded!', 'success');
-    } catch (e) {
-      toast('Could not download HTML file.', 'error');
-    }
-  };
-
-  function updateOnlineStatus() {
+  async function updateOnlineStatus() {
     const online = navigator.onLine;
     const chip = $('offline-chip');
     if (chip) chip.classList.toggle('show', !online);
     if (online && currentUser) {
-      loadSyllabusWithCache(false).catch(() => {});
-      loadDaily();
+      try {
+        await flushSyncQueue();
+        await loadSyllabusWithCache(false);
+        await loadUserRecords();
+        loadDaily();
+      } catch (e) {}
       if (swRegistration) swRegistration.update().catch(() => {});
     }
   }
   window.addEventListener('online', () => {
-    toast('Back online! Checking for latest updates…', 'info');
+    toast('Back online! Syncing offline changes…', 'info');
     updateOnlineStatus();
   });
   window.addEventListener('offline', () => {
-    toast('You are offline. Using cached app & MCQs.', 'info');
+    toast('You are offline. Using cached MCQs & your local data.', 'info');
     updateOnlineStatus();
   });
   updateOnlineStatus();
@@ -2385,7 +2689,7 @@
   let swRegistration = null;
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
     const swCode = `
-      const CACHE_NAME = 'ceemedico-offline-v1';
+      const CACHE_NAME = 'ceemedico-offline-v2';
       self.addEventListener('install', event => {
         self.skipWaiting();
         event.waitUntil(
