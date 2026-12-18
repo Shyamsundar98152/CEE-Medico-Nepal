@@ -1493,9 +1493,21 @@
       'auth/network-request-failed': 'Network request failed. Check your internet connection and retry.',
       'auth/invalid-api-key': 'Firebase API key is invalid. Verify the Firebase configuration.',
       'auth/web-storage-unsupported': 'This browser blocks required storage. Open the site in a full browser.',
-      'PERMISSION_DENIED': 'Database denied access. Check Realtime Database rules for this signed-in user.'
+      'PERMISSION_DENIED': 'Database denied access. Check Realtime Database rules for this signed-in user.',
+      'auth/missing-initial-state': 'Sign-in state was lost (browser blocked or cleared storage). Please tap Sign in again — if it keeps failing, disable "Prevent Cross-Site Tracking" in Safari or open the site in Chrome.',
+      'auth/operation-not-supported-in-this-environment': 'This browser/environment cannot complete Google sign-in. Open the site in a full browser like Chrome or Safari.'
     };
     return messages[code] || (err && err.message ? err.message : 'Google sign-in failed. Please try again.');
+  }
+
+
+  function storageAvailable(type) {
+    try {
+      const k = '__cee_st_test__';
+      window[type].setItem(k, '1');
+      window[type].removeItem(k);
+      return true;
+    } catch (e) { return false; }
   }
 
   const signInGoogle = async () => {
@@ -1511,11 +1523,23 @@
       await auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL);
       const provider = new firebase.auth.GoogleAuthProvider();
       provider.setCustomParameters({ prompt: 'select_account' });
-      if (/Android|iPhone|iPod/i.test(navigator.userAgent)) {
-        await auth.signInWithRedirect(provider);
-        return;
+      // signInWithRedirect stores its handshake in sessionStorage, which
+      // storage-partitioned browsers (Safari ITP, in-app webviews, strict
+      // third-party-cookie blocking) can clear → "auth/missing-initial-state".
+      // So try POPUP on every device first; only fall back to redirect when
+      // the popup itself is blocked/unsupported and storage is usable.
+      try {
+        await auth.signInWithPopup(provider);
+      } catch (popupErr) {
+        if (popupErr && ['auth/popup-blocked', 'auth/operation-not-supported-in-this-environment', 'auth/cancelled-popup-request'].indexOf(popupErr.code) !== -1) {
+          if (storageAvailable('sessionStorage')) {
+            await auth.signInWithRedirect(new firebase.auth.GoogleAuthProvider());
+            return;
+          }
+          throw popupErr; // storage blocked → redirect would fail anyway
+        }
+        throw popupErr;
       }
-      await auth.signInWithPopup(provider);
     } catch (err) {
       if (err && err.code === 'auth/popup-blocked') {
         try {
@@ -1833,6 +1857,11 @@
   }).catch(err => {
     if (err && err.code && err.code !== 'auth/redirect-cancelled-by-user') {
       toast(authErrorMessage(err), 'error');
+      if (err.code === 'auth/missing-initial-state') {
+        // Storage was wiped mid-redirect. Show the gate again so the student
+        // can retry (a fresh popup/redirect attempt regenerates the state).
+        showAuthGate();
+      }
     }
   });
 
