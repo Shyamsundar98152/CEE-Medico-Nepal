@@ -567,8 +567,7 @@
         <div class="card">
           <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px">
             <h3 class="card-title" style="margin:0"><i class="fas fa-clock-rotate-left" style="color:var(--primary)"></i> Previous Year Question Bank</h3>
-            <div style="display:flex;gap:8px;flex-wrap:wrap;width:100%;max-width:640px">
-              <select id="pyq-year" class="input" style="flex:1;min-width:110px"><option value="all">All Years</option></select>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;width:100%;max-width:520px">
               <select id="pyq-subj" class="input" style="flex:1;min-width:130px"><option value="all">All Subjects</option></select>
               <input type="text" id="pyq-search" class="input" style="flex:1.4;min-width:160px" placeholder="Search question…">
               <button type="button" class="btn btn-primary btn-sm" id="btn-pyq-practice"><i class="fas fa-shuffle"></i> Practice Filtered</button>
@@ -1377,8 +1376,6 @@
     $('prac-subj').innerHTML = opts;
     $('pyq-subj').innerHTML = '<option value="all">All Subjects</option>' + subjs.map(s => `<option value="${esc(s)}">${esc(s)}</option>`).join('');
     $('bk-subj').innerHTML = '<option value="all">All Subjects</option>' + subjs.map(s => `<option value="${esc(s)}">${esc(s)}</option>`).join('');
-    const years = [...new Set(flatQuestions.filter(q => q.year).map(q => String(q.year)))].sort().reverse();
-    $('pyq-year').innerHTML = '<option value="all">All Years</option>' + years.map(y => `<option value="${esc(y)}">${esc(y)}</option>`).join('');
   }
 
   /* ── PRACTICE & ORGANIZED TABLE OF CONTENTS ── */
@@ -2072,14 +2069,13 @@
   }
 
   function renderPYQ() {
-    const yr = $('pyq-year').value, sj = $('pyq-subj').value, q = ($('pyq-search').value || '').toLowerCase();
+    const sj = $('pyq-subj').value, q = ($('pyq-search').value || '').toLowerCase();
     const list = flatQuestions.filter(x => {
       // Exclude the specific broken Dermatology 'Kerion' PYQ entry
       if (String(x.question || '').toLowerCase().includes("what identifies 'kerion'")) return false;
-      const yearMatch = yr === 'all' || String(x.year || '') === yr;
       const subjMatch = sj === 'all' || x.subject === sj;
       const textMatch = !q || String(x.question || '').toLowerCase().includes(q) || String(x.explanation || '').toLowerCase().includes(q);
-      return yearMatch && subjMatch && textMatch;
+      return subjMatch && textMatch;
     });
     const per = 15, pages = Math.max(1, Math.ceil(list.length / per));
     pyqPage = Math.min(pyqPage, pages);
@@ -2087,21 +2083,21 @@
     $('pyq-page-info').textContent = `Page ${pyqPage} / ${pages} (${list.length} PYQs)`;
     $('pyq-list').innerHTML = slice.map(x => `<article class="pyq-card">
       <div class="pyq-card-badges">
-        ${x.year ? `<span class="badge b-amber">${esc(x.year)}</span>` : `<span class="badge b-purple">PYQ Bank</span>`}
+        <span class="badge b-purple">PYQ Bank</span>
         <span class="badge b-blue">${esc(x.subject)}</span>
       </div>
       <div class="pyq-card-q">${esc(x.question)}</div>
       ${x.explanation ? `<div class="pyq-card-exp"><strong>Explanation:</strong> ${esc(x.explanation)}</div>` : ''}
     </article>`).join('') || '<p style="color:var(--text-muted)">No questions match your current filter.</p>';
   }
-  ['pyq-year', 'pyq-subj', 'pyq-search'].forEach(id => { $(id).oninput = () => { pyqPage = 1; renderPYQ(); }; });
+  ['pyq-subj', 'pyq-search'].forEach(id => { $(id).oninput = () => { pyqPage = 1; renderPYQ(); }; });
   $('pyq-prev').onclick = () => { if (pyqPage > 1) { pyqPage--; renderPYQ(); } };
   $('pyq-next').onclick = () => { pyqPage++; renderPYQ(); };
   $('btn-pyq-practice').onclick = () => {
-    const yr = $('pyq-year').value, sj = $('pyq-subj').value;
+    const sj = $('pyq-subj').value;
     const pool = flatQuestions.filter(x => {
       if (String(x.question || '').toLowerCase().includes("what identifies 'kerion'")) return false;
-      return (yr === 'all' || String(x.year || '') === yr) && (sj === 'all' || x.subject === sj);
+      return sj === 'all' || x.subject === sj;
     }).sort(() => Math.random() - 0.5).slice(0, 30);
     if (!pool.length) { toast('No PYQs match filter'); return; }
     launchQuiz('PYQ Practice', pool, 'practice', 30, 1, 0);
