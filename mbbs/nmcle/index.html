@@ -6,6 +6,10 @@
   <title>Student Dashboard | NMCLE &amp; PGCEE Prep — CEE Medico Nepal</title>
   <meta name="description" content="Student dashboard for NMCLE & PGCEE exam preparation with Google login, 1-day free demo, daily PYQ challenge, mock exams, practice sets, mistake notebook, bookmarks, analytics, leaderboard, and schedules.">
   <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#0284c7">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="CEE Medico">
   <!-- Open Graph -->
     <meta property="og:title" content="CEE Medico Nepal – Practice MCQs & Mock Tests for CEE 2082/2083">
     <meta property="og:description" content="Nepal's leading platform for CEE medical entrance preparation. Free MCQs, quizzes, and NEET-style mock tests.">
@@ -80,6 +84,10 @@
     .mod-btn.active{background:var(--primary);color:#fff}
     .theme-btn{width:38px;height:38px;border-radius:50%;border:1px solid var(--border);background:var(--bg-subtle);color:var(--primary);display:inline-flex;align-items:center;justify-content:center;flex-shrink:0}
     .btn-google-login{display:inline-flex;align-items:center;gap:7px;padding:8px 14px;border-radius:var(--radius-full);border:1.5px solid var(--border);background:var(--bg-surface);color:var(--text-main);font-size:.8rem;font-weight:700;min-height:38px}
+    .btn-install-app{display:inline-flex;align-items:center;gap:7px;padding:8px 13px;border-radius:var(--radius-full);border:1.5px solid var(--primary);background:var(--primary-soft);color:var(--primary);font-size:.8rem;font-weight:800;min-height:38px;white-space:nowrap}
+    .btn-install-app:hover{background:var(--primary);color:#fff}
+    .offline-chip{display:none;align-items:center;gap:5px;padding:5px 10px;border-radius:var(--radius-full);background:var(--warning-bg);color:var(--warning);font-size:.72rem;font-weight:800;white-space:nowrap}
+    .offline-chip.show{display:inline-flex}
     .user-chip-wrap{position:relative}
     .user-chip-btn{display:inline-flex;align-items:center;gap:7px;padding:4px 10px 4px 4px;border-radius:var(--radius-full);border:1.5px solid var(--border);background:var(--bg-subtle);color:var(--text-main);font-size:.8rem;font-weight:700;min-height:38px}
     .user-avatar-sm{width:28px;height:28px;border-radius:50%;background:var(--primary);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:.76rem}
@@ -313,6 +321,7 @@
     @media(max-width:480px){
       .container{width:96%}
       .btn-google-login span{display:none}
+      .btn-install-app span{display:none}
       .mod-btn{padding:5px 8px;font-size:.7rem}
       .quiz-nav-bar{flex-direction:column}
       .quiz-nav-right{width:100%}
@@ -342,6 +351,10 @@
         <button type="button" class="mod-btn active" data-mod="nmcle">NMCLE</button>
         <button type="button" class="mod-btn" data-mod="pgcee">PGCEE</button>
       </div>
+      <span class="offline-chip" id="offline-chip" title="You are offline. Cached MCQs are available."><i class="fas fa-wifi"></i> Offline</span>
+      <button type="button" class="btn-install-app" id="btn-install-app" title="Install App / Create Shortcut">
+        <i class="fas fa-download"></i><span>Install App</span>
+      </button>
       <button type="button" class="btn-google-login" id="btn-google-signin">
         <i class="fab fa-google" style="color:#ea4335"></i><span>Sign in</span>
       </button>
@@ -826,6 +839,25 @@
     <li>Auto-saves progress &amp; auto-submits at 00:00.</li>
   </ul>
 </aside>
+
+<!-- INSTALL / CREATE SHORTCUT HELP MODAL -->
+<div class="modal-bg" id="install-modal">
+  <div class="modal" style="max-width:460px">
+    <h3 class="card-title"><i class="fas fa-mobile-screen-button" style="color:var(--primary)"></i> Install App / Create Shortcut</h3>
+    <p style="font-size:.88rem;color:var(--text-muted);margin-bottom:12px">
+      Add <strong>CEE Medico Nepal</strong> to your Home Screen or Desktop so you can open it like a native app and use cached MCQs offline.
+    </p>
+    <div style="background:var(--bg-subtle);border:1px solid var(--border-subtle);border-radius:var(--radius);padding:12px 14px;font-size:.84rem;line-height:1.65;margin-bottom:14px">
+      <div style="margin-bottom:8px"><strong>Chrome (Desktop):</strong> Click the <strong>Install</strong> icon in the address bar, or open menu <strong>⋮ → Cast, save, and share → Install page as app… / Create shortcut…</strong></div>
+      <div style="margin-bottom:8px"><strong>Chrome (Android):</strong> Tap menu <strong>⋮ → Install app</strong> or <strong>Add to Home screen</strong>.</div>
+      <div><strong>Safari (iPhone / iPad):</strong> Tap the <strong>Share</strong> icon and select <strong>Add to Home Screen</strong>.</div>
+    </div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap">
+      <button type="button" class="btn btn-primary" id="btn-download-html"><i class="fas fa-file-arrow-down"></i> Download Offline HTML</button>
+      <button type="button" class="btn btn-ghost" onclick="$('install-modal').classList.remove('open')">Close</button>
+    </div>
+  </div>
+</div>
 
 <footer><div class="container">&copy; 2026 CEE Medico Nepal | NMCLE &amp; PGCEE Student Dashboard</div></footer>
 <div class="toast" id="toast"></div>
@@ -2256,6 +2288,161 @@
         </div>`).join('')}`;
     $('attempt-review-drawer').classList.add('open');
   };
+
+  /* ── PWA INSTALL / CREATE SHORTCUT + OFFLINE CACHE & AUTO-UPDATE ── */
+  let deferredInstallPrompt = null;
+
+  (function setupManifest() {
+    try {
+      const manifest = {
+        name: 'CEE Medico Nepal — NMCLE & PGCEE Prep',
+        short_name: 'CEE Medico',
+        start_url: location.href,
+        display: 'standalone',
+        background_color: '#f0f9ff',
+        theme_color: '#0284c7',
+        icons: [
+          {
+            src: 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192"><rect width="192" height="192" rx="36" fill="#0284c7"/><text x="50%" y="56%" dominant-baseline="middle" text-anchor="middle" font-family="Arial,sans-serif" font-weight="bold" font-size="84" fill="#ffffff">CM</text></svg>'),
+            sizes: '192x192',
+            type: 'image/svg+xml'
+          },
+          {
+            src: 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="96" fill="#0284c7"/><text x="50%" y="56%" dominant-baseline="middle" text-anchor="middle" font-family="Arial,sans-serif" font-weight="bold" font-size="220" fill="#ffffff">CM</text></svg>'),
+            sizes: '512x512',
+            type: 'image/svg+xml'
+          }
+        ]
+      };
+      const blob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
+      const link = document.createElement('link');
+      link.rel = 'manifest';
+      link.href = URL.createObjectURL(blob);
+      document.head.appendChild(link);
+    } catch (e) {}
+  })();
+
+  window.addEventListener('beforeinstallprompt', e => {
+    e.preventDefault();
+    deferredInstallPrompt = e;
+    const btn = $('btn-install-app');
+    if (btn) btn.style.display = 'inline-flex';
+  });
+
+  window.addEventListener('appinstalled', () => {
+    deferredInstallPrompt = null;
+    toast('App shortcut installed successfully!', 'success');
+  });
+
+  $('btn-install-app').onclick = async () => {
+    if (deferredInstallPrompt) {
+      deferredInstallPrompt.prompt();
+      const { outcome } = await deferredInstallPrompt.userChoice;
+      if (outcome === 'accepted') toast('Installing app shortcut…', 'success');
+      deferredInstallPrompt = null;
+      return;
+    }
+    $('install-modal').classList.add('open');
+  };
+  $('install-modal').onclick = e => { if (e.target === $('install-modal')) $('install-modal').classList.remove('open'); };
+
+  $('btn-download-html').onclick = () => {
+    try {
+      const html = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+      const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'CEE-Medico-NMCLE-Dashboard.html';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      toast('Offline HTML file downloaded!', 'success');
+    } catch (e) {
+      toast('Could not download HTML file.', 'error');
+    }
+  };
+
+  function updateOnlineStatus() {
+    const online = navigator.onLine;
+    const chip = $('offline-chip');
+    if (chip) chip.classList.toggle('show', !online);
+    if (online && currentUser) {
+      loadSyllabusWithCache(false).catch(() => {});
+      loadDaily();
+      if (swRegistration) swRegistration.update().catch(() => {});
+    }
+  }
+  window.addEventListener('online', () => {
+    toast('Back online! Checking for latest updates…', 'info');
+    updateOnlineStatus();
+  });
+  window.addEventListener('offline', () => {
+    toast('You are offline. Using cached app & MCQs.', 'info');
+    updateOnlineStatus();
+  });
+  updateOnlineStatus();
+
+  let swRegistration = null;
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+    const swCode = `
+      const CACHE_NAME = 'ceemedico-offline-v1';
+      self.addEventListener('install', event => {
+        self.skipWaiting();
+        event.waitUntil(
+          caches.open(CACHE_NAME).then(cache => cache.addAll([self.location.href]).catch(() => {}))
+        );
+      });
+      self.addEventListener('activate', event => {
+        event.waitUntil(
+          caches.keys().then(keys => Promise.all(keys.filter(k => k !== CACHE_NAME).map(k => caches.delete(k))))
+            .then(() => self.clients.claim())
+        );
+      });
+      self.addEventListener('fetch', event => {
+        const req = event.request;
+        if (req.method !== 'GET') return;
+        const url = new URL(req.url);
+        if (url.origin === location.origin) {
+          event.respondWith(
+            fetch(req).then(res => {
+              const copy = res.clone();
+              caches.open(CACHE_NAME).then(c => c.put(req, copy));
+              return res;
+            }).catch(() => caches.match(req).then(r => r || caches.match(self.location.href)))
+          );
+        } else {
+          event.respondWith(
+            caches.match(req).then(cached => {
+              const net = fetch(req).then(res => {
+                if (res && res.ok) {
+                  const copy = res.clone();
+                  caches.open(CACHE_NAME).then(c => c.put(req, copy));
+                }
+                return res;
+              }).catch(() => cached);
+              return cached || net;
+            })
+          );
+        }
+      });
+    `;
+    try {
+      const swBlob = new Blob([swCode], { type: 'text/javascript' });
+      const swUrl = URL.createObjectURL(swBlob);
+      navigator.serviceWorker.register(swUrl).then(reg => {
+        swRegistration = reg;
+        reg.addEventListener('updatefound', () => {
+          const nw = reg.installing;
+          if (!nw) return;
+          nw.addEventListener('statechange', () => {
+            if (nw.state === 'installed' && navigator.serviceWorker.controller) {
+              toast('App updated for offline use!', 'success');
+            }
+          });
+        });
+      }).catch(() => {});
+    } catch (e) {}
+  }
 </script>
 </body>
 </html>
