@@ -656,6 +656,339 @@
     });
   }
 
+  function renderUsers() {
+    const f = $('user-filter').value;
+    const term = ($('user-search').value || '').toLowerCase();
+    const entries = Object.entries(usersData).filter(([uid, u]) => {
+      const acc = (u && u.access) || {};
+      const prof = (u && u.profile) || {};
+      const st = acc.status || 'demo';
+      const name = (prof.name || acc.name || 'Student').toLowerCase();
+      const email = (prof.email || acc.email || uid).toLowerCase();
+      return (f === 'all' || st === f) && (!term || name.includes(term) || email.includes(term) || uid.toLowerCase().includes(term));
+    });
+    $('user-count').textContent = entries.length;
+    if (!entries.length) {
+      $('users-tbody').innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--muted)">No matching users found.</td></tr>';
+      return;
+    }
+    $('users-tbody').innerHTML = entries.map(([uid, u]) => {
+      const acc = (u && u.access) || {};
+      const prof = (u && u.profile) || {};
+      const name = prof.name || acc.name || 'Student';
+      const email = prof.email || acc.email || uid;
+      const st = acc.status || 'demo';
+      const exp = acc.expiresAt || acc.demoExpiresAt;
+      const expStr = exp ? new Date(Number(exp)).toLocaleDateString('en-GB') : '—';
+      const dateVal = exp ? new Date(Number(exp)).toISOString().slice(0, 10) : '';
+      const waMsg = `Hello ${name}, your NMCLE/PGCEE account (${email}) status is ${st.toUpperCase()}${expStr !== '—' ? ' (until ' + expStr + ')' : ''}.`;
+      return `<tr>
+        <td><strong>${esc(name)}</strong><br><small style="color:var(--muted)">${esc(email)}</small></td>
+        <td><span class="badge b-${esc(st)}">${esc(st)}</span></td>
+        <td>${esc(acc.plan || '1-Day Demo')}<br><small>Until: ${expStr}</small></td>
+        <td><input type="date" class="input" data-date-uid="${esc(uid)}" value="${dateVal}" style="min-width:140px"></td>
+        <td>
+          <div style="display:flex;gap:5px;flex-wrap:wrap">
+            <button type="button" class="btn btn-success btn-sm" data-act="monthly" data-uid="${esc(uid)}">+1 Month</button>
+            <button type="button" class="btn btn-primary btn-sm" data-act="fixed" data-uid="${esc(uid)}">Set Date</button>
+            <button type="button" class="btn btn-warning btn-sm" data-act="block" data-uid="${esc(uid)}" data-next="${st === 'blocked' ? 'demo' : 'blocked'}">${st === 'blocked' ? 'Unblock' : 'Block'}</button>
+            <a class="btn btn-wa btn-sm" href="https://wa.me/97798122240229?text=${encodeURIComponent(waMsg)}" target="_blank" rel="noopener" title="Message via WhatsApp"><i class="fab fa-whatsapp"></i></a>
+            <button type="button" class="btn btn-danger btn-sm" data-act="delete" data-uid="${esc(uid)}" aria-label="Delete user"><i class="fas fa-trash"></i></button>
+          </div>
+        </td>
+      </tr>`;
+    }).join('');
+  }
+
+  $('users-tbody').addEventListener('click', e => {
+    const btn = e.target.closest('button[data-act]');
+    if (!btn) return;
+    const uid = btn.dataset.uid;
+    const act = btn.dataset.act;
+    const ref = db.ref(`users/${uid}/access`);
+
+    if (act === 'monthly') {
+      const current = (usersData[uid] && usersData[uid].access) || {};
+      const base = Math.max(Date.now(), Number(current.expiresAt) || 0);
+      const exp = new Date(base);
+      exp.setDate(exp.getDate() + 30);
+      ref.update({ uid, registeredAt: current.registeredAt || Date.now(), status: 'approved', plan: 'Monthly', expiresAt: exp.getTime(), blockedFromStatus: null })
+        .then(() => { toast('Approved for +1 Month'); loadUsers(); })
+        .catch(err => toast('Error: ' + err.message));
+    } else if (act === 'fixed') {
+      const inp = document.querySelector(`input[data-date-uid="${uid}"]`);
+      if (!inp || !inp.value) return toast('Pick a date first');
+      if (!isValidDateString(inp.value)) return toast('Choose a valid expiry date');
+      const current = (usersData[uid] && usersData[uid].access) || {};
+      const exp = new Date(inp.value + 'T23:59:59+05:45').getTime();
+      ref.update({ uid, registeredAt: current.registeredAt || Date.now(), status: 'approved', plan: 'Custom Date', expiresAt: exp, blockedFromStatus: null })
+        .then(() => { toast('Expiry updated'); loadUsers(); })
+        .catch(err => toast('Error: ' + err.message));
+    } else if (act === 'block') {
+      const current = (usersData[uid] && usersData[uid].access) || {};
+      const nextStatus = btn.dataset.next;
+      const patch = nextStatus === 'blocked'
+        ? { uid, registeredAt: current.registeredAt || Date.now(), status: 'blocked', blockedFromStatus: current.status || 'demo' }
+        : { uid, registeredAt: current.registeredAt || Date.now(), status: current.blockedFromStatus || 'demo', blockedFromStatus: null };
+      ref.update(patch)
+        .then(() => { toast('Status updated'); loadUsers(); })
+        .catch(err => toast('Error: ' + err.message));
+    } else if (act === 'delete') {
+      askConfirm('Delete User', 'Remove this student data record from Realtime Database? This does NOT delete the Firebase Authentication account.', () => {
+        db.ref(`users/${uid}`).remove()
+          .then(() => { toast('User deleted'); loadUsers(); })
+          .catch(err => toast('Error: ' + err.message));
+      });
+    }
+  });
+
+  $('user-search').addEventListener('input', renderUsers);
+  $('user-filter').addEventListener('change', renderUsers);
+  $('btn-refresh-users').addEventListener('click', loadUsers);
+
+  $('btn-export-users').addEventListener('click', () => {
+    const rows = [['Name', 'Email', 'Status', 'Plan', 'Expiry']];
+    Object.entries(usersData).forEach(([uid, u]) => {
+      const acc = (u && u.access) || {};
+      const prof = (u && u.profile) || {};
+      const name = String(prof.name || acc.name || 'Student').replace(/"/g, '""');
+      const email = String(prof.email || acc.email || uid).replace(/"/g, '""');
+      const exp = acc.expiresAt || acc.demoExpiresAt;
+      const expStr = exp ? new Date(Number(exp)).toISOString().slice(0, 10) : '';
+      rows.push([`"${name}"`, `"${email}"`, acc.status || 'demo', `"${acc.plan || '1-Day Demo'}"`, expStr]);
+    });
+    const blob = new Blob([rows.map(r => r.join(',')).join('\n')], { type: 'text/csv;charset=utf-8;' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `nmcle_users_${new Date().toISOString().slice(0,10)}.csv`;
+    a.click();
+    toast('Users CSV exported');
+  });
+
+  /* ── 2. MCQ SETS MANAGEMENT ── */
+  function loadSets() {
+    db.ref(dbPath()).once('value').then(snap => {
+      setsData = snap.val() || {};
+      const entries = Object.entries(setsData);
+      $('sets-count').textContent = entries.length;
+      const opts = entries.map(([k, s]) => `<option value="${esc(k)}">${esc(s.name || k)} (${esc(s.subject || 'Other')})</option>`).join('');
+      $('q-set-select').innerHTML = opts;
+      $('bulk-set-select').innerHTML = opts;
+      $('sets-list').innerHTML = entries.length ? entries.map(([k, s]) => {
+        const cnt = Object.keys((s && s.questions) || {}).length;
+        return `<div class="q-item">
+          <div class="q-item-head">
+            <div><strong>${esc(s.name || k)}</strong> <span class="badge b-blue">${esc(s.subject || 'Other')}</span> <small style="color:var(--muted)">(${cnt} MCQs)</small></div>
+            <div style="display:flex;gap:6px">
+              <button type="button" class="btn btn-primary btn-sm" data-open-set="${esc(k)}">Open Questions</button>
+              <button type="button" class="btn btn-danger btn-sm" data-del-set="${esc(k)}"><i class="fas fa-trash"></i></button>
+            </div>
+          </div>
+        </div>`;
+      }).join('') : '<p style="color:var(--muted)">No MCQ sets found.</p>';
+    }).catch(err => toast('Sets load error: ' + err.message));
+  }
+
+  $('btn-create-set').addEventListener('click', () => {
+    const name = $('new-set-name').value.trim();
+    const subject = $('new-set-subj').value.trim() || 'Other';
+    if (!name) return toast('Enter a set name');
+    db.ref(dbPath()).push({ name, subject, createdAt: Date.now() })
+      .then(() => { $('new-set-name').value = ''; $('new-set-subj').value = ''; toast('Set created'); loadSets(); })
+      .catch(err => toast('Error: ' + err.message));
+  });
+
+  $('sets-list').addEventListener('click', e => {
+    const openBtn = e.target.closest('button[data-open-set]');
+    if (openBtn) {
+      activeSetKey = openBtn.dataset.openSet;
+      $('set-questions-card').style.display = 'block';
+      renderActiveSetQuestions(activeSetKey);
+      return;
+    }
+    const delBtn = e.target.closest('button[data-del-set]');
+    if (delBtn) {
+      const k = delBtn.dataset.delSet;
+      askConfirm('Delete Set', 'Delete this entire MCQ set and all its questions?', () => {
+        db.ref(`${dbPath()}/${k}`).remove()
+          .then(() => { toast('Set deleted'); loadSets(); })
+          .catch(err => toast('Error: ' + err.message));
+      });
+    }
+  });
+
+  $('btn-close-qlist').addEventListener('click', () => { $('set-questions-card').style.display = 'none'; activeSetKey = null; });
+  $('active-set-search').addEventListener('input', () => { if (activeSetKey) renderActiveSetQuestions(activeSetKey); });
+  $('btn-export-set-json').addEventListener('click', () => {
+    if (!activeSetKey || !setsData[activeSetKey]) return;
+    const qs = Object.values(setsData[activeSetKey].questions || {});
+    const blob = new Blob([JSON.stringify(qs, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `${activeSetKey}.json`;
+    a.click();
+    toast('Exported set JSON');
+  });
+
+  function renderActiveSetQuestions(key) {
+    const set = setsData[key];
+    if (!set) return;
+    $('active-set-title').textContent = set.name || key;
+    const term = ($('active-set-search').value || '').toLowerCase();
+    const qs = Object.entries(set.questions || {}).filter(([, q]) => !term || String(q.question || '').toLowerCase().includes(term));
+    const box = $('active-set-questions');
+    if (!qs.length) { box.innerHTML = '<p style="color:var(--muted)">No questions found.</p>'; return; }
+    box.innerHTML = qs.map(([qk, q], i) => `
+      <div class="q-item">
+        <div class="q-item-head">
+          <div style="flex:1">
+            <strong>${i + 1}. ${esc(q.question)}</strong>
+            ${q.year ? `<span class="badge b-demo">${esc(q.year)}</span>` : ''}
+            <div style="font-size:.8rem;color:var(--muted);margin-top:4px">
+              Ans: <strong>${['A','B','C','D'][Number(q.correct)] || '?'}</strong> ${q.explanation ? '— ' + esc(q.explanation) : ''}
+            </div>
+          </div>
+          <div style="display:flex;gap:5px">
+            <button type="button" class="btn btn-light btn-sm" data-edit-q="${esc(qk)}"><i class="fas fa-pen"></i></button>
+            <button type="button" class="btn btn-danger btn-sm" data-del-q="${esc(qk)}"><i class="fas fa-trash"></i></button>
+          </div>
+        </div>
+      </div>`).join('');
+  }
+
+  $('active-set-questions').addEventListener('click', e => {
+    const delBtn = e.target.closest('button[data-del-q]');
+    if (delBtn && activeSetKey) {
+      const qk = delBtn.dataset.delQ;
+      askConfirm('Delete Question', 'Remove this question?', () => {
+        db.ref(`${dbPath()}/${activeSetKey}/questions/${qk}`).remove()
+          .then(() => { delete setsData[activeSetKey].questions[qk]; renderActiveSetQuestions(activeSetKey); toast('Deleted'); })
+          .catch(err => toast('Error: ' + err.message));
+      });
+      return;
+    }
+    const editBtn = e.target.closest('button[data-edit-q]');
+    if (editBtn && activeSetKey) {
+      const qk = editBtn.dataset.editQ;
+      const q = setsData[activeSetKey].questions[qk];
+      if (!q) return;
+      $('edit-q-set').value = activeSetKey;
+      $('edit-q-key').value = qk;
+      $('q-set-select').value = activeSetKey;
+      $('q-subject').value = q.subject || '';
+      $('q-year').value = q.year || '';
+      $('q-text').value = q.question || '';
+      (q.options || []).forEach((o, i) => { if ($('q-opt-' + i)) $('q-opt-' + i).value = o; });
+      $('q-correct').value = Number.isInteger(q.correct) && q.correct >= 0 && q.correct <= 3 ? String(q.correct) : '0';
+      $('q-exp').value = q.explanation || '';
+      $('q-form-title').textContent = 'Edit MCQ';
+      document.querySelector('[data-panel="panel-add"]').click();
+    }
+  });
+
+  /* ── 3. ADD / EDIT MCQ ── */
+  $('btn-reset-q').addEventListener('click', () => {
+    ['edit-q-set','edit-q-key','q-subject','q-year','q-text','q-opt-0','q-opt-1','q-opt-2','q-opt-3','q-exp'].forEach(id => $(id).value = '');
+    $('q-correct').value = '0';
+    $('q-form-title').textContent = 'Add New MCQ';
+  });
+
+  $('btn-save-q').addEventListener('click', () => {
+    const setKey = $('q-set-select').value;
+    const question = $('q-text').value.trim();
+    const options = [0,1,2,3].map(i => $('q-opt-' + i).value.trim());
+    if (!setKey || !question || options.some(o => !o)) return toast('Fill target set, question, and all 4 options');
+    const correct = Number($('q-correct').value);
+    const payload = {
+      question, options, correct,
+      explanation: $('q-exp').value.trim(),
+      subject: $('q-subject').value.trim() || (setsData[setKey] && setsData[setKey].subject) || 'Other',
+      year: $('q-year').value.trim()
+    };
+    const editKey = $('edit-q-key').value;
+    const ref = editKey ? db.ref(`${dbPath()}/${setKey}/questions/${editKey}`) : db.ref(`${dbPath()}/${setKey}/questions`).push();
+    ref.set(payload)
+      .then(() => { toast(editKey ? 'MCQ updated' : 'MCQ added'); $('btn-reset-q').click(); loadSets(); })
+      .catch(err => toast('Error: ' + err.message));
+  });
+
+  /* ── 4. BULK IMPORT ── */
+  $('btn-bulk-import').addEventListener('click', () => {
+    const setKey = $('bulk-set-select').value;
+    if (!setKey) return toast('Select a target set');
+    let arr;
+    try { arr = JSON.parse($('bulk-json').value); } catch { return toast('Invalid JSON format'); }
+    if (!Array.isArray(arr) || !arr.length) return toast('Provide a non-empty JSON array');
+    const invalid = arr.map((q, i) => ({ index: i + 1, error: validateQuestion(q) })).filter(x => x.error);
+    if (invalid.length) return toast(`Import stopped: ${invalid.length} invalid row(s). First error: Q${invalid[0].index} — ${invalid[0].error}`);
+    const updates = {};
+    arr.forEach(q => {
+      const k = db.ref(`${dbPath()}/${setKey}/questions`).push().key;
+      updates[k] = {
+        question: q.question.trim(), options: q.options.map(o => o.trim()),
+        correct: q.correct,
+        explanation: String(q.explanation || ''),
+        subject: q.subject || (setsData[setKey] && setsData[setKey].subject) || 'Other',
+        year: q.year ? String(q.year) : ''
+      };
+    });
+    db.ref(`${dbPath()}/${setKey}/questions`).update(updates)
+      .then(() => { $('bulk-json').value = ''; toast(`Imported ${Object.keys(updates).length} validated MCQs`); loadSets(); })
+      .catch(err => toast('Import error: ' + err.message));
+  });
+
+  /* ── HELPERS FOR DAILY PYQ ── */
+  const todayNST = () => {
+    const parts = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kathmandu', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date());
+    const p = Object.fromEntries(parts.map(x => [x.type, x.value]));
+    return `${p.year}-${p.month}-${p.day}`;
+  };
+  function isValidDateString(value) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+    const [y, m, d] = value.split('-').map(Number);
+    const dt = new Date(Date.UTC(y, m - 1, d));
+    return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
+  }
+  let autoPool = [];
+  let autoSchedulePlan = [];
+  function shuffleArr(arr) {
+    const a = arr.slice();
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+  function validateQuestion(q) {
+    if (!q || typeof q !== 'object' || Array.isArray(q)) return 'Question must be an object';
+    if (typeof q.question !== 'string' || !q.question.trim()) return 'Question text is empty';
+    if (!Array.isArray(q.options) || q.options.length !== 4) return 'Every MCQ must contain exactly 4 options';
+    if (q.options.some(o => typeof o !== 'string' || !o.trim())) return 'All 4 options must be non-empty strings';
+    if (!Number.isInteger(q.correct) || q.correct < 0 || q.correct > 3) return 'Correct must be an integer from 0 to 3';
+    return '';
+  }
+  function normalizeAutoQuestion(q, fallbackId, fallbackSubject) {
+    if (validateQuestion(q)) return null;
+    return {
+      id: q.id || fallbackId,
+      question: q.question.trim(),
+      options: q.options.map(o => o.trim()),
+      correct: q.correct,
+      explanation: q.explanation ? String(q.explanation) : '',
+      subject: q.subject || fallbackSubject || 'Other',
+      year: q.year ? String(q.year) : ''
+    };
+  }
+  function removeDuplicateQuestions(list) {
+    const seen = new Set();
+    return list.filter(q => {
+      const key = String(q.question || '').toLocaleLowerCase().replace(/\s+/g, ' ').trim();
+      if (!key || seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  }
+
   $('auto-json-file').addEventListener('change', e => {
     const file = e.target.files && e.target.files[0];
     if (!file) return;
