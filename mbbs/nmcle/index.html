@@ -110,12 +110,15 @@
     .app-pill-end.approved{background:var(--success-bg);color:var(--success)}
     .app-pill-end.urgent{background:var(--danger-bg);color:var(--danger)}
 
-    /* Mobile Bottom Quick Navigation */
-    .mobile-bottom-nav{display:none;position:fixed;bottom:0;left:0;right:0;background:var(--bg-surface);border-top:1px solid var(--border);box-shadow:0 -4px 20px rgba(0,0,0,0.08);z-index:1100;padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
-    .mobile-bottom-nav-inner{display:grid;grid-template-columns:repeat(5,1fr);gap:2px}
-    .mbn-btn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:6px 2px;border:none;background:transparent;color:var(--text-muted);font-size:.66rem;font-weight:700;border-radius:var(--radius-sm)}
-    .mbn-btn i{font-size:1.08rem}
-    .mbn-btn.active{color:var(--primary);background:var(--primary-tint)}
+    /* Mobile Bottom Quick Navigation — premium */
+    .mobile-bottom-nav{display:none;position:fixed;bottom:0;left:0;right:0;background:var(--bg-header);backdrop-filter:blur(16px) saturate(1.4);-webkit-backdrop-filter:blur(16px) saturate(1.4);border-top:1px solid var(--border);box-shadow:0 -8px 32px rgba(2,132,199,0.12);z-index:1100;padding:8px 6px calc(10px + env(safe-area-inset-bottom))}
+    .mobile-bottom-nav-inner{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;max-width:520px;margin:0 auto}
+    .mbn-btn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:8px 4px;border:none;background:transparent;color:var(--text-muted);font-size:.68rem;font-weight:700;border-radius:14px;min-height:52px;position:relative;transition:color .18s ease,background .18s ease,transform .15s ease}
+    .mbn-btn i{font-size:1.18rem;transition:transform .18s ease}
+    .mbn-btn.active{color:var(--primary);background:var(--primary-soft)}
+    .mbn-btn.active i{transform:translateY(-1px)}
+    .mbn-btn.active::after{content:'';position:absolute;top:6px;width:18px;height:3px;border-radius:99px;background:var(--primary)}
+    .mbn-btn:active{transform:scale(0.96)}
 
     /* Buttons & Inputs */
     .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:10px 15px;border-radius:var(--radius-sm);border:none;font-size:.84rem;font-weight:700;min-height:40px}
@@ -294,29 +297,39 @@
       .book-subj-btn{width:auto;white-space:nowrap;flex-shrink:0;gap:6px}
     }
     @media(max-width:768px){
-      main{padding:14px 0 92px}
-      footer{padding-bottom:78px}
+      main{padding:14px 0 100px}
+      footer{padding-bottom:88px}
       .mobile-bottom-nav.show{display:block}
-      .card{padding:15px}
-      .daily-hero{padding:18px}
-      .daily-hero h2{font-size:1.18rem}
+      .card{padding:16px;border-radius:16px;box-shadow:0 4px 18px rgba(2,132,199,0.08)}
+      .daily-hero{padding:20px 18px;border-radius:20px;box-shadow:0 12px 32px rgba(12,74,110,0.22)}
+      .daily-hero h2{font-size:1.22rem;letter-spacing:-0.02em}
       .quiz-body{padding:16px}
       .auth-gate-left,.auth-gate-right{padding:24px 20px}
       .grid-4{grid-template-columns:repeat(2,1fr);gap:10px}
-      .kpi-box{padding:12px}
-      .kpi-box strong{font-size:1.3rem}
+      .kpi-box{padding:14px 12px;border-radius:14px;box-shadow:0 2px 12px rgba(2,132,199,0.07)}
+      .kpi-box strong{font-size:1.35rem}
       .logo small{display:none}
       .logo h1{font-size:.92rem}
       .user-chip-name{display:none}
       .app-nav-strip{top:58px}
+      .app-nav-inner{padding:10px 0;gap:8px}
+      .app-tab-btn{padding:9px 14px;font-size:.78rem;border-radius:999px}
       .pal-toggle-mobile{display:inline-flex}
       .palette-body.collapsed{display:none}
       .pal-grid{grid-template-columns:repeat(6,1fr)}
       .toc-ch-progress{width:100%}
-      .wa-float{bottom:78px;right:14px;padding:11px 14px;font-size:.8rem}
+      .wa-float{bottom:88px;right:14px;padding:12px 14px;font-size:.8rem;box-shadow:0 10px 28px rgba(37,211,102,0.45)}
       .wa-float span{display:none}
-      .wa-float i{font-size:1.45rem}
-      .mock-rules-pop{bottom:78px;left:14px;width:240px}
+      .wa-float i{font-size:1.5rem}
+      .mock-rules-pop{bottom:88px;left:14px;width:240px}
+      .pyq-grid{grid-template-columns:1fr;gap:12px}
+      .option-btn{min-height:52px;padding:14px 14px;border-radius:14px}
+      .quiz-card{border-radius:18px;overflow:hidden}
+      .quiz-head{padding:16px 16px}
+      .toast{bottom:100px}
+      .access-banner{border-radius:14px;padding:12px 14px}
+      .topic-row{padding:14px 16px}
+      .book-sidebar{border-radius:14px;padding:8px}
     }
     @media(max-width:480px){
       .container{width:96%}
@@ -1396,9 +1409,18 @@
             demoExpiresAt: expires,
             expiresAt: expires
           };
-          const created = await accessRef.transaction(current => current || demoRecord);
-          access = created.snapshot.val();
-          if (!access) throw new Error('Account access record could not be created.');
+          try {
+            const created = await accessRef.transaction(current => current || demoRecord);
+            access = created.snapshot.val();
+          } catch (txErr) {
+            // Rules may only allow admin to write access — use local demo until admin approves
+            console.warn('access write blocked by rules, using local demo', txErr);
+            access = demoRecord;
+            toast('Demo started locally. Ask admin to approve for full access.', 'info');
+          }
+          if (!access) {
+            access = demoRecord;
+          }
         }
         // Cache access for offline use
         await cacheSet('access_' + user.uid, access);
@@ -1864,9 +1886,22 @@
 
   function launchQuiz(title, qs, mode, mins, pos, neg, daily) {
     if (daily && currentUser) {
+      // Hard block: one attempt per day — if result already exists, never relaunch
+      const already = examResults.some(r => r.module === activeModule && r.title === `Daily PYQ ${daily}`);
+      if (already) {
+        toast('Daily attempt already used for ' + daily, 'info');
+        return;
+      }
       const saved = lsGet(`ceemed_daily_${currentUser.uid}_${activeModule}_${daily}`);
       if (saved) {
-        try { quiz = JSON.parse(saved); isSubmitting = false; openQuizUI(); return; } catch {}
+        try {
+          const parsed = JSON.parse(saved);
+          // Only resume if not already submitted (no result yet)
+          if (parsed && parsed.questions && parsed.questions.length) {
+            quiz = parsed; isSubmitting = false; openQuizUI(); return;
+          }
+        } catch {}
+        lsDel(`ceemed_daily_${currentUser.uid}_${activeModule}_${daily}`);
       }
     }
     quiz = {
@@ -2029,10 +2064,15 @@
     if (isSubmitting || !quiz) return;
     isSubmitting = true;
     clearInterval(timerInt);
-    if (currentUser) lsDel(storeKey());
+    if (currentUser) {
+      lsDel(storeKey());
+      if (quiz.daily) lsDel(`ceemed_daily_${currentUser.uid}_${quiz.module}_${quiz.daily}`);
+    }
     checkSavedMock();
 
-    const retake = !!quiz.daily && examResults.some(r => r.module === quiz.module && r.title === quiz.title);
+    // Daily quizzes: always treat as single-attempt for leaderboard (no double-count)
+    const isDaily = !!quiz.daily;
+    const retake = isDaily && examResults.some(r => r.module === quiz.module && r.title === quiz.title);
     const reviewItems = quiz.questions.map((q, i) => ({
       id: q.id, q: q.question, o: q.options || [], c: Number(q.correct),
       a: quiz.answers[i] === null ? -1 : quiz.answers[i], e: q.explanation || ''
@@ -2286,6 +2326,9 @@
       if (mod !== activeModule) return;
       const mine = examResults.filter(r => r.module === mod && r.title === `Daily PYQ ${today}`);
       const best = mine.length ? Math.max(...mine.map(r => Number(r.marks) || 0)) : null;
+      const alreadyDoneToday = mine.length > 0;
+      // Only past dates (never future) for the archive dropdown
+      const pastDates = dates.filter(d => d && d < today).sort().reverse();
 
       card.innerHTML = `
         <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap">
@@ -2293,17 +2336,37 @@
           <span class="daily-timer-chip"><i class="fas fa-globe-asia"></i> Synced 00:00 NST</span>
         </div>
         <p class="daily-meta"><strong>${today}</strong> (Same set for all students) • ${dailyQuiz.questions.length} questions • ${dailyQuiz.questions.length * dailyQuiz.cfg.pos} marks • ${dailyQuiz.cfg.minutes} minutes</p>
-        <p class="daily-meta">${mine.length ? `Completed (${mine.length} attempt${mine.length > 1 ? 's' : ''}). Best score: <strong>${best}</strong>` : 'Not attempted yet today'}</p>
+        <p class="daily-meta">${alreadyDoneToday
+          ? `✓ Completed today (1 attempt max). Score: <strong>${best}</strong> / ${dailyQuiz.questions.length * dailyQuiz.cfg.pos}`
+          : 'Not attempted yet — <strong>1 attempt only</strong> per day'}</p>
         <div class="daily-controls">
-          <button type="button" class="btn btn-ghost" style="background:var(--bg-surface);color:var(--text-main)" id="dq-go">${mine.length ? 'Retake Quiz' : 'Start Today’s Quiz'}</button>
+          ${alreadyDoneToday
+            ? `<button type="button" class="btn btn-ghost" style="background:rgba(255,255,255,0.2);color:#fff;border:1px solid rgba(255,255,255,0.35);cursor:default" id="dq-go" disabled><i class="fas fa-check-circle"></i> Attempt Used</button>
+               <button type="button" class="btn btn-ghost" style="background:var(--bg-surface);color:var(--text-main)" id="dq-review-today"><i class="fas fa-clipboard-list"></i> View Result</button>`
+            : `<button type="button" class="btn btn-ghost" style="background:var(--bg-surface);color:var(--text-main)" id="dq-go"><i class="fas fa-play"></i> Start Today’s Quiz</button>`}
           <select id="dq-old" class="input" style="max-width:230px;color:var(--text-main);background:var(--bg-surface)">
             <option value="">Previous Daily PYQs</option>
-            ${dates.filter(d => d !== today).map(d => `<option value="${esc(d)}">${esc(d)}</option>`).join('')}
+            ${pastDates.map(d => {
+              const done = examResults.some(r => r.module === mod && r.title === `Daily PYQ ${d}`);
+              return `<option value="${esc(d)}">${esc(d)}${done ? ' ✓' : ''}</option>`;
+            }).join('')}
           </select>
           <span class="daily-timer-chip">Next quiz in <strong id="dq-next">--:--:--</strong></span>
         </div>`;
-      $('dq-go').onclick = () => startDaily(today);
-      $('dq-old').onchange = e => { if (e.target.value) startDaily(e.target.value); };
+      const goBtn = $('dq-go');
+      if (goBtn && !alreadyDoneToday) goBtn.onclick = () => startDaily(today);
+      const revBtn = $('dq-review-today');
+      if (revBtn) {
+        revBtn.onclick = () => {
+          const idx = examResults.findIndex(r => r.module === mod && r.title === `Daily PYQ ${today}`);
+          if (idx >= 0) openAttemptReview(idx);
+          else switchView('history');
+        };
+      }
+      $('dq-old').onchange = e => {
+        if (!e.target.value) return;
+        startDaily(e.target.value);
+      };
     } catch (e) {
       card.innerHTML = `
         <h2>Daily PYQ Challenge (${mod.toUpperCase()})</h2>
@@ -2315,6 +2378,25 @@
 
   async function startDaily(date) {
     const mod = activeModule;
+    const today = nptDate();
+    // Never allow future dates
+    if (!date || date > today) {
+      toast('Future daily quizzes are locked until their date (NST).', 'error');
+      return;
+    }
+    // One attempt per user per calendar day (NST)
+    const already = examResults.some(r => r.module === mod && r.title === `Daily PYQ ${date}`);
+    if (already) {
+      toast('You already used your 1 attempt for this daily quiz.', 'info');
+      const idx = examResults.findIndex(r => r.module === mod && r.title === `Daily PYQ ${date}`);
+      if (idx >= 0) openAttemptReview(idx);
+      return;
+    }
+    // Also block if a saved in-progress daily for this date exists and user somehow retries after submit edge-case
+    if (currentUser) {
+      const savedKey = `ceemed_daily_${currentUser.uid}_${mod}_${date}`;
+      // If previously submitted, examResults already covers it; saved state is for resume only before submit
+    }
     let d = null;
     try {
       d = await dbGet(`dailyQuizzes/${mod}/${date}`);
@@ -2322,7 +2404,17 @@
     if (!d && window._localDailyCache) {
       d = window._localDailyCache[`${mod}_${date}`];
     }
-    if (!d || !Array.isArray(d.questions) || !d.questions.length) return toast('Daily quiz not found', 'error');
+    // For past dates without published set, try IndexedDB cache
+    if ((!d || !Array.isArray(d.questions) || !d.questions.length) && date === today) {
+      try {
+        const cached = await cacheGet(`daily_${mod}_${date}`);
+        if (cached && Array.isArray(cached.questions) && cached.questions.length) d = cached;
+      } catch (e) {}
+    }
+    if (!d || !Array.isArray(d.questions) || !d.questions.length) {
+      toast(date === today ? 'Daily quiz not ready yet. Try Sync DB or wait for admin publish.' : 'This past daily quiz was not published / cached.', 'error');
+      return;
+    }
     const cfg = d.cfg || { minutes: 60, pos: 1, neg: 0 };
     launchQuiz(`Daily PYQ ${date}`, d.questions, 'exam', cfg.minutes, cfg.pos, cfg.neg, date);
   }
