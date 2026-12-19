@@ -82,8 +82,15 @@
   <header class="sticky top-0 z-40 glass-card border-b border-sky-100 shadow-sm">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-2">
       <a href="/index.html" class="flex items-center gap-2.5 sm:gap-3 min-w-0">
-        <div class="w-9 h-9 sm:w-10 sm:h-10 shrink-0 rounded-xl bg-gradient-to-br from-sky-600 to-blue-700 flex items-center justify-center text-white font-extrabold shadow-md shadow-sky-200">
-          C
+        <!-- Logo Image with fallback -->
+        <div class="w-9 h-9 sm:w-10 sm:h-10 shrink-0 rounded-xl overflow-hidden bg-gradient-to-br from-sky-600 to-blue-700 flex items-center justify-center text-white font-extrabold shadow-md shadow-sky-200">
+          <img
+            src="/img/Logo.png"
+            alt="CEE Medico Nepal Logo"
+            class="w-full h-full object-cover"
+            onerror="this.style.display='none'; this.nextElementSibling.classList.remove('hidden');"
+          />
+          <span class="hidden">C</span>
         </div>
         <div class="min-w-0">
           <h1 class="text-sm sm:text-lg font-extrabold text-slate-900 leading-tight truncate">CEE Medico Nepal</h1>
@@ -400,8 +407,8 @@
       EXAM_SECONDS: 3 * 60 * 60, // 3 hours default for 200 MCQs
       STORAGE_KEY_PROGRESS: 'cee_medico_progress_v1',
       STORAGE_KEY_MISTAKES: 'cee_medico_mistakes_v1',
-      // Only load CEE subjects / nodes
-      CEE_KEYWORDS: ['cee', 'biology', 'botany', 'zoology', 'physics', 'chemistry', 'mat', 'medical', 'mbbs', 'combined', '200'],
+      // Strictly load ONLY sets explicitly tagged with "CEE"
+      CEE_KEYWORDS: ['cee'],
       EXCLUDE_KEYWORDS: ['ioe', 'engineering', 'loksewa', 'neb-only', 'management', 'law', 'csit'],
       FIREBASE: {
         apiKey: "AIzaSyDD5xBrSkX_YXzSnsKxjW8-K6W4rBfV3rg",
@@ -617,7 +624,8 @@
     function isCeeSubjectOrSet(pathKey, name, subject) {
       const hay = `${pathKey} ${name} ${subject}`.toLowerCase();
       if (CONFIG.EXCLUDE_KEYWORDS.some(k => hay.includes(k))) return false;
-      return CONFIG.CEE_KEYWORDS.some(k => hay.includes(k));
+      // Strict word-boundary match so only CEE sets/subjects are loaded
+      return /\bcee\b/i.test(hay);
     }
 
     function normalizeQuestion(raw) {
@@ -661,85 +669,81 @@
       return arr.map(normalizeQuestion).filter(Boolean);
     }
 
-    /* ── 6. Firebase Data Loading (CEE Only) ── */
-    async function fetchCeeSets() {
-      try {
-        // Attempt targeted CEE paths first, fallback to root scan filtered strictly to CEE
-        const candidatePaths = ['cee', 'CEE', 'sets', 'mcq_sets', 'practiceSets', '/'];
-        let snapshot = null;
-        let usedPath = '';
+    /* ── 6. Firebase Data Loading (CEE Only from mcq_sets, matching mock-test (3).html) ── */
+    function getDemoQuestions() {
+      return [
+        { question: "Which organelle is known as the 'powerhouse of the cell'?", options: ["Nucleus", "Ribosome", "Mitochondria", "Golgi Apparatus"], answer: 2, explanation: "Mitochondria produce ATP via cellular respiration, earning them the nickname 'powerhouse of the cell'." },
+        { question: "What is the chemical symbol for Gold?", options: ["Go", "Gd", "Au", "Ag"], answer: 2, explanation: "Gold's symbol Au comes from its Latin name 'Aurum'." },
+        { question: "Newton's second law: F = ?", options: ["mv", "ma", "m/a", "m+a"], answer: 1, explanation: "Force equals mass times acceleration (F = ma)." },
+        { question: "Which gas is most abundant in Earth's atmosphere?", options: ["Oxygen", "Carbon Dioxide", "Nitrogen", "Argon"], answer: 2, explanation: "Nitrogen (N₂) makes up about 78% of Earth's atmosphere." },
+        { question: "The process by which plants make food using sunlight is called:", options: ["Respiration", "Photosynthesis", "Transpiration", "Fermentation"], answer: 1, explanation: "Photosynthesis converts light energy into glucose using CO₂ and water." }
+      ];
+    }
 
-        for (const p of candidatePaths) {
-          const snap = await db.ref(p).once('value');
-          if (snap.exists()) {
-    /* ── 6. Firebase Data Loading (CEE Only from mcq_sets) ── */
+    function useDemoFallback() {
+      state.allSets = [{
+        key: 'demo',
+        name: 'CEE Foundation Demo Set',
+        subject: 'CEE Combined',
+        timestamp: Date.now(),
+        uploadedAt: new Date().toISOString(),
+        questionCount: 5,
+        questions: getDemoQuestions()
+      }];
+      dom.loading.classList.add('hidden');
+      dom.setPanel.classList.remove('hidden');
+      renderSidebar();
+      renderSetsList();
+      updateStatsUI();
+      showToast('Showing sample CEE demo set.');
+    }
+
     async function fetchCeeSets() {
       try {
-        // Directly read /mcq_sets matching Firebase security rules: { "rules": { "mcq_sets": { ".read": true } } }
+        // Directly read /mcq_sets matching Firebase security rules & mock-test (3).html schema
         const snapshot = await db.ref('mcq_sets').once('value');
+        const data = snapshot.val();
 
-        if (!snapshot.exists()) {
-          throw new Error('No sets found under mcq_sets in Firebase database.');
+        if (!data) {
+          useDemoFallback();
+          return;
         }
 
-        const rawData = snapshot.val();
         const discovered = [];
 
-        function walk(obj, pathPrefix, inferredSubject) {
-          if (!obj || typeof obj !== 'object') return;
+        Object.entries(data).forEach(([key, val]) => {
+          if (!val || typeof val !== 'object') return;
 
-          // If node itself contains a questions array/object
-          if (obj.questions && typeof obj.questions === 'object') {
-            const name = obj.name || obj.title || pathPrefix.split('/').pop().replace(/[-_]/g, ' ');
-            const subject = obj.subject || obj.category || inferredSubject || 'CEE Combined';
-            if (isCeeSubjectOrSet(pathPrefix, name, subject)) {
-              const qs = extractQuestionsFromNode(obj.questions);
-              if (qs.length > 0) {
-                discovered.push({
-                  key: pathPrefix,
-                  name,
-                  subject: formatSubject(subject),
-                  timestamp: obj.timestamp || obj.createdAt || 0,
-                  questionCount: qs.length,
-                  questions: qs
-                });
-              }
-            }
-            return;
-          }
+          const rawQs = val.questions
+            ? (Array.isArray(val.questions) ? val.questions : Object.values(val.questions))
+            : (Array.isArray(val) ? val : []);
 
-          // Check if node itself is directly a list of questions
-          const values = Object.values(obj);
-          const looksLikeQuestionList = values.length >= 3 && values.slice(0, 3).every(v => v && typeof v === 'object' && (v.question || v.q));
-          if (looksLikeQuestionList) {
-            const name = pathPrefix.split('/').pop().replace(/[-_]/g, ' ');
-            const subject = inferredSubject || 'CEE Combined';
-            if (isCeeSubjectOrSet(pathPrefix, name, subject)) {
-              const qs = extractQuestionsFromNode(obj);
-              if (qs.length > 0) {
-                discovered.push({
-                  key: pathPrefix,
-                  name,
-                  subject: formatSubject(subject),
-                  timestamp: 0,
-                  questionCount: qs.length,
-                  questions: qs
-                });
-              }
-            }
-            return;
-          }
+          const name = val.name || val.title || key.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+          const rawSubj = (val.subject || val.category || '').trim();
+          const normalizedSubj = rawSubj
+            ? rawSubj.charAt(0).toUpperCase() + rawSubj.slice(1)
+            : 'General';
 
-          // Otherwise recurse into child keys
-          for (const [k, v] of Object.entries(obj)) {
-            if (!v || typeof v !== 'object') continue;
-            const nextPath = pathPrefix ? `${pathPrefix}/${k}` : k;
-            const nextSubject = inferSubjectFromKey(k) || inferredSubject;
-            walk(v, nextPath, nextSubject);
+          if (!isCeeSubjectOrSet(key, name, normalizedSubj)) return;
+
+          const qs = extractQuestionsFromNode(rawQs);
+          if (qs.length > 0) {
+            discovered.push({
+              key,
+              name,
+              subject: formatSubject(normalizedSubj),
+              uploadedAt: val.uploadedAt || '',
+              timestamp: val.uploadedAt ? Date.parse(val.uploadedAt) || 0 : (val.timestamp || val.createdAt || 0),
+              questionCount: qs.length,
+              questions: qs
+            });
           }
+        });
+
+        if (!discovered.length) {
+          useDemoFallback();
+          return;
         }
-
-        walk(rawData, 'mcq_sets', '');
 
         state.allSets = discovered;
         dom.loading.classList.add('hidden');
@@ -749,9 +753,9 @@
         renderSetsList();
         updateStatsUI();
       } catch (err) {
-        console.error(err);
+        console.error('Firebase error:', err);
         dom.loading.classList.add('hidden');
-        dom.errorMsg.textContent = err.message || 'Failed to load CEE sets from Firebase.';
+        dom.errorMsg.textContent = 'Firebase: ' + (err.message || 'Failed to load CEE sets.');
         dom.error.classList.remove('hidden');
       }
     }
