@@ -1,0 +1,1344 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Admin Panel | CeemedicoNepal</title>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<style>
+:root{
+  --blue:#0062ff;--blue-dark:#0047cc;--blue-light:#e8f0ff;
+  --accent:#ff6b35;--green:#00c97a;--red:#ff3b5c;--yellow:#ffd700;
+  --purple:#9b59b6;
+  --bg:#0d1117;--sidebar:#161b22;--card:#1c2333;--card2:#22304a;
+  --text:#e6edf3;--muted:#8b949e;--border:#30363d;
+  --shadow:0 4px 24px rgba(0,0,0,0.4);
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:'Sora',sans-serif;background:var(--bg);color:var(--text);display:flex;min-height:100vh;}
+
+/* LOGIN OVERLAY */
+#login-overlay{position:fixed;inset:0;background:linear-gradient(135deg,#0062ff,#0d1117);display:flex;align-items:center;justify-content:center;z-index:1000;}
+.login-box{background:var(--card);border-radius:20px;padding:48px 40px;width:360px;box-shadow:0 20px 60px rgba(0,0,0,0.5);border:1px solid var(--border);}
+.login-box h1{font-size:1.5rem;font-weight:800;margin-bottom:6px;color:var(--text);}
+.login-box p{color:var(--muted);font-size:0.85rem;margin-bottom:32px;}
+.login-box .logo-area{text-align:center;margin-bottom:28px;}
+.login-box .logo-icon{width:64px;height:64px;background:var(--blue);border-radius:16px;display:flex;align-items:center;justify-content:center;margin:0 auto 12px;font-size:1.8rem;}
+
+/* SIDEBAR */
+#sidebar{width:250px;background:var(--sidebar);border-right:1px solid var(--border);padding:24px 0;flex-shrink:0;display:none;flex-direction:column;}
+.sidebar-logo{padding:0 20px 24px;border-bottom:1px solid var(--border);margin-bottom:12px;}
+.sidebar-logo span{font-weight:800;font-size:1rem;color:var(--text);}
+.sidebar-logo small{display:block;color:var(--muted);font-size:0.73rem;margin-top:2px;}
+.nav-item{display:flex;align-items:center;gap:12px;padding:11px 20px;cursor:pointer;color:var(--muted);font-size:0.88rem;font-weight:600;border-left:3px solid transparent;transition:all 0.2s;}
+.nav-item:hover{background:rgba(255,255,255,0.04);color:var(--text);}
+.nav-item.active{background:rgba(0,98,255,0.12);color:var(--blue);border-left-color:var(--blue);}
+.nav-item i{width:18px;text-align:center;}
+.nav-divider{height:1px;background:var(--border);margin:12px 20px;}
+.nav-label{font-size:0.68rem;text-transform:uppercase;letter-spacing:0.8px;color:var(--muted);padding:6px 20px;font-weight:700;}
+.sidebar-bottom{margin-top:auto;padding:16px 20px;border-top:1px solid var(--border);}
+
+/* MAIN */
+#main{flex:1;overflow:auto;display:none;}
+.topbar{display:flex;align-items:center;justify-content:space-between;padding:16px 28px;background:var(--sidebar);border-bottom:1px solid var(--border);position:sticky;top:0;z-index:50;}
+.topbar h2{font-size:1.1rem;font-weight:700;}
+.topbar-right{display:flex;align-items:center;gap:12px;}
+.online-badge{background:rgba(0,201,122,0.15);color:var(--green);border:1px solid rgba(0,201,122,0.3);border-radius:20px;padding:4px 12px;font-size:0.78rem;font-weight:700;}
+
+.content{padding:28px;}
+.page{display:none;}
+.page.active{display:block;}
+
+/* CARDS */
+.card{background:var(--card);border-radius:14px;padding:24px;margin-bottom:20px;border:1px solid var(--border);}
+.card h3{font-size:0.95rem;font-weight:700;margin-bottom:18px;color:var(--text);display:flex;align-items:center;gap:10px;}
+.card h3 i{color:var(--blue);}
+.card-header-flex{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:18px;}
+.card-header-flex h3{margin-bottom:0;}
+
+/* DROPZONE */
+.dropzone{border:2px dashed var(--border);border-radius:12px;padding:28px 20px;text-align:center;cursor:pointer;transition:all 0.2s;background:rgba(255,255,255,0.02);margin-bottom:16px;}
+.dropzone:hover,.dropzone.dragover{border-color:var(--blue);background:rgba(0,98,255,0.06);}
+.dropzone i{font-size:2rem;color:var(--blue);margin-bottom:10px;}
+.dropzone p{font-size:0.88rem;color:var(--text);font-weight:600;}
+.dropzone small{display:block;color:var(--muted);font-size:0.78rem;margin-top:4px;}
+
+/* STAT CARDS */
+.stat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:16px;margin-bottom:24px;}
+.stat-card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:20px;}
+.stat-card .val{font-size:2rem;font-weight:800;font-family:'JetBrains Mono',monospace;}
+.stat-card small{color:var(--muted);font-size:0.78rem;font-weight:600;text-transform:uppercase;letter-spacing:0.5px;}
+
+/* FORM */
+.form-row{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px;}
+.form-row.single{grid-template-columns:1fr;}
+.form-row.triple{grid-template-columns:1fr 1fr 1fr;}
+.form-row.quad{grid-template-columns:repeat(4,1fr);}
+.field label{display:block;font-size:0.78rem;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:0.5px;margin-bottom:7px;}
+.field input,.field select,.field textarea{width:100%;background:var(--bg);border:1.5px solid var(--border);border-radius:9px;padding:11px 14px;color:var(--text);font-family:'Sora',sans-serif;font-size:0.9rem;transition:border 0.2s;}
+.field input:focus,.field select:focus,.field textarea:focus{outline:none;border-color:var(--blue);box-shadow:0 0 0 3px rgba(0,98,255,0.12);}
+.field textarea{resize:vertical;min-height:90px;font-family:'JetBrains Mono',monospace;font-size:0.82rem;}
+.field select option{background:var(--card);}
+
+/* TOGGLE */
+.toggle-row{display:flex;align-items:center;justify-content:space-between;padding:14px 0;border-bottom:1px solid var(--border);}
+.toggle-row:last-child{border-bottom:none;}
+.toggle-label{font-size:0.9rem;font-weight:600;}
+.toggle-label small{display:block;color:var(--muted);font-size:0.78rem;font-weight:400;margin-top:2px;}
+.toggle{position:relative;width:46px;height:26px;flex-shrink:0;}
+.toggle input{opacity:0;width:0;height:0;}
+.slider{position:absolute;inset:0;background:#30363d;border-radius:26px;cursor:pointer;transition:background 0.3s;}
+.slider::before{content:'';position:absolute;width:20px;height:20px;left:3px;top:3px;background:#fff;border-radius:50%;transition:transform 0.3s;}
+.toggle input:checked + .slider{background:var(--green);}
+.toggle input:checked + .slider::before{transform:translateX(20px);}
+
+/* BUTTONS */
+.btn{padding:10px 20px;border:none;border-radius:9px;font-family:'Sora',sans-serif;font-size:0.88rem;font-weight:700;cursor:pointer;transition:all 0.2s;display:inline-flex;align-items:center;gap:8px;}
+.btn-primary{background:var(--blue);color:#fff;}
+.btn-primary:hover{background:var(--blue-dark);}
+.btn-danger{background:rgba(255,59,92,0.15);color:var(--red);border:1px solid rgba(255,59,92,0.3);}
+.btn-danger:hover{background:var(--red);color:#fff;}
+.btn-success{background:rgba(0,201,122,0.15);color:var(--green);border:1px solid rgba(0,201,122,0.3);}
+.btn-success:hover{background:var(--green);color:#fff;}
+.btn-warning{background:rgba(255,215,0,0.15);color:#c8860a;border:1px solid rgba(255,215,0,0.3);}
+.btn-warning:hover{background:var(--yellow);color:#333;}
+.btn-purple{background:rgba(155,89,182,0.15);color:var(--purple);border:1px solid rgba(155,89,182,0.3);}
+.btn-purple:hover{background:var(--purple);color:#fff;}
+.btn-ghost{background:rgba(255,255,255,0.06);color:var(--text);border:1px solid var(--border);}
+.btn-ghost:hover{background:rgba(255,255,255,0.12);}
+.btn-sm{padding:6px 12px;font-size:0.8rem;}
+
+/* TABLE */
+.table-wrap{overflow-x:auto;}
+table{width:100%;border-collapse:collapse;font-size:0.85rem;}
+th{background:rgba(255,255,255,0.04);color:var(--muted);font-weight:700;text-transform:uppercase;font-size:0.72rem;letter-spacing:0.5px;padding:10px 14px;text-align:left;}
+td{padding:11px 14px;border-bottom:1px solid var(--border);color:var(--text);}
+tr:hover td{background:rgba(255,255,255,0.02);}
+
+/* BADGES */
+.badge{display:inline-block;padding:3px 10px;border-radius:20px;font-size:0.73rem;font-weight:700;}
+.badge-green{background:rgba(0,201,122,0.15);color:var(--green);}
+.badge-red{background:rgba(255,59,92,0.15);color:var(--red);}
+.badge-yellow{background:rgba(255,215,0,0.15);color:#c8860a;}
+.badge-blue{background:rgba(0,98,255,0.15);color:var(--blue);}
+.badge-purple{background:rgba(155,89,182,0.15);color:var(--purple);}
+
+/* ALERT */
+.alert{padding:12px 16px;border-radius:9px;font-size:0.85rem;font-weight:600;margin-bottom:16px;}
+.alert-success{background:rgba(0,201,122,0.12);color:var(--green);border:1px solid rgba(0,201,122,0.25);}
+.alert-error{background:rgba(255,59,92,0.12);color:var(--red);border:1px solid rgba(255,59,92,0.25);}
+.alert-info{background:rgba(0,98,255,0.12);color:#6aa3ff;border:1px solid rgba(0,98,255,0.25);}
+.hidden{display:none!important;}
+
+/* EXAM CARDS */
+.exam-card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:20px;margin-bottom:14px;transition:border-color 0.2s;}
+.exam-card:hover{border-color:var(--blue);}
+.exam-card-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;}
+.exam-card-title{font-weight:800;font-size:1rem;}
+.exam-card-meta{display:flex;gap:16px;flex-wrap:wrap;margin-bottom:12px;}
+.exam-card-meta span{font-size:0.8rem;color:var(--muted);display:flex;align-items:center;gap:5px;}
+.exam-card-actions{display:flex;gap:8px;flex-wrap:wrap;}
+
+/* Q SET LIST */
+.qset-item{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;background:rgba(255,255,255,0.03);border:1px solid var(--border);border-radius:10px;margin-bottom:10px;gap:12px;flex-wrap:wrap;}
+.qset-name{font-weight:700;font-size:0.9rem;}
+.qset-meta{font-size:0.78rem;color:var(--muted);margin-top:3px;}
+
+/* MODAL */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,0.75);z-index:500;display:flex;align-items:center;justify-content:center;padding:20px;}
+.modal{background:var(--card);border:1px solid var(--border);border-radius:18px;padding:32px;width:100%;max-width:680px;max-height:90vh;overflow-y:auto;position:relative;}
+.modal h2{font-size:1.1rem;font-weight:800;margin-bottom:20px;}
+.modal-close{position:absolute;top:16px;right:16px;background:transparent;border:none;color:var(--muted);font-size:1.2rem;cursor:pointer;width:32px;height:32px;display:flex;align-items:center;justify-content:center;border-radius:6px;}
+.modal-close:hover{background:rgba(255,255,255,0.06);color:var(--text);}
+
+/* PREVIEW BOX */
+.preview-box{background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:14px;margin-top:12px;max-height:280px;overflow-y:auto;}
+.preview-row{display:flex;justify-content:space-between;align-items:center;padding:8px 10px;border-bottom:1px solid var(--border);font-size:0.83rem;gap:10px;}
+.preview-row:last-child{border-bottom:none;}
+
+/* LOGIN form */
+.lf-group{margin-bottom:16px;}
+.lf-group label{display:block;font-size:0.78rem;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.5px;margin-bottom:7px;}
+.lf-group input{width:100%;background:rgba(255,255,255,0.07);border:1.5px solid var(--border);border-radius:9px;padding:12px 14px;color:var(--text);font-family:'Sora',sans-serif;font-size:0.9rem;}
+.lf-group input:focus{outline:none;border-color:var(--blue);}
+
+/* TABS */
+.tab-bar{display:flex;gap:4px;margin-bottom:20px;background:var(--bg);border-radius:10px;padding:4px;flex-wrap:wrap;}
+.tab-btn{padding:8px 16px;border:none;border-radius:7px;background:transparent;color:var(--muted);font-family:'Sora',sans-serif;font-size:0.85rem;font-weight:600;cursor:pointer;transition:all 0.2s;}
+.tab-btn.active{background:var(--blue);color:#fff;}
+
+/* CODE INLINE */
+code{background:var(--bg);padding:2px 6px;border-radius:4px;font-family:'JetBrains Mono',monospace;font-size:0.82em;}
+
+/* Mobile */
+.mob-toggle{display:none;position:fixed;bottom:20px;right:20px;width:52px;height:52px;border-radius:50%;background:var(--blue);color:#fff;font-size:1.3rem;border:none;cursor:pointer;z-index:200;box-shadow:0 4px 16px rgba(0,98,255,0.4);align-items:center;justify-content:center;}
+
+@media(max-width:900px){
+  body{flex-direction:column;}
+  #sidebar{width:100%;flex-direction:row;flex-wrap:wrap;padding:10px 12px;gap:4px;border-right:none;border-bottom:1px solid var(--border);}
+  #sidebar.visible{display:flex;}
+  .sidebar-logo,.nav-divider,.nav-label{display:none;}
+  .sidebar-bottom{margin:0;padding:0;border:none;}
+  .nav-item{padding:8px 12px;border-left:none;border-bottom:3px solid transparent;border-radius:8px;font-size:0.8rem;}
+  .nav-item.active{border-left-color:transparent;border-bottom-color:var(--blue);}
+  .mob-toggle{display:flex;}
+  .form-row,.form-row.triple,.form-row.quad{grid-template-columns:1fr;}
+  .stat-grid{grid-template-columns:repeat(2,1fr);}
+  .card{padding:16px;}
+  .topbar{padding:12px 16px;}
+  .content{padding:16px;}
+  .login-box{width:calc(100% - 40px);padding:36px 24px;}
+}
+@media(max-width:480px){
+  .stat-grid{grid-template-columns:1fr 1fr;}
+  .stat-card .val{font-size:1.6rem;}
+  #sidebar{display:none;position:fixed;top:0;left:0;right:0;bottom:0;z-index:150;overflow-y:auto;flex-direction:column;padding:24px 0;}
+  #sidebar.visible{display:flex;}
+  .sidebar-logo{display:block;padding:0 20px 20px;}
+  .nav-divider,.nav-label{display:block;}
+  .sidebar-bottom{margin-top:auto;padding:16px 20px;border-top:1px solid var(--border);}
+  .nav-item{border-radius:0;padding:13px 20px;border-bottom:none;border-left:3px solid transparent;font-size:0.9rem;}
+}
+</style>
+</head>
+<body>
+
+<button class="mob-toggle" id="mob-toggle" onclick="toggleSidebar()"><i class="fas fa-bars"></i></button>
+
+<!-- LOGIN OVERLAY -->
+<div id="login-overlay">
+  <div class="login-box">
+    <div class="logo-area">
+      <div class="logo-icon">🛡️</div>
+      <h1>Admin Panel</h1>
+      <p>CeemedicoNepal — Restricted Access</p>
+    </div>
+    <div id="login-err" class="alert alert-error hidden"></div>
+    <div class="lf-group">
+      <label>Username</label>
+      <input type="text" id="admin-user" placeholder="admin" autocomplete="off"/>
+    </div>
+    <div class="lf-group">
+      <label>Password</label>
+      <input type="password" id="admin-pass" placeholder="••••••••••••" onkeydown="if(event.key==='Enter')doLogin()"/>
+    </div>
+    <button class="btn btn-primary" style="width:100%;justify-content:center;padding:13px;" onclick="doLogin()">
+      <i class="fas fa-sign-in-alt"></i> Sign In
+    </button>
+  </div>
+</div>
+
+<!-- SIDEBAR -->
+<div id="sidebar">
+  <div class="sidebar-logo">
+    <span>CeemedicoNepal</span>
+    <small>Admin Dashboard</small>
+  </div>
+  <div class="nav-label">Overview</div>
+  <div class="nav-item active" onclick="showPage('dashboard')"><i class="fas fa-chart-line"></i> Dashboard</div>
+  <div class="nav-divider"></div>
+  <div class="nav-label">Management</div>
+  <div class="nav-item" onclick="showPage('exams')"><i class="fas fa-calendar-check"></i> Exams</div>
+  <div class="nav-item" onclick="showPage('weekly-scheduler')"><i class="fas fa-calendar-week"></i> Weekly Scheduler</div>
+  <div class="nav-item" onclick="showPage('question-sets')"><i class="fas fa-database"></i> Question Sets</div>
+  <div class="nav-item" onclick="showPage('add-questions')"><i class="fas fa-plus-circle"></i> Add Questions</div>
+  <div class="nav-divider"></div>
+  <div class="nav-label">Bulk Tools</div>
+  <div class="nav-item" onclick="showPage('bulk-tools')"><i class="fas fa-layer-group"></i> Bulk JSON Upload</div>
+  <div class="nav-divider"></div>
+  <div class="nav-label">Reports</div>
+  <div class="nav-item" onclick="showPage('results')"><i class="fas fa-trophy"></i> Results</div>
+  <div class="nav-item" onclick="showPage('analysis')"><i class="fas fa-chart-bar"></i> Analysis</div>
+  <div class="sidebar-bottom">
+    <div class="nav-item" onclick="doLogout()" style="color:var(--red);"><i class="fas fa-sign-out-alt"></i> Logout</div>
+  </div>
+</div>
+
+<!-- MAIN -->
+<div id="main">
+  <div class="topbar">
+    <h2 id="page-title">Dashboard</h2>
+    <div class="topbar-right">
+      <span id="live-count" class="online-badge" style="display:none;"><i class="fas fa-circle" style="font-size:0.5rem"></i> <span id="live-count-num">0</span> Live</span>
+      <span style="font-size:0.82rem;color:var(--muted);">Admin: ceemedicoadmin</span>
+    </div>
+  </div>
+  <div class="content">
+
+    <!-- DASHBOARD PAGE -->
+    <div class="page active" id="page-dashboard">
+      <div class="stat-grid" id="stat-grid">
+        <div class="stat-card"><div class="val" id="stat-exams" style="color:var(--blue)">—</div><small>Total Exams</small></div>
+        <div class="stat-card"><div class="val" id="stat-live" style="color:var(--green)">—</div><small>Live Now</small></div>
+        <div class="stat-card"><div class="val" id="stat-sets" style="color:var(--accent)">—</div><small>Question Sets</small></div>
+        <div class="stat-card"><div class="val" id="stat-total-results" style="color:var(--yellow)">—</div><small>Total Submissions</small></div>
+      </div>
+      <div class="card">
+        <h3><i class="fas fa-bolt"></i> Quick Actions</h3>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;">
+          <button class="btn btn-primary" onclick="openExamModal()"><i class="fas fa-plus"></i> New Exam</button>
+          <button class="btn btn-purple" onclick="showPage('weekly-scheduler')"><i class="fas fa-calendar-week"></i> Weekly Scheduler</button>
+          <button class="btn btn-success" onclick="showPage('bulk-tools')"><i class="fas fa-file-upload"></i> Bulk JSON Upload</button>
+        </div>
+      </div>
+      <div class="card">
+        <h3><i class="fas fa-broadcast-tower"></i> Active &amp; Upcoming Exams</h3>
+        <div id="dashboard-exams-list"><p style="color:var(--muted);font-size:0.85rem;">Loading...</p></div>
+      </div>
+    </div>
+
+    <!-- EXAMS PAGE -->
+    <div class="page" id="page-exams">
+      <div id="exam-alert" class="alert alert-success hidden"></div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;flex-wrap:wrap;gap:10px;">
+        <div>
+          <div style="font-size:1.05rem;font-weight:700;">All Exams</div>
+          <div style="color:var(--muted);font-size:0.82rem;margin-top:3px;">Create and manage multiple exam schedules</div>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="btn btn-purple" onclick="showPage('weekly-scheduler')"><i class="fas fa-calendar-week"></i> Weekly Batch</button>
+          <button class="btn btn-primary" onclick="openExamModal()"><i class="fas fa-plus"></i> New Exam</button>
+        </div>
+      </div>
+      <div class="tab-bar">
+        <button class="tab-btn active" onclick="filterExams('all',this)">All</button>
+        <button class="tab-btn" onclick="filterExams('live',this)">🟢 Live</button>
+        <button class="tab-btn" onclick="filterExams('upcoming',this)">⏰ Upcoming</button>
+        <button class="tab-btn" onclick="filterExams('closed',this)">🔒 Closed</button>
+      </div>
+      <div id="exams-list"><p style="color:var(--muted);">Loading...</p></div>
+    </div>
+
+    <!-- WEEKLY SCHEDULER PAGE -->
+    <div class="page" id="page-weekly-scheduler">
+      <div id="weekly-alert" class="alert alert-success hidden"></div>
+      <div class="card">
+        <h3><i class="fas fa-calendar-week"></i> Weekly Tests Auto-Scheduler</h3>
+        <p style="font-size:0.84rem;color:var(--muted);margin-bottom:18px;">
+          Fix your weekly exam schedule once! Configure the start date, time window, and number of weeks to automatically generate all upcoming weekly tests.
+        </p>
+        <div class="form-row">
+          <div class="field">
+            <label>Title Prefix</label>
+            <input type="text" id="wk-prefix" value="CEE Weekly Mock Test" placeholder="e.g. CEE Weekly Mock Test"/>
+          </div>
+          <div class="field">
+            <label>Exam Key Prefix (no spaces)</label>
+            <input type="text" id="wk-key-prefix" value="week_test" placeholder="e.g. week_2026"/>
+          </div>
+        </div>
+        <div class="form-row quad">
+          <div class="field">
+            <label>First Exam Date</label>
+            <input type="date" id="wk-start-date"/>
+          </div>
+          <div class="field">
+            <label>Start Time</label>
+            <input type="time" id="wk-start-time" value="08:00"/>
+          </div>
+          <div class="field">
+            <label>Window Hours</label>
+            <input type="number" id="wk-window-hrs" value="3" min="0.5" step="0.5"/>
+          </div>
+          <div class="field">
+            <label>Duration (minutes)</label>
+            <input type="number" id="wk-duration-min" value="180" min="10"/>
+          </div>
+        </div>
+        <div class="form-row triple">
+          <div class="field">
+            <label>Number of Weeks</label>
+            <input type="number" id="wk-count" value="4" min="1" max="52"/>
+          </div>
+          <div class="field">
+            <label>Interval (Days)</label>
+            <input type="number" id="wk-interval" value="7" min="1" max="30"/>
+          </div>
+          <div class="field">
+            <label>Default Question Set (optional)</label>
+            <select id="wk-default-qset"><option value="">-- Leave Unassigned --</option></select>
+          </div>
+        </div>
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:18px;padding:12px 16px;background:var(--bg);border-radius:9px;border:1px solid var(--border);">
+          <div>
+            <div style="font-weight:700;font-size:0.88rem;">Activate All Generated Exams</div>
+            <div style="font-size:0.76rem;color:var(--muted);">Students will see them as Upcoming until their start time.</div>
+          </div>
+          <label class="toggle"><input type="checkbox" id="wk-active" checked><span class="slider"></span></label>
+        </div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;">
+          <button class="btn btn-primary" onclick="previewWeeklySchedule()"><i class="fas fa-eye"></i> Preview Schedule</button>
+          <button class="btn btn-success" id="wk-commit-btn" onclick="commitWeeklySchedule()" disabled><i class="fas fa-check-double"></i> Create All Exams</button>
+        </div>
+        <div id="wk-preview-container" class="hidden" style="margin-top:20px;">
+          <h4 style="font-size:0.88rem;margin-bottom:10px;color:var(--muted);">Preview (You can customize each exam's Question Set before saving):</h4>
+          <div id="wk-preview-list" class="preview-box" style="max-height:380px;"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- BULK JSON UPLOAD TOOLS PAGE -->
+    <div class="page" id="page-bulk-tools">
+      <div id="bulk-alert" class="alert alert-success hidden"></div>
+      <div class="tab-bar">
+        <button class="tab-btn active" onclick="switchBulkTab('sets', this)"><i class="fas fa-database"></i> Bulk Question Sets (JSON)</button>
+        <button class="tab-btn" onclick="switchBulkTab('schedule', this)"><i class="fas fa-calendar-alt"></i> Bulk Exam Schedule (JSON)</button>
+      </div>
+
+      <!-- BULK QUESTION SETS -->
+      <div id="bulk-tab-sets" class="card">
+        <div class="card-header-flex">
+          <h3><i class="fas fa-layer-group"></i> Upload Multiple Question Sets via JSON</h3>
+          <button class="btn btn-ghost btn-sm" onclick="downloadTemplate('sets')"><i class="fas fa-download"></i> Download Template</button>
+        </div>
+        <p style="font-size:0.83rem;color:var(--muted);margin-bottom:14px;">
+          Upload a single <code>.json</code> file containing an array of question sets. Each set will be created automatically with all its questions.
+        </p>
+        <div class="dropzone" id="dz-sets" onclick="document.getElementById('file-bulk-sets').click()">
+          <i class="fas fa-cloud-upload-alt"></i>
+          <p>Click to select a JSON file or drag &amp; drop here</p>
+          <small>Supports array format: [{"name":"Set 1","description":"...","questions":[...]}]</small>
+          <input type="file" id="file-bulk-sets" accept=".json,application/json" style="display:none" onchange="handleJsonFile(this, 'bulk-sets-json')"/>
+        </div>
+        <div class="field">
+          <label>Or Paste Bulk Sets JSON</label>
+          <textarea id="bulk-sets-json" rows="7" placeholder='[{"name":"Week 1 Set","description":"Physics & Bio","questions":[{"question":"...","options":["A","B","C","D"],"correct":0,"explanation":"..."}]}]'></textarea>
+        </div>
+        <div style="display:flex;gap:10px;margin-top:14px;">
+          <button class="btn btn-primary" onclick="processBulkSetsUpload()"><i class="fas fa-upload"></i> Upload All Question Sets</button>
+          <button class="btn btn-ghost" onclick="document.getElementById('bulk-sets-json').value=''">Clear</button>
+        </div>
+      </div>
+
+      <!-- BULK EXAM SCHEDULE -->
+      <div id="bulk-tab-schedule" class="card hidden">
+        <div class="card-header-flex">
+          <h3><i class="fas fa-calendar-plus"></i> Fix All Upcoming Schedules via JSON</h3>
+          <button class="btn btn-ghost btn-sm" onclick="downloadTemplate('schedule')"><i class="fas fa-download"></i> Download Template</button>
+        </div>
+        <p style="font-size:0.83rem;color:var(--muted);margin-bottom:14px;">
+          Upload a single <code>.json</code> file to create or update multiple upcoming exams at once. Use ISO dates like <code>"2026-12-26T08:00"</code>. Existing exams with matching <code>examKey</code> will be updated.
+        </p>
+        <div class="dropzone" id="dz-schedule" onclick="document.getElementById('file-bulk-schedule').click()">
+          <i class="fas fa-calendar-day"></i>
+          <p>Click to select a Schedule JSON file or drag &amp; drop here</p>
+          <small>Supports array format: [{"title":"...","examKey":"...","startTime":"2026-12-26T08:00","endTime":"2026-12-26T11:00","durationMinutes":180}]</small>
+          <input type="file" id="file-bulk-schedule" accept=".json,application/json" style="display:none" onchange="handleJsonFile(this, 'bulk-schedule-json')"/>
+        </div>
+        <div class="field">
+          <label>Or Paste Bulk Schedule JSON</label>
+          <textarea id="bulk-schedule-json" rows="7" placeholder='[{"title":"CEE Week 1","examKey":"week_1","startTime":"2026-12-26T08:00","endTime":"2026-12-26T11:00","durationMinutes":180,"questionSetId":"","isActive":true}]'></textarea>
+        </div>
+        <div style="display:flex;gap:10px;margin-top:14px;">
+          <button class="btn btn-primary" onclick="processBulkScheduleUpload()"><i class="fas fa-save"></i> Apply Schedule JSON</button>
+          <button class="btn btn-ghost" onclick="document.getElementById('bulk-schedule-json').value=''">Clear</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- QUESTION SETS PAGE -->
+    <div class="page" id="page-question-sets">
+      <div id="sets-alert" class="alert alert-success hidden"></div>
+      <div class="card">
+        <div class="card-header-flex">
+          <h3><i class="fas fa-plus"></i> Create New Question Set</h3>
+          <button class="btn btn-purple btn-sm" onclick="showPage('bulk-tools')"><i class="fas fa-layer-group"></i> Bulk Upload Sets</button>
+        </div>
+        <div class="form-row">
+          <div class="field"><label>Set Name</label><input type="text" id="new-set-name" placeholder="e.g. CEE Week 1 - Physics+Bio"/></div>
+          <div class="field"><label>Description</label><input type="text" id="new-set-desc" placeholder="Optional description"/></div>
+        </div>
+        <button class="btn btn-primary" onclick="createQuestionSet()"><i class="fas fa-plus"></i> Create Set</button>
+      </div>
+      <div class="card">
+        <h3><i class="fas fa-list"></i> All Question Sets</h3>
+        <div id="sets-list"><p style="color:var(--muted);">Loading...</p></div>
+      </div>
+    </div>
+
+    <!-- ADD QUESTIONS PAGE -->
+    <div class="page" id="page-add-questions">
+      <div id="q-alert" class="alert alert-success hidden"></div>
+      <div class="card">
+        <h3><i class="fas fa-arrow-right"></i> Select Target Set</h3>
+        <div class="field"><label>Question Set</label><select id="target-qset"><option value="">-- Select --</option></select></div>
+      </div>
+      <div class="card">
+        <div class="card-header-flex">
+          <h3><i class="fas fa-file-import"></i> Import Questions (JSON File or Paste)</h3>
+          <button class="btn btn-ghost btn-sm" onclick="downloadTemplate('questions')"><i class="fas fa-download"></i> Template</button>
+        </div>
+        <div class="dropzone" id="dz-single-q" onclick="document.getElementById('file-single-q').click()">
+          <i class="fas fa-file-code"></i>
+          <p>Click to upload a JSON file of questions or drag &amp; drop</p>
+          <small>Format: [{"question":"...","options":["A","B","C","D"],"correct":0,"explanation":"..."}]</small>
+          <input type="file" id="file-single-q" accept=".json,application/json" style="display:none" onchange="handleJsonFile(this, 'json-import')"/>
+        </div>
+        <div class="field"><label>JSON Array</label><textarea id="json-import" rows="5" placeholder='[{"question":"What is...","options":["A","B","C","D"],"correct":0,"explanation":"Because..."}]'></textarea></div>
+        <button class="btn btn-primary" style="margin-top:12px;" onclick="importQuestions()"><i class="fas fa-upload"></i> Import to Selected Set</button>
+      </div>
+      <div class="card">
+        <h3><i class="fas fa-keyboard"></i> Add Single Question</h3>
+        <div class="form-row single"><div class="field"><label>Question Text</label><textarea id="sq-text" rows="2" style="font-family:'Sora',sans-serif;"></textarea></div></div>
+        <div class="form-row">
+          <div class="field"><label>Option A</label><input type="text" id="sq-a"/></div>
+          <div class="field"><label>Option B</label><input type="text" id="sq-b"/></div>
+        </div>
+        <div class="form-row">
+          <div class="field"><label>Option C</label><input type="text" id="sq-c"/></div>
+          <div class="field"><label>Option D</label><input type="text" id="sq-d"/></div>
+        </div>
+        <div class="form-row">
+          <div class="field"><label>Correct Answer</label><select id="sq-correct"><option value="0">A</option><option value="1">B</option><option value="2">C</option><option value="3">D</option></select></div>
+          <div class="field"><label>Explanation (optional)</label><input type="text" id="sq-exp"/></div>
+        </div>
+        <button class="btn btn-success" onclick="addSingleQuestion()"><i class="fas fa-plus"></i> Add Question</button>
+      </div>
+      <div class="card">
+        <h3><i class="fas fa-list-ol"></i> Questions in Selected Set</h3>
+        <div id="q-list-preview"><p style="color:var(--muted)">Select a set above.</p></div>
+      </div>
+    </div>
+
+    <!-- RESULTS PAGE -->
+    <div class="page" id="page-results">
+      <div class="card">
+        <h3><i class="fas fa-filter"></i> Select Exam</h3>
+        <div class="form-row">
+          <div class="field"><label>Exam</label><select id="results-exam-key"><option value="">-- Select Exam --</option></select></div>
+          <div class="field" style="display:flex;align-items:flex-end;gap:10px;">
+            <button class="btn btn-primary" onclick="loadResults()"><i class="fas fa-search"></i> Load</button>
+            <button class="btn btn-danger" onclick="clearResultsForSelected()"><i class="fas fa-trash"></i> Clear</button>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <h3><i class="fas fa-medal"></i> Full Leaderboard</h3>
+        <div id="full-results-table"><p style="color:var(--muted);">Select an exam and click Load.</p></div>
+      </div>
+    </div>
+
+    <!-- ANALYSIS PAGE -->
+    <div class="page" id="page-analysis">
+      <div class="card">
+        <h3><i class="fas fa-chart-pie"></i> Exam Analysis</h3>
+        <div class="field" style="max-width:300px;margin-bottom:20px;">
+          <label>Select Exam</label>
+          <select id="analysis-exam-key"><option value="">-- Select --</option></select>
+        </div>
+        <button class="btn btn-primary" onclick="loadAnalysis()"><i class="fas fa-calculator"></i> Analyze</button>
+      </div>
+      <div id="analysis-content"></div>
+    </div>
+
+  </div>
+</div>
+
+<!-- EXAM MODAL -->
+<div id="exam-modal" class="modal-overlay hidden">
+  <div class="modal">
+    <button class="modal-close" onclick="closeExamModal()"><i class="fas fa-times"></i></button>
+    <h2 id="modal-title">Create New Exam</h2>
+    <input type="hidden" id="modal-exam-id"/>
+    <div id="modal-alert" class="alert alert-error hidden"></div>
+    <div class="form-row single"><div class="field"><label>Exam Title</label><input type="text" id="m-title" placeholder="e.g. CEE Mock Test - Week 3"/></div></div>
+    <div class="form-row single"><div class="field"><label>Exam Key (unique ID, no spaces)</label><input type="text" id="m-key" placeholder="e.g. week_2025_03"/></div></div>
+    <div class="form-row">
+      <div class="field"><label>Start Date &amp; Time</label><input type="datetime-local" id="m-start"/></div>
+      <div class="field"><label>End Date &amp; Time</label><input type="datetime-local" id="m-end"/></div>
+    </div>
+    <div class="form-row">
+      <div class="field"><label>Duration (seconds)</label><input type="number" id="m-duration" value="10800" placeholder="10800 = 3 hrs"/></div>
+      <div class="field"><label>Question Set</label><select id="m-qset"><option value="">-- Select --</option></select></div>
+    </div>
+    <div class="form-row single">
+      <div class="field"><label>Description (optional)</label><input type="text" id="m-desc" placeholder="Short description or instructions"/></div>
+    </div>
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;padding:14px;background:var(--bg);border-radius:9px;border:1px solid var(--border);">
+      <div>
+        <div style="font-weight:700;font-size:0.9rem;">Activate Exam</div>
+        <div style="font-size:0.78rem;color:var(--muted);margin-top:2px;">Students can attempt when active &amp; within time window</div>
+      </div>
+      <label class="toggle"><input type="checkbox" id="m-active"><span class="slider"></span></label>
+    </div>
+    <div style="display:flex;gap:10px;justify-content:flex-end;">
+      <button class="btn btn-danger" onclick="closeExamModal()">Cancel</button>
+      <button class="btn btn-primary" onclick="saveExam()"><i class="fas fa-save"></i> Save Exam</button>
+    </div>
+  </div>
+</div>
+
+<!-- CUSTOM CONFIRM MODAL (Replaces native confirm/alert) -->
+<div id="confirm-modal" class="modal-overlay hidden">
+  <div class="modal" style="max-width:420px;text-align:center;">
+    <div style="font-size:2.4rem;margin-bottom:12px;">⚠️</div>
+    <h2 id="confirm-title" style="margin-bottom:10px;">Confirm Action</h2>
+    <p id="confirm-msg" style="color:var(--muted);font-size:0.88rem;margin-bottom:24px;"></p>
+    <div style="display:flex;gap:10px;justify-content:center;">
+      <button class="btn btn-ghost" onclick="closeConfirmModal(false)">Cancel</button>
+      <button class="btn btn-danger" onclick="closeConfirmModal(true)">Confirm</button>
+    </div>
+  </div>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-database-compat.js"></script>
+<script>
+const firebaseConfig={apiKey:"AIzaSyDI-O7KiPzKKAc94UBcy-EusldtOMD_ZbE",authDomain:"nepalquiz-7d444.firebaseapp.com",databaseURL:"https://nepalquiz-7d444-default-rtdb.asia-southeast1.firebasedatabase.app",projectId:"nepalquiz-7d444",storageBucket:"nepalquiz-7d444.firebasestorage.app",messagingSenderId:"547865008194",appId:"1:547865008194:web:2ced7d26f3c4c5ecc275db"};
+firebase.initializeApp(firebaseConfig);
+const db=firebase.database();
+
+const ADMIN_USER='admin';
+const ADMIN_PASS='ceemedicoadmin2025';
+
+let examSets=[];
+let allExams=[];
+let currentFilter='all';
+let generatedWeeklyExams=[];
+let confirmCallback=null;
+
+// ──────── CUSTOM CONFIRM ────────
+function askConfirm(title, message){
+  return new Promise(resolve=>{
+    document.getElementById('confirm-title').textContent=title;
+    document.getElementById('confirm-msg').textContent=message;
+    document.getElementById('confirm-modal').classList.remove('hidden');
+    confirmCallback=resolve;
+  });
+}
+function closeConfirmModal(result){
+  document.getElementById('confirm-modal').classList.add('hidden');
+  if(confirmCallback){confirmCallback(result);confirmCallback=null;}
+}
+
+// ──────── AUTH ────────
+function doLogin(){
+  const u=document.getElementById('admin-user').value.trim();
+  const p=document.getElementById('admin-pass').value;
+  if(u===ADMIN_USER&&p===ADMIN_PASS){
+    sessionStorage.setItem('cee_admin','1');
+    document.getElementById('login-overlay').style.display='none';
+    document.getElementById('sidebar').style.display='flex';
+    document.getElementById('main').style.display='block';
+    initAdmin();
+  }else{
+    const el=document.getElementById('login-err');
+    el.textContent='Invalid credentials.';el.classList.remove('hidden');
+  }
+}
+function doLogout(){sessionStorage.removeItem('cee_admin');location.reload();}
+if(sessionStorage.getItem('cee_admin')==='1'){
+  document.getElementById('login-overlay').style.display='none';
+  document.getElementById('sidebar').style.display='flex';
+  document.getElementById('main').style.display='block';
+  initAdmin();
+}
+
+// ──────── NAV ────────
+function toggleSidebar(){
+  const sb=document.getElementById('sidebar');sb.classList.toggle('visible');
+  const icon=document.getElementById('mob-toggle').querySelector('i');
+  icon.className=sb.classList.contains('visible')?'fas fa-times':'fas fa-bars';
+}
+document.querySelectorAll('.nav-item').forEach(item=>item.addEventListener('click',()=>{
+  if(window.innerWidth<=480){document.getElementById('sidebar').classList.remove('visible');document.getElementById('mob-toggle').querySelector('i').className='fas fa-bars';}
+}));
+function showPage(id){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.getElementById('page-'+id).classList.add('active');
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+  const titles={
+    dashboard:'Dashboard',
+    exams:'Exams',
+    'weekly-scheduler':'Weekly Scheduler',
+    'bulk-tools':'Bulk JSON Upload',
+    'question-sets':'Question Sets',
+    'add-questions':'Add Questions',
+    results:'Results & Rankings',
+    analysis:'Analysis'
+  };
+  document.getElementById('page-title').textContent=titles[id]||id;
+  document.querySelectorAll('.nav-item').forEach(n=>{
+    if(n.getAttribute('onclick')&&n.getAttribute('onclick').includes(`'${id}'`))n.classList.add('active');
+  });
+}
+
+// ──────── INIT ────────
+async function initAdmin(){
+  // Set default date in weekly scheduler to tomorrow
+  const tmr=new Date();tmr.setDate(tmr.getDate()+1);
+  document.getElementById('wk-start-date').value=tmr.toISOString().split('T')[0];
+
+  setupDropzone('dz-sets','bulk-sets-json');
+  setupDropzone('dz-schedule','bulk-schedule-json');
+  setupDropzone('dz-single-q','json-import');
+
+  await loadQuestionSets();
+  await loadAllExams();
+  await loadDashboard();
+  await loadResultsDropdowns();
+}
+
+// ──────── DRAG & DROP / FILE READER ────────
+function setupDropzone(zoneId, targetTextareaId){
+  const zone=document.getElementById(zoneId);
+  if(!zone)return;
+  ['dragenter','dragover'].forEach(evt=>{
+    zone.addEventListener(evt,e=>{e.preventDefault();zone.classList.add('dragover');});
+  });
+  ['dragleave','drop'].forEach(evt=>{
+    zone.addEventListener(evt,e=>{e.preventDefault();zone.classList.remove('dragover');});
+  });
+  zone.addEventListener('drop',e=>{
+    const file=e.dataTransfer.files[0];
+    if(file) readJsonIntoTextarea(file, targetTextareaId);
+  });
+}
+
+function handleJsonFile(input, targetTextareaId){
+  if(input.files&&input.files[0]){
+    readJsonIntoTextarea(input.files[0], targetTextareaId);
+    input.value='';
+  }
+}
+
+function readJsonIntoTextarea(file, targetTextareaId){
+  const reader=new FileReader();
+  reader.onload=e=>{
+    document.getElementById(targetTextareaId).value=e.target.result;
+    showAlert(targetTextareaId==='json-import'?'q-alert':'bulk-alert', `📄 Loaded "${file.name}" (${Math.round(file.size/1024*10)/10} KB). Review and click Upload.`, 'info');
+  };
+  reader.readAsText(file);
+}
+
+// ──────── BULK TOOLS TABS & TEMPLATES ────────
+function switchBulkTab(tab, btn){
+  document.getElementById('bulk-tab-sets').classList.toggle('hidden', tab!=='sets');
+  document.getElementById('bulk-tab-schedule').classList.toggle('hidden', tab!=='schedule');
+  btn.parentElement.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+}
+
+function downloadTemplate(type){
+  let data, filename;
+  if(type==='sets'){
+    filename='bulk_question_sets_template.json';
+    data=[
+      {
+        name:"CEE Mock Set 1",
+        description:"Physics & Biology",
+        questions:[
+          {question:"What is the SI unit of Force?",options:["Joule","Newton","Watt","Pascal"],correct:1,explanation:"Force is measured in Newtons (N)."}
+        ]
+      },
+      {
+        name:"CEE Mock Set 2",
+        description:"Chemistry & MAT",
+        questions:[
+          {question:"Chemical symbol for Gold is?",options:["Ag","Au","Fe","Pb"],correct:1,explanation:"Au comes from Latin Aurum."}
+        ]
+      }
+    ];
+  }else if(type==='schedule'){
+    filename='bulk_exam_schedule_template.json';
+    data=[
+      {
+        title:"CEE Weekly Test - Week 1",
+        examKey:"week_2026_01",
+        startTime:"2026-12-26T08:00",
+        endTime:"2026-12-26T11:00",
+        durationMinutes:180,
+        questionSetId:"",
+        description:"Full syllabus mock test",
+        isActive:true
+      },
+      {
+        title:"CEE Weekly Test - Week 2",
+        examKey:"week_2026_02",
+        startTime:"2027-01-02T08:00",
+        endTime:"2027-01-02T11:00",
+        durationMinutes:180,
+        questionSetId:"",
+        description:"Full syllabus mock test",
+        isActive:true
+      }
+    ];
+  }else{
+    filename='questions_template.json';
+    data=[
+      {question:"What is the SI unit of Force?",options:["Joule","Newton","Watt","Pascal"],correct:1,explanation:"Force is measured in Newtons."}
+    ];
+  }
+  const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download=filename;
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+// ──────── PROCESS BULK QUESTION SETS ────────
+async function processBulkSetsUpload(){
+  const raw=document.getElementById('bulk-sets-json').value.trim();
+  if(!raw){showAlert('bulk-alert','Please upload a file or paste JSON first.','error');return;}
+  let sets;
+  try{sets=JSON.parse(raw);}catch(e){showAlert('bulk-alert','Invalid JSON format: '+e.message,'error');return;}
+  if(!Array.isArray(sets)||!sets.length){showAlert('bulk-alert','JSON must be a non-empty array of sets.','error');return;}
+
+  try{
+    let createdCount=0, totalQs=0;
+    const baseTime=Date.now();
+    for(let i=0;i<sets.length;i++){
+      const s=sets[i];
+      if(!s.name) continue;
+      const id=s.id || ('set_'+baseTime+'_'+i);
+      const questions=Array.isArray(s.questions)?s.questions:[];
+      await db.ref(`question_sets/${id}`).set({
+        name:String(s.name).trim(),
+        description:String(s.description||'').trim(),
+        createdAt:Date.now(),
+        questions
+      });
+      createdCount++;
+      totalQs+=questions.length;
+    }
+    showAlert('bulk-alert',`✅ Successfully uploaded ${createdCount} question sets with ${totalQs} total questions!`);
+    document.getElementById('bulk-sets-json').value='';
+    await loadQuestionSets();
+    await loadDashboard();
+  }catch(err){
+    showAlert('bulk-alert','Error saving to database: '+err.message,'error');
+  }
+}
+
+// ──────── PROCESS BULK SCHEDULE ────────
+async function processBulkScheduleUpload(){
+  const raw=document.getElementById('bulk-schedule-json').value.trim();
+  if(!raw){showAlert('bulk-alert','Please upload a file or paste Schedule JSON first.','error');return;}
+  let list;
+  try{list=JSON.parse(raw);}catch(e){showAlert('bulk-alert','Invalid JSON format: '+e.message,'error');return;}
+  if(!Array.isArray(list)||!list.length){showAlert('bulk-alert','JSON must be a non-empty array of exams.','error');return;}
+
+  try{
+    let created=0, updated=0;
+    for(const item of list){
+      const title=String(item.title||'').trim();
+      const examKey=String(item.examKey||'').trim().replace(/\s+/g,'_');
+      if(!title||!examKey) continue;
+
+      const startTime=item.startTime?(typeof item.startTime==='number'?item.startTime:new Date(item.startTime).getTime()):null;
+      const endTime=item.endTime?(typeof item.endTime==='number'?item.endTime:new Date(item.endTime).getTime()):null;
+      const durationSeconds=item.durationSeconds?parseInt(item.durationSeconds):(parseInt(item.durationMinutes||180)*60);
+
+      const data={
+        title,
+        examKey,
+        startTime:isNaN(startTime)?null:startTime,
+        endTime:isNaN(endTime)?null:endTime,
+        durationSeconds,
+        questionSetId:item.questionSetId||'',
+        description:String(item.description||'').trim(),
+        isActive:item.isActive!==false,
+        updatedAt:Date.now()
+      };
+
+      const existing=allExams.find(e=>e.examKey===examKey);
+      if(existing){
+        await db.ref(`exams/${existing.id}`).update(data);
+        updated++;
+      }else{
+        data.createdAt=Date.now();
+        await db.ref('exams').push().set(data);
+        created++;
+      }
+    }
+    showAlert('bulk-alert',`✅ Schedule applied! Created: ${created}, Updated: ${updated} exam(s).`);
+    document.getElementById('bulk-schedule-json').value='';
+    await loadAllExams();
+    await loadDashboard();
+    await loadResultsDropdowns();
+  }catch(err){
+    showAlert('bulk-alert','Error applying schedule: '+err.message,'error');
+  }
+}
+
+// ──────── WEEKLY SCHEDULER ────────
+function previewWeeklySchedule(){
+  const prefix=document.getElementById('wk-prefix').value.trim()||'CEE Weekly Test';
+  const keyPrefix=document.getElementById('wk-key-prefix').value.trim().replace(/\s+/g,'_')||'week_test';
+  const dateStr=document.getElementById('wk-start-date').value;
+  const timeStr=document.getElementById('wk-start-time').value||'08:00';
+  const windowHrs=parseFloat(document.getElementById('wk-window-hrs').value)||3;
+  const durationMin=parseInt(document.getElementById('wk-duration-min').value)||180;
+  const count=parseInt(document.getElementById('wk-count').value)||4;
+  const interval=parseInt(document.getElementById('wk-interval').value)||7;
+  const defaultQset=document.getElementById('wk-default-qset').value;
+  const isActive=document.getElementById('wk-active').checked;
+
+  if(!dateStr){showAlert('weekly-alert','Please choose a starting date.','error');return;}
+
+  generatedWeeklyExams=[];
+  const baseDate=new Date(`${dateStr}T${timeStr}`);
+  const qsetOpts=`<option value="">-- Unassigned --</option>`+examSets.map(s=>`<option value="${s.id}">${s.name} (${s.qCount} Qs)</option>`).join('');
+
+  let html='';
+  for(let i=0;i<count;i++){
+    const start=new Date(baseDate.getTime()+(i*interval*86400000));
+    const end=new Date(start.getTime()+(windowHrs*3600000));
+    const weekNum=String(i+1).padStart(2,'0');
+    const examObj={
+      title:`${prefix} #${i+1}`,
+      examKey:`${keyPrefix}_${weekNum}_${start.getFullYear()}`,
+      startTime:start.getTime(),
+      endTime:end.getTime(),
+      durationSeconds:durationMin*60,
+      questionSetId:defaultQset,
+      description:`Scheduled weekly test (${start.toDateString()})`,
+      isActive
+    };
+    generatedWeeklyExams.push(examObj);
+
+    html+=`<div class="preview-row" style="flex-wrap:wrap;">
+      <div>
+        <div style="font-weight:700;">${examObj.title}</div>
+        <div style="font-size:0.75rem;color:var(--muted);">Key: <code>${examObj.examKey}</code> • ${start.toLocaleString()} → ${end.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}</div>
+      </div>
+      <select style="background:var(--card);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:6px 10px;font-size:0.8rem;" onchange="generatedWeeklyExams[${i}].questionSetId=this.value">
+        ${qsetOpts.replace(`value="${defaultQset}"`,`value="${defaultQset}" selected`)}
+      </select>
+    </div>`;
+  }
+
+  document.getElementById('wk-preview-list').innerHTML=html;
+  document.getElementById('wk-preview-container').classList.remove('hidden');
+  document.getElementById('wk-commit-btn').disabled=false;
+}
+
+async function commitWeeklySchedule(){
+  if(!generatedWeeklyExams.length)return;
+  try{
+    let count=0;
+    for(const exam of generatedWeeklyExams){
+      const existing=allExams.find(e=>e.examKey===exam.examKey);
+      if(existing){
+        await db.ref(`exams/${existing.id}`).update({...exam,updatedAt:Date.now()});
+      }else{
+        await db.ref('exams').push().set({...exam,createdAt:Date.now(),updatedAt:Date.now()});
+      }
+      count++;
+    }
+    showAlert('weekly-alert',`✅ Created/Updated ${count} weekly exams successfully!`);
+    document.getElementById('wk-preview-container').classList.add('hidden');
+    document.getElementById('wk-commit-btn').disabled=true;
+    generatedWeeklyExams=[];
+    await loadAllExams();
+    await loadDashboard();
+    await loadResultsDropdowns();
+  }catch(err){
+    showAlert('weekly-alert','Error saving weekly exams: '+err.message,'error');
+  }
+}
+
+// ──────── EXAMS ────────
+async function loadAllExams(){
+  const snap=await db.ref('exams').once('value');
+  allExams=[];
+  if(snap.exists()){
+    snap.forEach(child=>{allExams.push({id:child.key,...child.val()});});
+  }
+  renderExamsList();
+  updateLiveBadge();
+}
+
+function getExamStatus(exam){
+  const now=Date.now();
+  if(!exam.isActive) return 'closed';
+  if(exam.startTime&&now<exam.startTime) return 'upcoming';
+  if(exam.startTime&&exam.endTime&&now>=exam.startTime&&now<=exam.endTime) return 'live';
+  if(exam.endTime&&now>exam.endTime) return 'closed';
+  return 'closed';
+}
+
+function updateLiveBadge(){
+  const liveExams=allExams.filter(e=>getExamStatus(e)==='live');
+  const badge=document.getElementById('live-count');
+  if(liveExams.length>0){badge.style.display='flex';document.getElementById('live-count-num').textContent=liveExams.length;}
+  else badge.style.display='none';
+}
+
+function filterExams(filter, btn){
+  currentFilter=filter;
+  document.querySelectorAll('#page-exams .tab-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  renderExamsList();
+}
+
+function renderExamsList(){
+  const container=document.getElementById('exams-list');
+  if(!container)return;
+  let filtered=allExams;
+  if(currentFilter!=='all') filtered=allExams.filter(e=>getExamStatus(e)===currentFilter);
+  if(!filtered.length){container.innerHTML=`<div class="card"><p style="color:var(--muted);">No ${currentFilter==='all'?'':currentFilter} exams found. <button class="btn btn-primary btn-sm" onclick="openExamModal()"><i class="fas fa-plus"></i> Create One</button></p></div>`;return;}
+  const order={live:0,upcoming:1,closed:2};
+  filtered.sort((a,b)=>order[getExamStatus(a)]-order[getExamStatus(b)]||(a.startTime||0)-(b.startTime||0));
+  container.innerHTML=filtered.map(exam=>{
+    const status=getExamStatus(exam);
+    const statusBadge=status==='live'?'<span class="badge badge-green">🟢 LIVE</span>':status==='upcoming'?'<span class="badge badge-yellow">⏰ Upcoming</span>':'<span class="badge badge-red">🔒 Closed</span>';
+    const set=examSets.find(s=>s.id===exam.questionSetId);
+    const dur=exam.durationSeconds?`${Math.round(exam.durationSeconds/60)} min`:'—';
+    return `<div class="exam-card">
+      <div class="exam-card-header">
+        <div><div class="exam-card-title">${exam.title||exam.examKey||exam.id}</div><div style="font-size:0.78rem;color:var(--muted);margin-top:3px;">Key: <code>${exam.examKey||exam.id}</code></div></div>
+        ${statusBadge}
+      </div>
+      <div class="exam-card-meta">
+        <span><i class="fas fa-play" style="color:var(--green)"></i>${exam.startTime?new Date(exam.startTime).toLocaleString():'No start set'}</span>
+        <span><i class="fas fa-stop" style="color:var(--red)"></i>${exam.endTime?new Date(exam.endTime).toLocaleString():'No end set'}</span>
+        <span><i class="fas fa-clock" style="color:var(--blue)"></i>${dur}</span>
+        <span><i class="fas fa-database" style="color:var(--accent)"></i>${set?set.name+' ('+set.qCount+' Qs)':'No set linked'}</span>
+      </div>
+      ${exam.description?`<div style="font-size:0.83rem;color:var(--muted);margin-bottom:12px;">${exam.description}</div>`:''}
+      <div class="exam-card-actions">
+        <button class="btn btn-sm btn-warning" onclick="openExamModal('${exam.id}')"><i class="fas fa-edit"></i> Edit</button>
+        ${status==='closed'?`<button class="btn btn-sm btn-success" onclick="quickToggle('${exam.id}',true)"><i class="fas fa-power-off"></i> Activate</button>`:`<button class="btn btn-sm btn-danger" onclick="quickToggle('${exam.id}',false)"><i class="fas fa-power-off"></i> Deactivate</button>`}
+        <button class="btn btn-sm btn-purple" onclick="viewExamResults('${exam.examKey||exam.id}')"><i class="fas fa-trophy"></i> Results</button>
+        <button class="btn btn-sm btn-danger" onclick="deleteExam('${exam.id}')"><i class="fas fa-trash"></i></button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+async function quickToggle(examId,val){
+  await db.ref(`exams/${examId}/isActive`).set(val);
+  showAlert('exam-alert',`✅ Exam ${val?'activated':'deactivated'}.`);
+  await loadAllExams();
+  await loadDashboard();
+}
+
+async function deleteExam(examId){
+  const ok=await askConfirm('Delete Exam','Delete this exam? This does NOT delete student results.');
+  if(!ok)return;
+  await db.ref(`exams/${examId}`).remove();
+  showAlert('exam-alert','✅ Exam deleted.');
+  await loadAllExams();
+  await loadDashboard();
+}
+
+// ──────── MODAL ────────
+function openExamModal(examId){
+  const modal=document.getElementById('exam-modal');
+  modal.classList.remove('hidden');
+  document.getElementById('modal-exam-id').value=examId||'';
+  document.getElementById('modal-alert').classList.add('hidden');
+  const opts=`<option value="">-- Select --</option>`+examSets.map(s=>`<option value="${s.id}">${s.name} (${s.qCount} Qs)</option>`).join('');
+  document.getElementById('m-qset').innerHTML=opts;
+
+  if(examId){
+    const exam=allExams.find(e=>e.id===examId);
+    if(!exam)return;
+    document.getElementById('modal-title').textContent='Edit Exam';
+    document.getElementById('m-title').value=exam.title||'';
+    document.getElementById('m-key').value=exam.examKey||'';
+    document.getElementById('m-key').disabled=true;
+    document.getElementById('m-start').value=exam.startTime?toLocalISO(exam.startTime):'';
+    document.getElementById('m-end').value=exam.endTime?toLocalISO(exam.endTime):'';
+    document.getElementById('m-duration').value=exam.durationSeconds||10800;
+    document.getElementById('m-qset').value=exam.questionSetId||'';
+    document.getElementById('m-desc').value=exam.description||'';
+    document.getElementById('m-active').checked=!!exam.isActive;
+  }else{
+    document.getElementById('modal-title').textContent='Create New Exam';
+    document.getElementById('m-title').value='';
+    document.getElementById('m-key').value='';
+    document.getElementById('m-key').disabled=false;
+    document.getElementById('m-start').value='';
+    document.getElementById('m-end').value='';
+    document.getElementById('m-duration').value=10800;
+    document.getElementById('m-qset').value='';
+    document.getElementById('m-desc').value='';
+    document.getElementById('m-active').checked=false;
+  }
+}
+function closeExamModal(){document.getElementById('exam-modal').classList.add('hidden');}
+
+async function saveExam(){
+  const examId=document.getElementById('modal-exam-id').value;
+  const title=document.getElementById('m-title').value.trim();
+  const key=document.getElementById('m-key').value.trim().replace(/\s+/g,'_');
+  if(!title){showAlert2('modal-alert','Exam title is required.','error');return;}
+  if(!key&&!examId){showAlert2('modal-alert','Exam key is required.','error');return;}
+  const startVal=document.getElementById('m-start').value;
+  const endVal=document.getElementById('m-end').value;
+  const data={
+    title,
+    examKey: examId?(allExams.find(e=>e.id===examId)?.examKey||key):key,
+    startTime:startVal?new Date(startVal).getTime():null,
+    endTime:endVal?new Date(endVal).getTime():null,
+    durationSeconds:parseInt(document.getElementById('m-duration').value)||10800,
+    questionSetId:document.getElementById('m-qset').value,
+    description:document.getElementById('m-desc').value.trim(),
+    isActive:document.getElementById('m-active').checked,
+    updatedAt:Date.now()
+  };
+  if(!examId){
+    const existing=allExams.find(e=>e.examKey===key);
+    if(existing){showAlert2('modal-alert','Exam key already exists. Choose another.','error');return;}
+    data.createdAt=Date.now();
+    await db.ref('exams').push().set(data);
+  }else{
+    await db.ref(`exams/${examId}`).update(data);
+  }
+  closeExamModal();
+  showAlert('exam-alert',`✅ Exam "${title}" saved!`);
+  await loadAllExams();
+  await loadDashboard();
+  await loadResultsDropdowns();
+}
+
+function showAlert2(id,msg,type='success'){
+  const el=document.getElementById(id);if(!el)return;
+  el.className=`alert alert-${type}`;el.textContent=msg;el.classList.remove('hidden');
+}
+
+function toLocalISO(ts){
+  const d=new Date(ts);
+  return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16);
+}
+
+// ──────── DASHBOARD ────────
+async function loadDashboard(){
+  document.getElementById('stat-exams').textContent=allExams.length;
+  const live=allExams.filter(e=>getExamStatus(e)==='live').length;
+  document.getElementById('stat-live').textContent=live;
+  document.getElementById('stat-sets').textContent=examSets.length;
+
+  const container=document.getElementById('dashboard-exams-list');
+  const active=allExams.filter(e=>getExamStatus(e)!=='closed');
+  if(!active.length){container.innerHTML='<p style="color:var(--muted);font-size:0.85rem;">No active or upcoming exams. <a href="#" onclick="showPage(\'exams\')" style="color:var(--blue);">Create one →</a></p>';
+  }else{
+    container.innerHTML=active.map(e=>{
+      const status=getExamStatus(e);
+      const icon=status==='live'?'🟢':'⏰';
+      return `<div style="display:flex;align-items:center;justify-content:space-between;padding:14px;background:rgba(255,255,255,0.03);border:1px solid var(--border);border-radius:10px;margin-bottom:10px;">
+        <div>
+          <div style="font-weight:700;">${icon} ${e.title||e.examKey}</div>
+          <div style="font-size:0.78rem;color:var(--muted);margin-top:4px;">${e.startTime?new Date(e.startTime).toLocaleString():''} → ${e.endTime?new Date(e.endTime).toLocaleString():''}</div>
+        </div>
+        <button class="btn btn-sm btn-primary" onclick="viewExamResults('${e.examKey||e.id}')"><i class="fas fa-chart-bar"></i> Results</button>
+      </div>`;
+    }).join('');
+  }
+
+  let total=0;
+  for(const exam of allExams){
+    const key=exam.examKey||exam.id;
+    const snap=await db.ref(`results/${key}`).once('value');
+    if(snap.exists())total+=Object.keys(snap.val()).length;
+  }
+  document.getElementById('stat-total-results').textContent=total;
+}
+
+// ──────── QUESTION SETS ────────
+async function loadQuestionSets(){
+  const snap=await db.ref('question_sets').once('value');
+  examSets=[];
+  if(snap.exists()){snap.forEach(child=>{examSets.push({id:child.key,...child.val(),qCount:child.val().questions?Object.keys(child.val().questions).length:0});});}
+  renderSetsList();
+  populateSetDropdowns();
+}
+
+function renderSetsList(){
+  const container=document.getElementById('sets-list');
+  if(!container)return;
+  if(!examSets.length){container.innerHTML='<p style="color:var(--muted)">No sets yet.</p>';return;}
+  container.innerHTML=examSets.map(s=>`
+    <div class="qset-item">
+      <div>
+        <div class="qset-name">${s.name}</div>
+        <div class="qset-meta">${s.description||''} • <strong>${s.qCount}</strong> questions • ID: <code>${s.id}</code></div>
+      </div>
+      <div style="display:flex;gap:8px;">
+        <button class="btn btn-sm btn-danger" onclick="deleteSet('${s.id}')"><i class="fas fa-trash"></i></button>
+      </div>
+    </div>`).join('');
+}
+
+function populateSetDropdowns(){
+  const opts=`<option value="">-- Select --</option>`+examSets.map(s=>`<option value="${s.id}">${s.name} (${s.qCount} Qs)</option>`).join('');
+  document.getElementById('target-qset').innerHTML=opts;
+  const wkSel=document.getElementById('wk-default-qset');
+  if(wkSel) wkSel.innerHTML=`<option value="">-- Leave Unassigned --</option>`+examSets.map(s=>`<option value="${s.id}">${s.name} (${s.qCount} Qs)</option>`).join('');
+}
+
+async function createQuestionSet(){
+  const name=document.getElementById('new-set-name').value.trim();
+  if(!name){showAlert('sets-alert','Please enter a set name.','error');return;}
+  const id='set_'+Date.now();
+  await db.ref(`question_sets/${id}`).set({name,description:document.getElementById('new-set-desc').value.trim(),createdAt:Date.now(),questions:[]});
+  document.getElementById('new-set-name').value='';document.getElementById('new-set-desc').value='';
+  showAlert('sets-alert',`✅ "${name}" created!`);
+  await loadQuestionSets();
+}
+
+async function deleteSet(id){
+  const ok=await askConfirm('Delete Question Set','Are you sure you want to delete this question set and all its questions?');
+  if(!ok)return;
+  await db.ref(`question_sets/${id}`).remove();
+  showAlert('sets-alert','✅ Set deleted.');
+  await loadQuestionSets();
+}
+
+document.getElementById('target-qset').addEventListener('change',function(){loadQPreview(this.value);});
+
+async function loadQPreview(setId){
+  if(!setId)return;
+  const snap=await db.ref(`question_sets/${setId}/questions`).once('value');
+  const qs=snap.val();
+  if(!qs){document.getElementById('q-list-preview').innerHTML='<p style="color:var(--muted)">No questions yet.</p>';return;}
+  const arr=Array.isArray(qs)?qs:Object.values(qs);
+  document.getElementById('q-list-preview').innerHTML=`
+    <p style="color:var(--muted);font-size:0.82rem;margin-bottom:12px;">${arr.length} questions total</p>
+    <div style="max-height:400px;overflow-y:auto;">
+    ${arr.slice(0,50).map((q,i)=>`<div style="padding:10px;border:1px solid var(--border);border-radius:8px;margin-bottom:8px;font-size:0.85rem;"><strong>Q${i+1}:</strong> ${q.question}</div>`).join('')}
+    ${arr.length>50?`<p style="color:var(--muted);font-size:0.8rem;margin-top:10px;">...and ${arr.length-50} more</p>`:''}
+    </div>`;
+}
+
+async function importQuestions(){
+  const setId=document.getElementById('target-qset').value;
+  if(!setId){showAlert('q-alert','Select a question set first.','error');return;}
+  let json;
+  try{json=JSON.parse(document.getElementById('json-import').value);}catch(e){showAlert('q-alert','Invalid JSON.','error');return;}
+  if(!Array.isArray(json)){showAlert('q-alert','JSON must be an array.','error');return;}
+  const snap=await db.ref(`question_sets/${setId}/questions`).once('value');
+  let existing=[];
+  if(snap.exists()){const v=snap.val();existing=Array.isArray(v)?v:Object.values(v);}
+  const merged=[...existing,...json];
+  await db.ref(`question_sets/${setId}/questions`).set(merged);
+  showAlert('q-alert',`✅ Imported ${json.length} questions! Total: ${merged.length}`);
+  document.getElementById('json-import').value='';
+  await loadQuestionSets();loadQPreview(setId);
+}
+
+async function addSingleQuestion(){
+  const setId=document.getElementById('target-qset').value;
+  if(!setId){showAlert('q-alert','Select a question set first.','error');return;}
+  const q={
+    question:document.getElementById('sq-text').value.trim(),
+    options:[document.getElementById('sq-a').value.trim(),document.getElementById('sq-b').value.trim(),document.getElementById('sq-c').value.trim(),document.getElementById('sq-d').value.trim()],
+    correct:parseInt(document.getElementById('sq-correct').value),
+    explanation:document.getElementById('sq-exp').value.trim()
+  };
+  if(!q.question||q.options.some(o=>!o)){showAlert('q-alert','Fill in all fields.','error');return;}
+  const snap=await db.ref(`question_sets/${setId}/questions`).once('value');
+  let existing=[];
+  if(snap.exists()){const v=snap.val();existing=Array.isArray(v)?v:Object.values(v);}
+  existing.push(q);
+  await db.ref(`question_sets/${setId}/questions`).set(existing);
+  showAlert('q-alert','✅ Question added!');
+  ['sq-text','sq-a','sq-b','sq-c','sq-d','sq-exp'].forEach(id=>document.getElementById(id).value='');
+  await loadQuestionSets();loadQPreview(setId);
+}
+
+// ──────── RESULTS ────────
+async function loadResultsDropdowns(){
+  const opts=`<option value="">-- Select Exam --</option>`+allExams.map(e=>`<option value="${e.examKey||e.id}">${e.title||e.examKey} (${getExamStatus(e)})</option>`).join('');
+  document.getElementById('results-exam-key').innerHTML=opts;
+  document.getElementById('analysis-exam-key').innerHTML=opts;
+}
+
+function viewExamResults(key){
+  document.getElementById('results-exam-key').value=key;
+  showPage('results');
+  loadResults();
+}
+
+async function loadResults(){
+  const key=document.getElementById('results-exam-key').value;
+  if(!key)return;
+  const snap=await db.ref(`results/${key}`).once('value');
+  if(!snap.exists()){document.getElementById('full-results-table').innerHTML='<p style="color:var(--muted)">No results for this exam.</p>';return;}
+  const all=Object.values(snap.val()).sort((a,b)=>b.score-a.score||a.timestamp-b.timestamp);
+  const rows=all.map((r,i)=>`<tr>
+    <td>#${i+1}</td><td>${r.name}</td><td>${r.email||'—'}</td>
+    <td style="font-family:'JetBrains Mono',monospace;font-weight:700">${typeof r.score==='number'?r.score.toFixed(2):r.score}</td>
+    <td>${r.percentage}%</td>
+    <td style="color:var(--green)">${r.correct}</td>
+    <td style="color:var(--red)">${r.wrong}</td>
+    <td style="color:var(--muted)">${r.unattempted??'—'}</td>
+    <td style="color:var(--muted);font-size:0.78rem">${new Date(r.timestamp).toLocaleString()}</td>
+  </tr>`).join('');
+  document.getElementById('full-results-table').innerHTML=`
+    <p style="color:var(--muted);margin-bottom:12px;">${all.length} participants</p>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Rank</th><th>Name</th><th>Email</th><th>Score</th><th>%</th><th>✓</th><th>✗</th><th>—</th><th>Submitted</th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table></div>`;
+}
+
+async function clearResultsForSelected(){
+  const key=document.getElementById('results-exam-key').value;
+  if(!key)return;
+  const ok=await askConfirm('Clear Results',`Delete ALL results for "${key}"? This cannot be undone.`);
+  if(!ok)return;
+  await db.ref(`results/${key}`).remove();
+  document.getElementById('full-results-table').innerHTML='<p style="color:var(--muted)">Results cleared.</p>';
+}
+
+// ──────── ANALYSIS ────────
+async function loadAnalysis(){
+  const key=document.getElementById('analysis-exam-key').value;
+  if(!key)return;
+  const snap=await db.ref(`results/${key}`).once('value');
+  if(!snap.exists()){document.getElementById('analysis-content').innerHTML='<div class="card"><p style="color:var(--muted)">No data.</p></div>';return;}
+  const all=Object.values(snap.val());
+  const n=all.length;
+  const scores=all.map(r=>r.score);
+  const avg=(scores.reduce((a,b)=>a+b,0)/n).toFixed(2);
+  const top=Math.max(...scores).toFixed(2);
+  const bot=Math.min(...scores).toFixed(2);
+  const pass80=all.filter(r=>r.percentage>=80).length;
+  const pass60=all.filter(r=>r.percentage>=60&&r.percentage<80).length;
+  const pass40=all.filter(r=>r.percentage>=40&&r.percentage<60).length;
+  const fail=all.filter(r=>r.percentage<40).length;
+  const exam=allExams.find(e=>(e.examKey||e.id)===key);
+  document.getElementById('analysis-content').innerHTML=`
+    ${exam?`<div class="card" style="margin-bottom:12px;"><h3><i class="fas fa-info-circle"></i> ${exam.title||exam.examKey}</h3><div style="font-size:0.82rem;color:var(--muted);">${exam.startTime?new Date(exam.startTime).toLocaleDateString():''} — ${exam.description||''}</div></div>`:''}
+    <div class="stat-grid">
+      <div class="stat-card"><div class="val" style="color:var(--blue)">${n}</div><small>Participants</small></div>
+      <div class="stat-card"><div class="val" style="color:var(--green)">${avg}</div><small>Average Score</small></div>
+      <div class="stat-card"><div class="val" style="color:var(--yellow)">${top}</div><small>Highest</small></div>
+      <div class="stat-card"><div class="val" style="color:var(--red)">${bot}</div><small>Lowest</small></div>
+    </div>
+    <div class="card">
+      <h3><i class="fas fa-chart-pie"></i> Score Distribution</h3>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;">
+        <div style="text-align:center;padding:16px;background:rgba(0,201,122,0.1);border-radius:10px;border:1px solid rgba(0,201,122,0.25);">
+          <div style="font-size:2rem;font-weight:800;color:var(--green)">${pass80}</div><small style="color:var(--muted)">≥80% Excellent</small>
+        </div>
+        <div style="text-align:center;padding:16px;background:rgba(0,98,255,0.1);border-radius:10px;border:1px solid rgba(0,98,255,0.25);">
+          <div style="font-size:2rem;font-weight:800;color:var(--blue)">${pass60}</div><small style="color:var(--muted)">60–79% Good</small>
+        </div>
+        <div style="text-align:center;padding:16px;background:rgba(255,215,0,0.1);border-radius:10px;border:1px solid rgba(255,215,0,0.25);">
+          <div style="font-size:2rem;font-weight:800;color:#c8860a">${pass40}</div><small style="color:var(--muted)">40–59% Average</small>
+        </div>
+        <div style="text-align:center;padding:16px;background:rgba(255,59,92,0.1);border-radius:10px;border:1px solid rgba(255,59,92,0.25);">
+          <div style="font-size:2rem;font-weight:800;color:var(--red)">${fail}</div><small style="color:var(--muted)">Below 40%</small>
+        </div>
+      </div>
+    </div>`;
+}
+
+// ──────── UTILS ────────
+function showAlert(id,msg,type='success'){
+  const el=document.getElementById(id);if(!el)return;
+  el.className=`alert alert-${type}`;el.textContent=msg;el.classList.remove('hidden');
+  setTimeout(()=>el.classList.add('hidden'),5000);
+}
+
+document.getElementById('exam-modal').addEventListener('click',function(e){if(e.target===this)closeExamModal();});
+document.getElementById('confirm-modal').addEventListener('click',function(e){if(e.target===this)closeConfirmModal(false);});
+</script>
+</body>
+</html>
