@@ -27,6 +27,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<!-- Chart.js for rich performance analytics graphs -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 
 <style>
 :root {
@@ -35,7 +37,11 @@
   --blue-light: #e8f0ff;
   --accent: #ff6b35;
   --green: #00c97a;
+  --green-dark: #0a7a45;
+  --green-bg: #e8fff4;
   --red: #ff3b5c;
+  --red-dark: #b91c3c;
+  --red-bg: #fff0f3;
   --bg: #f0f4ff;
   --card: #ffffff;
   --text: #0d1b2a;
@@ -95,10 +101,11 @@ nav ul a:hover{background:rgba(255,255,255,0.15);color:#fff;}
 .exam-tab.selected{border-color:var(--blue);background:var(--blue-light);}
 .exam-tab.live-tab{border-color:rgba(0,201,122,0.4);background:#e8fff4;}
 .exam-tab.live-tab.selected{border-color:var(--green);}
+.exam-tab.upcoming-tab{opacity:0.88;}
 .exam-tab-title{font-weight:700;font-size:0.92rem;}
 .exam-tab-meta{font-size:0.78rem;color:var(--muted);margin-top:3px;}
-.badge-live{background:rgba(0,201,122,0.12);color:var(--green);border:1px solid rgba(0,201,122,0.3);padding:3px 10px;border-radius:20px;font-size:0.72rem;font-weight:700;}
-.badge-upcoming{background:#fffbea;color:#c8860a;border:1px solid #ffe066;padding:3px 10px;border-radius:20px;font-size:0.72rem;font-weight:700;}
+.badge-live{background:rgba(0,201,122,0.12);color:var(--green-dark);border:1px solid rgba(0,201,122,0.35);padding:3px 10px;border-radius:20px;font-size:0.72rem;font-weight:700;}
+.badge-upcoming{background:#fffbea;color:#b47600;border:1px solid #ffe066;padding:3px 10px;border-radius:20px;font-size:0.72rem;font-weight:700;}
 .badge-closed{background:#fff0f3;color:var(--red);border:1px solid #ffb3c1;padding:3px 10px;border-radius:20px;font-size:0.72rem;font-weight:700;}
 
 /* PAST EXAMS DRAWER */
@@ -117,9 +124,7 @@ nav ul a:hover{background:rgba(255,255,255,0.15);color:#fff;}
   flex-direction: column;
   padding: 24px;
 }
-#past-exams-drawer.open {
-  right: 0;
-}
+#past-exams-drawer.open { right: 0; }
 #drawer-overlay {
   position: fixed;
   inset: 0;
@@ -130,10 +135,7 @@ nav ul a:hover{background:rgba(255,255,255,0.15);color:#fff;}
   visibility: hidden;
   transition: opacity 0.3s ease, visibility 0.3s ease;
 }
-#drawer-overlay.show {
-  opacity: 1;
-  visibility: visible;
-}
+#drawer-overlay.show { opacity: 1; visibility: visible; }
 .past-exam-item {
   padding: 14px;
   border: 1.5px solid var(--border);
@@ -154,25 +156,26 @@ nav ul a:hover{background:rgba(255,255,255,0.15);color:#fff;}
 }
 
 /* MAIN */
-.main-content{max-width:900px;margin:-36px auto 60px;padding:0 16px;}
-.card{background:rgba(255,255,255,0.92);backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,0.6);border-radius:16px;box-shadow:var(--shadow);padding:32px;margin-bottom:24px;animation:fadeUp .5s ease;}
+.main-content{max-width:960px;margin:-36px auto 60px;padding:0 16px;}
+.card{background:rgba(255,255,255,0.95);backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,0.6);border-radius:16px;box-shadow:var(--shadow);padding:28px;margin-bottom:24px;animation:fadeUp .5s ease;}
 .card:hover{transform:translateY(-2px);box-shadow:0 10px 30px rgba(0,98,255,0.12);}
 
 /* STATUS BANNER */
-.status-banner{backdrop-filter:blur(10px);border-radius:12px;padding:20px 24px;margin-bottom:24px;display:flex;align-items:center;gap:16px;font-weight:600;animation:fadeUp .4s ease;}
-.status-banner.closed{background:#fff4f0;border:1.5px solid #ffcbba;color:#c0392b;}
+.status-banner{backdrop-filter:blur(10px);border-radius:12px;padding:18px 22px;margin-bottom:24px;display:flex;align-items:center;gap:14px;font-weight:600;animation:fadeUp .4s ease;font-size:0.95rem;}
+.status-banner.closed{background:#fff0f3;border:1.5px solid #ffb3c1;color:#c0392b;}
 .status-banner.open{background:#e8fff4;border:1.5px solid #a8f0cb;color:#0a7a45;}
 .status-banner.upcoming{background:#fffbea;border:1.5px solid #ffe066;color:#7a5c00;}
-.status-banner i{font-size:1.4rem;}
+.status-banner i{font-size:1.35rem;flex-shrink:0;}
 
 /* FORM */
 .form-group{margin-bottom:18px;}
 .form-group label{display:block;font-size:0.82rem;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:0.5px;margin-bottom:7px;}
 .form-group input{width:100%;padding:13px 16px;border:2px solid var(--border);border-radius:10px;font-family:'Sora',sans-serif;font-size:0.95rem;color:var(--text);transition:border 0.2s,box-shadow 0.2s,transform 0.2s;background:#fff;}
 .form-group input:focus{outline:none;border-color:var(--blue);box-shadow:0 0 0 4px rgba(0,98,255,0.10);transform:scale(1.01);}
+.form-group input:disabled{background:#f3f5fa;color:var(--muted);cursor:not-allowed;}
 
 /* BUTTONS */
-.btn{width:100%;padding:14px;border:none;border-radius:10px;font-family:'Sora',sans-serif;font-size:1rem;font-weight:700;cursor:pointer;transition:transform 0.15s,box-shadow 0.2s;min-height:52px;}
+.btn{width:100%;padding:14px;border:none;border-radius:10px;font-family:'Sora',sans-serif;font-size:1rem;font-weight:700;cursor:pointer;transition:transform 0.15s,box-shadow 0.2s;min-height:52px;display:inline-flex;align-items:center;justify-content:center;gap:8px;}
 .btn-primary{background:linear-gradient(135deg,#0062ff,#3b82f6);color:#fff;box-shadow:0 4px 16px rgba(0,98,255,0.3);position:relative;overflow:hidden;}
 .btn-primary::before{content:'';position:absolute;top:0;left:-100%;width:100%;height:100%;background:rgba(255,255,255,0.18);transform:skewX(-25deg);transition:left 0.5s;}
 .btn-primary:hover::before{left:120%;}
@@ -206,21 +209,42 @@ nav ul a:hover{background:rgba(255,255,255,0.15);color:#fff;}
 .option-label input:checked + span{font-weight:700;color:var(--blue);}
 .option-label:has(input:checked){border-color:var(--blue);background:var(--blue-light);box-shadow:0 6px 18px rgba(0,98,255,0.12);}
 
-/* RESULTS */
+/* RESULTS DASHBOARD */
 #result-area{display:none;}
-.stats-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:16px;margin:20px 0;}
-.stat-box{text-align:center;padding:16px;border-radius:10px;border:1.5px solid var(--border);transition:all .25s ease;}
-.stat-box:hover{transform:translateY(-4px);}
+.stats-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:14px;margin:20px 0;}
+.stat-box{text-align:center;padding:16px 12px;border-radius:12px;border:1.5px solid var(--border);transition:all .25s ease;background:#fafbff;}
+.stat-box:hover{transform:translateY(-4px);box-shadow:0 8px 20px rgba(0,0,0,0.06);}
 .stat-box .val{font-size:1.6rem;font-weight:800;}
-.stat-box small{color:var(--muted);font-size:0.78rem;font-weight:600;}
-.stat-box.correct{background:#e8fff4;border-color:#a8f0cb;}.stat-box.correct .val{color:var(--green);}
-.stat-box.wrong{background:#fff0f3;border-color:#ffb3c1;}.stat-box.wrong .val{color:var(--red);}
+.stat-box small{color:var(--muted);font-size:0.76rem;font-weight:600;text-transform:uppercase;letter-spacing:0.4px;}
+.stat-box.correct{background:var(--green-bg);border-color:#a8f0cb;}.stat-box.correct .val{color:var(--green-dark);}
+.stat-box.wrong{background:var(--red-bg);border-color:#ffb3c1;}.stat-box.wrong .val{color:var(--red);}
 .stat-box.rank{background:linear-gradient(135deg,#fffbea,#fff4d6);border-color:#ffe066;}.stat-box.rank .val{color:#c8860a;}
+
+/* ANALYTICS & CHARTS GRID */
+.charts-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:20px;margin-top:16px;}
+.chart-box{background:#fafbff;border:1.5px solid var(--border);border-radius:14px;padding:18px;display:flex;flex-direction:column;align-items:center;}
+.chart-box h4{font-size:0.88rem;font-weight:700;color:var(--text);margin-bottom:14px;width:100%;display:flex;align-items:center;gap:8px;}
+.chart-canvas-wrap{position:relative;width:100%;max-width:300px;height:230px;margin:0 auto;}
+.insights-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-top:20px;}
+.insight-pill{background:#f5f8ff;border:1px solid #d8e5ff;border-radius:12px;padding:14px;display:flex;align-items:center;gap:12px;}
+.insight-icon{width:40px;height:40px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:1.1rem;flex-shrink:0;}
+.insight-text .label{font-size:0.72rem;font-weight:700;color:var(--muted);text-transform:uppercase;}
+.insight-text .value{font-size:1.05rem;font-weight:800;color:var(--text);}
+
+/* ACCURACY BAR */
+.accuracy-bar-wrap{margin-top:18px;background:#fafbff;border:1px solid var(--border);border-radius:12px;padding:14px 18px;}
+.accuracy-bar-track{height:12px;background:#e9edf5;border-radius:999px;overflow:hidden;display:flex;margin-top:8px;}
+.bar-seg-correct{background:var(--green);height:100%;transition:width .6s ease;}
+.bar-seg-wrong{background:var(--red);height:100%;transition:width .6s ease;}
+.bar-seg-unattempted{background:#cbd5e1;height:100%;transition:width .6s ease;}
+.bar-legend{display:flex;gap:16px;flex-wrap:wrap;font-size:0.78rem;font-weight:600;margin-top:10px;color:var(--muted);}
+.bar-legend span{display:inline-flex;align-items:center;gap:6px;}
+.dot{width:10px;height:10px;border-radius:50%;display:inline-block;}
 
 /* LEADERBOARD */
 .leaderboard-table{width:100%;border-collapse:collapse;font-size:0.88rem;min-width:540px;border-radius:12px;overflow:hidden;}
-.leaderboard-table th{background:var(--blue);color:#fff;padding:10px 14px;text-align:left;font-weight:700;position:sticky;top:0;}
-.leaderboard-table td{padding:10px 14px;border-bottom:1px solid var(--border);}
+.leaderboard-table th{background:var(--blue);color:#fff;padding:11px 14px;text-align:left;font-weight:700;position:sticky;top:0;}
+.leaderboard-table td{padding:11px 14px;border-bottom:1px solid var(--border);}
 .leaderboard-table tr:hover td{background:var(--blue-light);}
 .leaderboard-table tr.me td{background:#fffbea;font-weight:700;}
 .rank-badge{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:50%;font-weight:800;font-size:0.85rem;}
@@ -228,15 +252,22 @@ nav ul a:hover{background:rgba(255,255,255,0.15);color:#fff;}
 .rank-2{background:#e0e0e0;color:#555;}
 .rank-3{background:#e8c9a0;color:#7a4e00;}
 
-/* REVIEW */
-.review-q{border-radius:10px;border:1.5px solid var(--border);padding:18px;margin-bottom:14px;}
-.review-q.q-correct{border-color:rgba(0,201,122,0.4);background:#f0fff8;}
-.review-q.q-wrong{border-color:rgba(255,59,92,0.3);background:#fff5f7;}
-.review-q.q-unattempted{border-color:rgba(107,124,147,0.3);background:#f7f8fb;}
-.review-opt{padding:8px 12px;border-radius:7px;margin-bottom:6px;font-size:0.88rem;}
-.review-opt.correct{background:#d4edda;color:#155724;font-weight:700;}
-.review-opt.wrong{background:#f8d7da;color:#721c24;font-weight:700;}
-.explanation{background:#fffbea;border-left:3px solid #ffd700;padding:10px 14px;border-radius:0 6px 6px 0;font-size:0.85rem;color:var(--text);margin-top:10px;}
+/* REVIEW — ENHANCED RED & GREEN */
+.review-q{border-radius:12px;border:2px solid var(--border);padding:18px;margin-bottom:14px;position:relative;}
+.review-q.q-correct{border-color:#00c97a;background:#f0fff8;border-left:6px solid #00c97a;}
+.review-q.q-wrong{border-color:#ff3b5c;background:#fff4f6;border-left:6px solid #ff3b5c;}
+.review-q.q-unattempted{border-color:#cbd5e1;background:#f8fafc;border-left:6px solid #94a3b8;}
+.status-pill{display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:999px;font-size:0.74rem;font-weight:700;}
+.status-pill.pill-correct{background:#00c97a;color:#fff;}
+.status-pill.pill-wrong{background:#ff3b5c;color:#fff;}
+.status-pill.pill-unattempted{background:#94a3b8;color:#fff;}
+.review-opt{padding:10px 14px;border-radius:8px;margin-bottom:7px;font-size:0.88rem;border:1.5px solid #e2e8f0;background:#fff;display:flex;align-items:center;justify-content:space-between;gap:10px;}
+.review-opt.correct{background:#d1fae5;border-color:#00c97a;color:#065f46;font-weight:700;}
+.review-opt.wrong{background:#ffe4e6;border-color:#ff3b5c;color:#9f1239;font-weight:700;}
+.opt-tag{font-size:0.72rem;font-weight:800;padding:2px 8px;border-radius:999px;white-space:nowrap;}
+.opt-tag.tag-correct{background:#00c97a;color:#fff;}
+.opt-tag.tag-wrong{background:#ff3b5c;color:#fff;}
+.explanation{background:#fffbea;border-left:4px solid #f59e0b;padding:12px 14px;border-radius:0 8px 8px 0;font-size:0.85rem;color:var(--text);margin-top:10px;line-height:1.55;}
 
 /* FILTER TABS */
 .filter-tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:20px;}
@@ -252,7 +283,7 @@ nav ul a:hover{background:rgba(255,255,255,0.15);color:#fff;}
 .rules-list li i{color:var(--blue);margin-top:2px;flex-shrink:0;}
 
 /* UTILITY */
-.section-title{font-size:1.2rem;font-weight:800;color:var(--text);margin-bottom:18px;display:flex;align-items:center;gap:10px;}
+.section-title{font-size:1.15rem;font-weight:800;color:var(--text);margin-bottom:16px;display:flex;align-items:center;gap:10px;}
 .section-title::after{content:'';flex:1;height:2px;background:var(--border);}
 .text-muted{color:var(--muted);}
 .alert{padding:14px 18px;border-radius:9px;font-size:0.88rem;font-weight:600;margin-bottom:16px;}
@@ -265,13 +296,13 @@ nav ul a:hover{background:rgba(255,255,255,0.15);color:#fff;}
 footer{background:var(--blue);color:rgba(255,255,255,0.7);text-align:center;padding:24px;font-size:0.82rem;margin-top:40px;}
 footer a{color:#fff;font-weight:700;}
 
-/* BACK BUTTON BLOCKER OVERLAY */
-#quiz-back-blocker{display:none;position:fixed;inset:0;background:rgba(13,27,42,0.75);z-index:9999;align-items:center;justify-content:center;backdrop-filter:blur(4px);}
-#quiz-back-blocker.show{display:flex;}
-.blocker-modal{background:#fff;border-radius:20px;padding:36px 32px;max-width:440px;width:90%;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,0.25);animation:fadeUp .3s ease;}
-.blocker-modal .icon{font-size:3rem;margin-bottom:16px;}
-.blocker-modal h2{font-size:1.3rem;font-weight:800;margin-bottom:10px;color:var(--text);}
-.blocker-modal p{color:var(--muted);font-size:0.9rem;margin-bottom:24px;line-height:1.6;}
+/* CUSTOM MODALS */
+.modal-overlay{display:none;position:fixed;inset:0;background:rgba(13,27,42,0.75);z-index:9999;align-items:center;justify-content:center;backdrop-filter:blur(4px);}
+.modal-overlay.show{display:flex;}
+.blocker-modal{background:#fff;border-radius:20px;padding:34px 28px;max-width:440px;width:90%;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,0.25);animation:fadeUp .3s ease;}
+.blocker-modal .icon{font-size:2.8rem;margin-bottom:14px;}
+.blocker-modal h2{font-size:1.25rem;font-weight:800;margin-bottom:10px;color:var(--text);}
+.blocker-modal p{color:var(--muted);font-size:0.9rem;margin-bottom:22px;line-height:1.6;}
 .blocker-modal .btn-row{justify-content:center;}
 
 /* PRINT STYLE SHEET RULES */
@@ -279,9 +310,8 @@ footer a{color:#fff;font-weight:700;}
   *{transition:none!important;}
   body{background:#fff!important;color:#000;font-size:11pt;}
   header,footer,.hero,.filter-tabs,.btn-row,.no-print,
-  #quiz-back-blocker,#status-banner,#exam-selector-card,
+  .modal-overlay,#status-banner,#exam-selector-card,
   #login-card,#quiz-area,#past-exams-drawer,#drawer-overlay,
-  /* hide score card, leaderboard, result banner inside result-area */
   #result-area > .card:not(#review-card),
   #result-area > div:not(#review-card):not(.print-answerkey-header){
     display:none!important;
@@ -289,35 +319,18 @@ footer a{color:#fff;font-weight:700;}
   #result-area{display:block!important;}
   #review-card{display:block!important;box-shadow:none!important;border:none!important;padding:0!important;margin:0!important;}
   .print-answerkey-header{display:block!important;}
-  .review-q{
-    break-inside:avoid;
-    page-break-inside:avoid;
-    border:1px solid #ccc!important;
-    border-radius:6px!important;
-    padding:12px!important;
-    margin-bottom:10px!important;
-    background:#fff!important;
-  }
+  .review-q{break-inside:avoid;page-break-inside:avoid;border:1px solid #ccc!important;border-radius:6px!important;padding:12px!important;margin-bottom:10px!important;background:#fff!important;}
   .review-q.q-correct{border-left:4px solid #00c97a!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
   .review-q.q-wrong{border-left:4px solid #ff3b5c!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
   .review-q.q-unattempted{border-left:4px solid #aaa!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
-  .review-opt{padding:5px 10px!important;margin-bottom:4px!important;border-radius:4px!important;}
-  .review-opt.correct{background:#d4edda!important;color:#155724!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
-  .review-opt.wrong{background:#f8d7da!important;color:#721c24!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
+  .review-opt.correct{background:#d1fae5!important;color:#065f46!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
+  .review-opt.wrong{background:#ffe4e6!important;color:#9f1239!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
   .explanation{background:#fffef0!important;border-left:3px solid #f0c040!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
   .section-title{display:none!important;}
-  #review-content{padding:0!important;}
 }
-.print-answerkey-header{
-  display:none;
-  text-align:center;
-  margin-bottom:20px;
-  padding-bottom:14px;
-  border-bottom:2px solid #dde5f0;
-}
+.print-answerkey-header{display:none;text-align:center;margin-bottom:20px;padding-bottom:14px;border-bottom:2px solid #dde5f0;}
 .print-answerkey-header h1{font-size:1.3rem;font-weight:800;margin-bottom:4px;}
 .print-answerkey-header p{color:#6b7c93;font-size:0.82rem;}
-.print-header{display:none;}
 
 /* RESPONSIVE */
 @media(max-width:768px){
@@ -333,12 +346,14 @@ footer a{color:#fff;font-weight:700;}
   .progress-bar{width:100%!important;}
   .q-text{font-size:0.92rem;}
   .stats-grid{grid-template-columns:repeat(2,1fr);gap:10px;}
-  .leaderboard-table{font-size:0.78rem;min-width:540px;}
+  .charts-grid{grid-template-columns:1fr;}
+  .leaderboard-table{font-size:0.78rem;min-width:520px;}
   .leaderboard-table th,.leaderboard-table td{padding:8px 8px;}
   .btn{font-size:0.92rem;}
   .next-exam-badge{font-size:0.82rem;padding:8px 16px;width:100%;justify-content:center;}
   .status-banner{padding:14px 16px;font-size:0.88rem;}
   .exam-tab{flex-direction:column;align-items:flex-start;}
+  .review-opt{flex-direction:column;align-items:flex-start;gap:4px;}
   .btn-row{gap:8px;}
   .btn-row .btn{min-width:120px;}
   footer{font-size:0.75rem;line-height:1.6;}
@@ -356,7 +371,8 @@ footer a{color:#fff;font-weight:700;}
 </head>
 <body>
 
-<div id="quiz-back-blocker">
+<!-- Back Button Blocker Modal -->
+<div id="quiz-back-blocker" class="modal-overlay">
   <div class="blocker-modal">
     <div class="icon">⚠️</div>
     <h2>Leave the Exam?</h2>
@@ -364,6 +380,19 @@ footer a{color:#fff;font-weight:700;}
     <div class="btn-row" style="justify-content:center;">
       <button class="btn btn-secondary btn-sm" onclick="dismissBlocker()"><i class="fas fa-arrow-left"></i> Stay in Exam</button>
       <button class="btn btn-danger btn-sm" onclick="forceExit()"><i class="fas fa-sign-out-alt"></i> Exit Anyway</button>
+    </div>
+  </div>
+</div>
+
+<!-- Submit Confirmation Modal (replaces confirm()) -->
+<div id="submit-confirm-modal" class="modal-overlay">
+  <div class="blocker-modal">
+    <div class="icon">📝</div>
+    <h2>Submit Exam Now?</h2>
+    <p id="submit-confirm-text">You still have unanswered questions. Once submitted, you cannot retake this exam.</p>
+    <div class="btn-row" style="justify-content:center;">
+      <button class="btn btn-secondary btn-sm" onclick="closeSubmitModal()"><i class="fas fa-arrow-left"></i> Keep Answering</button>
+      <button class="btn btn-primary btn-sm" onclick="confirmSubmitExam()"><i class="fas fa-paper-plane"></i> Submit Now</button>
     </div>
   </div>
 </div>
@@ -379,9 +408,8 @@ footer a{color:#fff;font-weight:700;}
     </h3>
     <button onclick="closeDrawer()" style="background:none; border:none; font-size:1.2rem; cursor:pointer; color:var(--muted);"><i class="fas fa-times"></i></button>
   </div>
-  <div id="past-exams-list" style="display:flex; flex-direction:column; gap:12px; overflow-y:auto; flex-grow:1; padding-right:4px;">
-    <!-- Rendered Closed exams list injected here -->
-  </div>
+  <p style="font-size:0.78rem; color:var(--muted); margin-bottom:14px;">Past exams are closed and cannot be retaken. Select one to view your results or leaderboard if you participated.</p>
+  <div id="past-exams-list" style="display:flex; flex-direction:column; gap:12px; overflow-y:auto; flex-grow:1; padding-right:4px;"></div>
 </div>
 
 <header>
@@ -404,7 +432,7 @@ footer a{color:#fff;font-weight:700;}
 
 <div class="hero">
   <h1>Weekly CEE<br><span>Exam Challenge</span></h1>
-  <p>Every Weekly — 200 questions — test your knowledge and see where you stand among all aspirants.</p>
+  <p>Only <strong>LIVE</strong> exams can be attempted. Upcoming &amp; past exams are locked to keep rankings fair and authentic.</p>
   <div class="next-exam-badge">
     <div class="pulse-dot"></div>
     <span id="next-exam-text">Loading schedule...</span>
@@ -415,7 +443,7 @@ footer a{color:#fff;font-weight:700;}
 
   <!-- Main Exam Selector Card: Strictly shows LIVE & UPCOMING only -->
   <div class="exam-selector-card hidden" id="exam-selector-card">
-    <h3><i class="fas fa-calendar-check"></i> Available Exams</h3>
+    <h3><i class="fas fa-calendar-check"></i> Live &amp; Upcoming Exams</h3>
     <div class="exam-tab-list" id="exam-tab-list"></div>
   </div>
 
@@ -442,13 +470,12 @@ footer a{color:#fff;font-weight:700;}
     <div style="margin-top:28px;">
       <div class="section-title"><i class="fas fa-list-check" style="color:var(--accent)"></i> Exam Rules</div>
       <ul class="rules-list">
+        <li><i class="fas fa-broadcast-tower"></i> Only <strong>LIVE</strong> quizzes can be attended. Upcoming &amp; past exams are locked.</li>
         <li><i class="fas fa-check-circle"></i> Only <strong>1 attempt</strong> per device/email</li>
         <li><i class="fas fa-plus-circle"></i> <strong>+1 mark</strong> for each correct answer</li>
         <li><i class="fas fa-minus-circle"></i> <strong>−0.25 mark</strong> for each wrong answer</li>
         <li><i class="fas fa-forward"></i> <strong>0 marks</strong> for unattempted questions</li>
-        <li><i class="fas fa-clock"></i> Time limit shown on the exam screen</li>
-        <li><i class="fas fa-trophy"></i> Live rankings shown after submission</li>
-        <li><i class="fas fa-calendar-week"></i> Exam held <strong>every Week</strong> at the scheduled time</li>
+        <li><i class="fas fa-trophy"></i> Live rankings, analytics graphs &amp; answer review after submission</li>
       </ul>
     </div>
   </div>
@@ -481,12 +508,13 @@ footer a{color:#fff;font-weight:700;}
 
   <div id="result-area">
 
+    <!-- Top Summary Header -->
     <div class="card no-print" style="background:linear-gradient(135deg,#0062ff,#3b82f6);color:#fff;border:none;">
       <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:16px;">
         <div>
-          <div style="font-size:0.8rem;opacity:0.75;text-transform:uppercase;letter-spacing:1px;margin-bottom:4px;">Exam Completed</div>
-          <div style="font-size:1.4rem;font-weight:800;" id="result-headline">Your Results</div>
-          <div style="font-size:0.85rem;opacity:0.8;margin-top:4px;" id="result-subline"></div>
+          <div style="font-size:0.8rem;opacity:0.8;text-transform:uppercase;letter-spacing:1px;margin-bottom:4px;">Exam Dashboard &amp; Report</div>
+          <div style="font-size:1.45rem;font-weight:800;" id="result-headline">Your Results</div>
+          <div style="font-size:0.88rem;opacity:0.9;margin-top:4px;" id="result-subline"></div>
         </div>
         <div class="btn-row no-print" style="margin-top:0;">
           <button class="btn btn-print btn-sm" onclick="printAnswerKey()"><i class="fas fa-print"></i> Print Answer Key</button>
@@ -494,28 +522,48 @@ footer a{color:#fff;font-weight:700;}
       </div>
     </div>
 
+    <!-- Scorecards & Visual Analysis Graphs -->
     <div class="card no-print">
-      <div class="section-title"><i class="fas fa-star" style="color:#ffd700"></i> Your Results</div>
+      <div class="section-title"><i class="fas fa-chart-pie" style="color:var(--blue)"></i> Performance Overview &amp; Analysis</div>
       <div id="result-content"></div>
+
+      <div class="charts-grid">
+        <div class="chart-box">
+          <h4><i class="fas fa-chart-donut" style="color:var(--blue)"></i> Answer Breakdown</h4>
+          <div class="chart-canvas-wrap">
+            <canvas id="breakdownChart"></canvas>
+          </div>
+        </div>
+        <div class="chart-box">
+          <h4><i class="fas fa-chart-column" style="color:var(--accent)"></i> You vs Class Average &amp; Top Score</h4>
+          <div class="chart-canvas-wrap">
+            <canvas id="comparisonChart"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <div class="insights-grid" id="insights-grid"></div>
     </div>
 
+    <!-- Leaderboard -->
     <div class="card no-print">
       <div class="section-title"><i class="fas fa-trophy" style="color:var(--accent)"></i> Leaderboard</div>
       <div id="leaderboard-content"><p class="text-muted">Loading rankings...</p></div>
     </div>
 
+    <!-- Detailed Answer Review with Red (Mistakes) & Green (Correct) -->
     <div class="card" id="review-card">
       <div class="print-answerkey-header" id="print-answerkey-header">
         <h1>CEE Weekly Exam — Answer Key &amp; Explanations</h1>
         <p id="print-meta-text"></p>
       </div>
 
-      <div class="section-title no-print"><i class="fas fa-magnifying-glass" style="color:var(--blue)"></i> All Questions &amp; Answers</div>
+      <div class="section-title no-print"><i class="fas fa-magnifying-glass" style="color:var(--blue)"></i> Question Review (Green = Correct, Red = Mistake)</div>
 
       <div class="filter-tabs no-print" id="review-filter-tabs">
         <button class="filter-tab active" onclick="filterReview('all',this)"><i class="fas fa-list"></i> All <span id="count-all"></span></button>
         <button class="filter-tab correct-tab" onclick="filterReview('correct',this)"><i class="fas fa-check"></i> Correct <span id="count-correct"></span></button>
-        <button class="filter-tab wrong-tab" onclick="filterReview('wrong',this)"><i class="fas fa-times"></i> Wrong <span id="count-wrong"></span></button>
+        <button class="filter-tab wrong-tab" onclick="filterReview('wrong',this)"><i class="fas fa-times"></i> Mistakes <span id="count-wrong"></span></button>
         <button class="filter-tab unattempted-tab" onclick="filterReview('unattempted',this)"><i class="fas fa-minus"></i> Unattempted <span id="count-unattempted"></span></button>
       </div>
 
@@ -563,21 +611,22 @@ let deviceId = localStorage.getItem('cee_device_id') || crypto.randomUUID();
 localStorage.setItem('cee_device_id', deviceId);
 let currentUser = null;
 let examKey = null;
-let quizActive = false;     
-let backBlockerPending = false;
+let quizActive = false;
+
+/* Chart.js instances so we can destroy/re-render cleanly */
+let breakdownChartInstance = null;
+let comparisonChartInstance = null;
 
 /* ─── Navigation/Back Blockers ─── */
 function pushQuizState() {
   history.pushState({ quizActive: true }, '', window.location.href);
 }
-
-window.addEventListener('popstate', function(e) {
+window.addEventListener('popstate', function() {
   if (quizActive) {
     history.pushState({ quizActive: true }, '', window.location.href);
     showBlocker();
   }
 });
-
 window.addEventListener('beforeunload', function(e) {
   if (quizActive) {
     e.preventDefault();
@@ -585,22 +634,20 @@ window.addEventListener('beforeunload', function(e) {
     return e.returnValue;
   }
 });
-
-function showBlocker() {
-  document.getElementById('quiz-back-blocker').classList.add('show');
-  backBlockerPending = true;
-}
-
-function dismissBlocker() {
-  document.getElementById('quiz-back-blocker').classList.remove('show');
-  backBlockerPending = false;
-}
-
+function showBlocker() { document.getElementById('quiz-back-blocker').classList.add('show'); }
+function dismissBlocker() { document.getElementById('quiz-back-blocker').classList.remove('show'); }
 function forceExit() {
   quizActive = false;
   clearInterval(timerInterval);
-  document.getElementById('quiz-back-blocker').classList.remove('show');
+  dismissBlocker();
   window.location.href = 'https://ceemediconepal.xyz';
+}
+function closeSubmitModal() {
+  document.getElementById('submit-confirm-modal').classList.remove('show');
+}
+function confirmSubmitExam() {
+  closeSubmitModal();
+  executeSubmitExam();
 }
 
 /* ─── Init ─── */
@@ -624,19 +671,13 @@ async function loadAllExams() {
     snap.forEach(child => { allExams.push({ id: child.key, ...child.val() }); });
   }
 
-  // Segment exams based on current live status
   const liveExams     = allExams.filter(e => getStatus(e) === 'live');
   const upcomingExams = allExams.filter(e => getStatus(e) === 'upcoming');
   const closedExams   = allExams.filter(e => getStatus(e) === 'closed');
 
-  // Render strictly LIVE and UPCOMING exams on the main page selector
-  const activeExams = liveExams.concat(upcomingExams);
-  renderExamSelector(activeExams);
-
-  // Render CLOSED exams inside the side drawer panel
+  renderExamSelector(liveExams.concat(upcomingExams));
   renderPastExamsDrawerList(closedExams);
 
-  // Default selection algorithm
   if (liveExams.length > 0) {
     await selectExam(liveExams[0]);
   } else if (upcomingExams.length > 0) {
@@ -649,6 +690,7 @@ async function loadAllExams() {
 }
 
 function getStatus(exam) {
+  if (!exam) return 'closed';
   const now = Date.now();
   if (!exam.isActive) return 'closed';
   if (exam.startTime && now < exam.startTime) return 'upcoming';
@@ -661,21 +703,18 @@ function getStatus(exam) {
 function renderExamSelector(exams) {
   const card = document.getElementById('exam-selector-card');
   const list = document.getElementById('exam-tab-list');
-  if (exams.length === 0) {
-    card.classList.add('hidden');
-    return;
-  }
+  if (exams.length === 0) { card.classList.add('hidden'); return; }
   card.classList.remove('hidden');
-  
+
   list.innerHTML = exams.map(e => {
     const st = getStatus(e);
     const badge = st === 'live'
-      ? '<span class="badge-live">🟢 LIVE</span>'
-      : '<span class="badge-upcoming">⏰ Upcoming</span>';
+      ? '<span class="badge-live"><i class="fas fa-circle" style="font-size:0.55rem;"></i> LIVE — Can Attend</span>'
+      : '<span class="badge-upcoming"><i class="fas fa-lock"></i> Upcoming — Locked</span>';
     const timeInfo = e.startTime
       ? `${new Date(e.startTime).toLocaleString()} → ${e.endTime ? new Date(e.endTime).toLocaleString() : '—'}`
       : 'Open ended';
-    return `<div class="exam-tab ${st==='live'?'live-tab':''}" data-id="${e.id}" onclick="selectExam(allExams.find(x=>x.id==='${e.id}'))">
+    return `<div class="exam-tab ${st==='live'?'live-tab':'upcoming-tab'}" data-id="${e.id}" onclick="selectExam(allExams.find(x=>x.id==='${e.id}'))">
       <div>
         <div class="exam-tab-title">${e.title || e.examKey || e.id}</div>
         <div class="exam-tab-meta">${timeInfo}</div>
@@ -692,13 +731,13 @@ function renderPastExamsDrawerList(exams) {
     list.innerHTML = `<p class="text-muted" style="text-align:center; padding: 20px 0; font-size:0.85rem;">No past exams available.</p>`;
     return;
   }
-  
   list.innerHTML = exams.map(e => {
-    const timeInfo = e.endTime 
-      ? `Ended: ${new Date(e.endTime).toLocaleDateString()}` 
-      : 'Closed';
+    const timeInfo = e.endTime ? `Ended: ${new Date(e.endTime).toLocaleDateString()}` : 'Closed';
     return `<div class="past-exam-item" data-id="${e.id}" onclick="selectPastExam('${e.id}')">
-      <div style="font-weight:700; font-size:0.88rem; color:var(--text);">${e.title || e.examKey || e.id}</div>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+        <div style="font-weight:700; font-size:0.88rem; color:var(--text);">${e.title || e.examKey || e.id}</div>
+        <span class="badge-closed" style="font-size:0.65rem;">Closed</span>
+      </div>
       <div style="font-size:0.75rem; color:var(--muted); margin-top:4px;"><i class="fas fa-calendar-alt"></i> ${timeInfo}</div>
     </div>`;
   }).join('');
@@ -708,10 +747,8 @@ function openDrawer(e) {
   if (e) e.preventDefault();
   document.getElementById('past-exams-drawer').classList.add('open');
   document.getElementById('drawer-overlay').classList.add('show');
-  // Auto-collapse mobile navigation hamburger bar if opened
   document.querySelector('.nav-menu').classList.remove('open');
 }
-
 function closeDrawer() {
   document.getElementById('past-exams-drawer').classList.remove('open');
   document.getElementById('drawer-overlay').classList.remove('show');
@@ -722,9 +759,8 @@ async function selectPastExam(examId) {
   if (exam) {
     await selectExam(exam);
     closeDrawer();
-    // Scroll to status/result top banner view gracefully
-    const topElement = document.getElementById('status-banner').style.display !== 'none' 
-      ? document.getElementById('status-banner') 
+    const topElement = document.getElementById('status-banner').style.display !== 'none'
+      ? document.getElementById('status-banner')
       : document.getElementById('result-area');
     topElement.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
@@ -733,29 +769,21 @@ async function selectPastExam(examId) {
 async function selectExam(exam) {
   selectedExam = exam;
   examKey = exam.examKey || exam.id;
-  
-  // Highlight currently selected elements across lists
-  document.querySelectorAll('.exam-tab').forEach(t => {
-    t.classList.toggle('selected', t.dataset.id === exam.id);
-  });
-  document.querySelectorAll('.past-exam-item').forEach(t => {
-    t.classList.toggle('selected', t.dataset.id === exam.id);
-  });
 
-  // Reset core container screens to load selected context cleanly
+  document.querySelectorAll('.exam-tab').forEach(t => t.classList.toggle('selected', t.dataset.id === exam.id));
+  document.querySelectorAll('.past-exam-item').forEach(t => t.classList.toggle('selected', t.dataset.id === exam.id));
+
   document.getElementById('login-card').style.display = 'block';
   document.getElementById('status-banner').style.display = 'flex';
   document.getElementById('quiz-area').style.display = 'none';
   document.getElementById('result-area').style.display = 'none';
   document.getElementById('nav-result-link').classList.add('hidden');
+  document.getElementById('login-error').classList.add('hidden');
 
   try {
-    // Dynamic Attempt Retrieval: Check if user completed this specific exam
     const snap = await db.ref(`results/${examKey}/${deviceId}`).once('value');
     if (snap.exists()) {
       const data = snap.val();
-
-      // Ensure stable retrieval of historical database snapshots
       if (data.questions) {
         questions = data.questions;
       } else {
@@ -768,7 +796,6 @@ async function selectExam(exam) {
           }
         }
       }
-
       document.getElementById('login-card').style.display = 'none';
       document.getElementById('status-banner').style.display = 'none';
       document.getElementById('nav-result-link').classList.remove('hidden');
@@ -787,26 +814,34 @@ function updateUI() {
   const status = getStatus(selectedExam);
   const banner = document.getElementById('status-banner');
   const btn = document.getElementById('start-btn');
+  const inpName = document.getElementById('inp-name');
+  const inpEmail = document.getElementById('inp-email');
   const nextTxt = document.getElementById('next-exam-text');
 
   if (status === 'live') {
     banner.className = 'status-banner open';
     banner.innerHTML = `<i class="fas fa-circle-check"></i><span>Exam is LIVE! — <strong>${selectedExam.title||selectedExam.examKey}</strong>. Start now!</span>`;
     btn.disabled = false;
-    btn.innerHTML = '<i class="fas fa-play"></i> Start Exam';
+    inpName.disabled = false;
+    inpEmail.disabled = false;
+    btn.innerHTML = '<i class="fas fa-play"></i> Start Live Exam';
     nextTxt.textContent = `${selectedExam.title||'Exam'} is LIVE now!`;
   } else if (status === 'upcoming') {
     const startTime = selectedExam.startTime;
     banner.className = 'status-banner upcoming';
-    banner.innerHTML = `<i class="fas fa-clock"></i><span><strong>${selectedExam.title||'Exam'}</strong> opens on: <strong>${new Date(startTime).toLocaleString()}</strong></span>`;
+    banner.innerHTML = `<i class="fas fa-clock"></i><span><strong>${selectedExam.title||'Exam'}</strong> is upcoming and <strong>cannot be taken yet</strong>. Opens on: <strong>${new Date(startTime).toLocaleString()}</strong></span>`;
     btn.disabled = true;
-    btn.innerHTML = '<i class="fas fa-clock"></i> Not Started Yet';
+    inpName.disabled = true;
+    inpEmail.disabled = true;
+    btn.innerHTML = '<i class="fas fa-lock"></i> Locked — Upcoming Exam';
     nextTxt.textContent = `Opens: ${new Date(startTime).toLocaleDateString('en-US',{weekday:'long',month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})}`;
   } else {
     banner.className = 'status-banner closed';
-    banner.innerHTML = `<i class="fas fa-lock"></i><span><strong>${selectedExam.title||selectedExam.examKey}</strong> is closed. View past performance or explore the menu!</span>`;
+    banner.innerHTML = `<i class="fas fa-lock"></i><span><strong>${selectedExam.title||selectedExam.examKey}</strong> is closed. Past exams <strong>cannot be taken or retaken</strong>. Only live exams can be attended.</span>`;
     btn.disabled = true;
-    btn.innerHTML = '<i class="fas fa-lock"></i> Exam Closed';
+    inpName.disabled = true;
+    inpEmail.disabled = true;
+    btn.innerHTML = '<i class="fas fa-lock"></i> Locked — Past Exam';
     nextTxt.textContent = `Next: ${getNextSaturday()}`;
   }
 }
@@ -814,9 +849,11 @@ function updateUI() {
 function updateUINoExam() {
   const banner = document.getElementById('status-banner');
   banner.className = 'status-banner closed';
-  banner.innerHTML = '<i class="fas fa-lock"></i><span>No active exams scheduled right now. Check back soon!</span>';
+  banner.innerHTML = '<i class="fas fa-lock"></i><span>No live exams scheduled right now. Check back soon!</span>';
   document.getElementById('start-btn').disabled = true;
-  document.getElementById('start-btn').innerHTML = '<i class="fas fa-lock"></i> No Exam';
+  document.getElementById('inp-name').disabled = true;
+  document.getElementById('inp-email').disabled = true;
+  document.getElementById('start-btn').innerHTML = '<i class="fas fa-lock"></i> No Live Exam';
   document.getElementById('next-exam-text').textContent = `Next: ${getNextSaturday()}`;
 }
 
@@ -829,7 +866,6 @@ function getNextSaturday() {
 }
 
 async function checkPreviousAttempts() {
-  // Try scanning active/selected exam first
   if (selectedExam) {
     const key = selectedExam.examKey || selectedExam.id;
     const snap = await db.ref(`results/${key}/${deviceId}`).once('value');
@@ -838,8 +874,6 @@ async function checkPreviousAttempts() {
       return;
     }
   }
-  
-  // Otherwise search across all exams to load the latest completed attempt by the user
   for (const exam of allExams) {
     const key = exam.examKey || exam.id;
     const snap = await db.ref(`results/${key}/${deviceId}`).once('value');
@@ -851,9 +885,16 @@ async function checkPreviousAttempts() {
 }
 
 document.getElementById('start-btn').addEventListener('click', startExam);
-document.getElementById('submit-btn').addEventListener('click', () => submitExam(false));
+document.getElementById('submit-btn').addEventListener('click', () => handleSubmitClick());
 
 async function startExam() {
+  // Strictly enforce LIVE-only access before doing anything
+  if (!selectedExam || getStatus(selectedExam) !== 'live') {
+    showLoginError('Only LIVE exams can be taken. Upcoming and past exams are locked.');
+    updateUI();
+    return;
+  }
+
   const name = document.getElementById('inp-name').value.trim();
   const email = document.getElementById('inp-email').value.trim();
   if (!name) { showLoginError('Please enter your name.'); return; }
@@ -865,17 +906,23 @@ async function startExam() {
 
   try {
     const snap = await db.ref(`exams/${selectedExam.id}`).once('value');
-    if (!snap.exists()) { showLoginError('Exam not found. Please refresh.'); resetBtn(btn); return; }
+    if (!snap.exists()) { showLoginError('Exam not found. Please refresh.'); updateUI(); return; }
     selectedExam = { id: selectedExam.id, ...snap.val() };
     examKey = selectedExam.examKey || selectedExam.id;
 
+    // Re-verify live status against fresh server data
     if (getStatus(selectedExam) !== 'live') {
-      showLoginError('This exam is not currently active.'); resetBtn(btn); return;
+      showLoginError('This exam is not LIVE right now and cannot be started.');
+      updateUI();
+      return;
     }
 
+    // Prevent retake if already attempted on this device
     const prevSnap = await db.ref(`results/${examKey}/${deviceId}`).once('value');
     if (prevSnap.exists()) {
-      showLoginError('You have already attempted this exam on this device.'); resetBtn(btn); return;
+      showLoginError('You have already attempted this exam. Retakes are not allowed.');
+      await selectExam(selectedExam);
+      return;
     }
 
     currentUser = { name, email, deviceId };
@@ -887,21 +934,13 @@ async function startExam() {
     if (!qSnap.exists()) { showLoginError('Questions not found. Contact admin.'); resetBtn(btn); return; }
 
     const allQs = qSnap.val();
-    
-    
-/* Load ALL valid questions from Firebase Realtime Database.
-   Preserve the original backend order and do not limit to 200. */
-questions = (Array.isArray(allQs) ? allQs : Object.values(allQs))
-    .filter(q => q && q.question);
+    questions = (Array.isArray(allQs) ? allQs : Object.values(allQs)).filter(q => q && q.question);
 
-if (questions.length === 0) {
-    showLoginError('No valid questions found in this question set.');
-    resetBtn(btn);
-    return;
-}
-
-console.log(`Loaded ${questions.length} questions from Firebase.`);
-
+    if (questions.length === 0) {
+      showLoginError('No valid questions found in this question set.');
+      resetBtn(btn);
+      return;
+    }
 
     document.getElementById('login-card').style.display = 'none';
     document.getElementById('status-banner').style.display = 'none';
@@ -924,13 +963,17 @@ console.log(`Loaded ${questions.length} questions from Firebase.`);
   } catch(e) {
     console.error('Start exam error:', e);
     showLoginError('Connection error. Please check your internet and try again.');
-    resetBtn(btn);
+    updateUI();
   }
 }
 
 function resetBtn(btn) {
-  btn.disabled = false;
-  btn.innerHTML = '<i class="fas fa-play"></i> Start Exam';
+  if (selectedExam && getStatus(selectedExam) === 'live') {
+    btn.disabled = false;
+    btn.innerHTML = '<i class="fas fa-play"></i> Start Live Exam';
+  } else {
+    updateUI();
+  }
 }
 
 function renderQuestions() {
@@ -966,7 +1009,7 @@ function startTimer() {
   timerInterval = setInterval(() => {
     timeLeft--;
     updateTimerDisplay();
-    if (timeLeft <= 0) { clearInterval(timerInterval); submitExam(true); }
+    if (timeLeft <= 0) { clearInterval(timerInterval); executeSubmitExam(); }
   }, 1000);
 }
 
@@ -979,12 +1022,17 @@ function updateTimerDisplay() {
   el.style.color = timeLeft <= 300 ? '#ff6b35' : '#ffd700';
 }
 
-async function submitExam(auto) {
+function handleSubmitClick() {
   if (!quizStarted) return;
-  if (!auto) {
-    const unanswered = questions.length - Object.keys(userAnswers).length;
-    if (unanswered > 0 && !confirm(`You have ${unanswered} unanswered questions. Submit anyway?`)) return;
-  }
+  const unanswered = questions.length - Object.keys(userAnswers).length;
+  document.getElementById('submit-confirm-text').innerHTML = unanswered > 0
+    ? `You have <strong>${unanswered}</strong> unanswered question(s). Once submitted, you cannot retake this exam.`
+    : `All questions answered! Submit now to see your rank, graphs, and detailed review.`;
+  document.getElementById('submit-confirm-modal').classList.add('show');
+}
+
+async function executeSubmitExam() {
+  if (!quizStarted) return;
   clearInterval(timerInterval);
   quizStarted = false;
   quizActive = false;
@@ -1008,62 +1056,153 @@ async function submitExam(auto) {
     total: questions.length,
     answers: userAnswers,
     timestamp: Date.now(),
-    questions: questions 
+    questions: questions
   };
 
   await db.ref(`results/${examKey}/${deviceId}`).set(resultData);
   document.getElementById('quiz-area').style.display = 'none';
   document.getElementById('nav-result-link').classList.remove('hidden');
-  
-  // Reload all available exam data arrays dynamically
+
   await loadAllExams();
-  
-  // Reload specific selected exam metrics dashboard
   const updatedSelect = allExams.find(x => x.id === selectedExam.id);
-  if (updatedSelect) selectExam(updatedSelect);
-  
+  if (updatedSelect) await selectExam(updatedSelect);
+
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
 function showResults(data, answers, fromPrev) {
   document.getElementById('result-area').style.display = 'block';
-
-  // Overwrite scroll-triggered delays on the scorecard component containers
   document.querySelectorAll('#result-area .card').forEach(card => {
     card.style.opacity = '1';
     card.style.transform = 'translateY(0)';
   });
 
-  const score = data.score;
-  const pct = data.percentage;
+  const score = Number(data.score) || 0;
+  const total = Number(data.total) || 1;
+  const pct = Number(data.percentage) || 0;
+  const correct = Number(data.correct) || 0;
+  const wrong = Number(data.wrong) || 0;
+  const unattempted = Number(data.unattempted) || 0;
+  const attempted = correct + wrong;
+  const accuracy = attempted > 0 ? ((correct / attempted) * 100).toFixed(1) : '0.0';
+  const negMarks = (wrong * 0.25).toFixed(2);
+
   let grade = pct >= 80 ? '🏆 Excellent' : pct >= 60 ? '✅ Good' : pct >= 40 ? '⚠️ Average' : '❌ Needs Work';
 
   document.getElementById('result-headline').textContent = `${grade} — ${data.name}`;
-  document.getElementById('result-subline').textContent = `Score: ${score.toFixed(2)} / ${data.total} • ${pct}% • ${data.examTitle||''}`;
-
+  document.getElementById('result-subline').textContent = `Score: ${score.toFixed(2)} / ${total} • ${pct}% • ${data.examTitle||''}`;
   document.getElementById('print-meta-text').textContent =
-    `Student: ${data.name} | Email: ${data.email||''} | Score: ${score.toFixed(2)}/${data.total} (${pct}%) | ${data.examTitle||''} | ${new Date(data.timestamp||Date.now()).toLocaleString()}`;
+    `Student: ${data.name} | Email: ${data.email||''} | Score: ${score.toFixed(2)}/${total} (${pct}%) | ${data.examTitle||''} | ${new Date(data.timestamp||Date.now()).toLocaleString()}`;
+
+  const cPct = ((correct / total) * 100).toFixed(1);
+  const wPct = ((wrong / total) * 100).toFixed(1);
+  const uPct = ((unattempted / total) * 100).toFixed(1);
 
   document.getElementById('result-content').innerHTML = `
-    <div style="text-align:center;margin-bottom:20px;">
-      <div style="font-size:2.8rem;margin-bottom:4px;">${grade}</div>
-      <div style="font-size:0.9rem;color:var(--muted);">Hi, <strong>${data.name}</strong> — here's your performance</div>
+    <div style="text-align:center;margin-bottom:18px;">
+      <div style="font-size:2.4rem;margin-bottom:4px;">${grade}</div>
+      <div style="font-size:0.9rem;color:var(--muted);">Hi, <strong>${data.name}</strong> — here is your complete analysis</div>
       ${data.examTitle ? `<div style="font-size:0.82rem;color:var(--blue);margin-top:6px;font-weight:700;">Exam: ${data.examTitle}</div>` : ''}
     </div>
     <div class="stats-grid">
       <div class="stat-box"><div class="val" style="color:var(--blue)">${score.toFixed(2)}</div><small>Total Score</small></div>
-      <div class="stat-box"><div class="val" style="color:var(--muted)">${data.percentage}%</div><small>Percentage</small></div>
-      <div class="stat-box correct"><div class="val">${data.correct}</div><small>Correct</small></div>
-      <div class="stat-box wrong"><div class="val">${data.wrong}</div><small>Wrong</small></div>
-      <div class="stat-box"><div class="val" style="color:var(--muted)">${data.unattempted}</div><small>Unattempted</small></div>
+      <div class="stat-box"><div class="val" style="color:var(--blue)">${pct}%</div><small>Percentage</small></div>
+      <div class="stat-box correct"><div class="val">${correct}</div><small>Correct (+${correct})</small></div>
+      <div class="stat-box wrong"><div class="val">${wrong}</div><small>Mistakes (-${negMarks})</small></div>
+      <div class="stat-box"><div class="val" style="color:var(--muted)">${unattempted}</div><small>Unattempted</small></div>
       <div class="stat-box rank"><div class="val" id="your-rank">...</div><small>Your Rank</small></div>
+    </div>
+    <div class="accuracy-bar-wrap">
+      <div style="display:flex;justify-content:space-between;font-size:0.82rem;font-weight:700;">
+        <span>Attempt Breakdown</span>
+        <span style="color:var(--blue);">Accuracy: ${accuracy}%</span>
+      </div>
+      <div class="accuracy-bar-track">
+        <div class="bar-seg-correct" style="width:${cPct}%"></div>
+        <div class="bar-seg-wrong" style="width:${wPct}%"></div>
+        <div class="bar-seg-unattempted" style="width:${uPct}%"></div>
+      </div>
+      <div class="bar-legend">
+        <span><i class="dot" style="background:var(--green)"></i> Correct (${cPct}%)</span>
+        <span><i class="dot" style="background:var(--red)"></i> Mistakes (${wPct}%)</span>
+        <span><i class="dot" style="background:#cbd5e1"></i> Unattempted (${uPct}%)</span>
+      </div>
     </div>`;
 
-  loadLeaderboard(data.score);
+  document.getElementById('insights-grid').innerHTML = `
+    <div class="insight-pill">
+      <div class="insight-icon" style="background:var(--green-bg);color:var(--green-dark);"><i class="fas fa-bullseye"></i></div>
+      <div class="insight-text"><div class="label">Accuracy Rate</div><div class="value">${accuracy}%</div></div>
+    </div>
+    <div class="insight-pill">
+      <div class="insight-icon" style="background:var(--red-bg);color:var(--red);"><i class="fas fa-minus-circle"></i></div>
+      <div class="insight-text"><div class="label">Negative Penalty</div><div class="value">-${negMarks} marks</div></div>
+    </div>
+    <div class="insight-pill">
+      <div class="insight-icon" style="background:var(--blue-light);color:var(--blue);"><i class="fas fa-list-ol"></i></div>
+      <div class="insight-text"><div class="label">Attempted</div><div class="value">${attempted} / ${total}</div></div>
+    </div>`;
+
+  renderBreakdownChart(correct, wrong, unattempted);
+  loadLeaderboard(score);
   renderReview(answers, fromPrev);
 }
 
-function renderReview(answers, fromPrev) {
+function renderBreakdownChart(correct, wrong, unattempted) {
+  const ctx = document.getElementById('breakdownChart');
+  if (!ctx || typeof Chart === 'undefined') return;
+  if (breakdownChartInstance) breakdownChartInstance.destroy();
+  breakdownChartInstance = new Chart(ctx, {
+    type: 'doughnut',
+    data: {
+      labels: ['Correct', 'Mistakes', 'Unattempted'],
+      datasets: [{
+        data: [correct, wrong, unattempted],
+        backgroundColor: ['#00c97a', '#ff3b5c', '#cbd5e1'],
+        borderWidth: 2,
+        borderColor: '#ffffff'
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      cutout: '62%',
+      plugins: {
+        legend: { position: 'bottom', labels: { font: { family: 'Sora', size: 12, weight: '600' }, padding: 12 } }
+      }
+    }
+  });
+}
+
+function renderComparisonChart(myScore, avgScore, topScore) {
+  const ctx = document.getElementById('comparisonChart');
+  if (!ctx || typeof Chart === 'undefined') return;
+  if (comparisonChartInstance) comparisonChartInstance.destroy();
+  comparisonChartInstance = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: ['Your Score', 'Class Avg', 'Top Score'],
+      datasets: [{
+        label: 'Score',
+        data: [myScore, avgScore, topScore],
+        backgroundColor: ['#0062ff', '#ff9f1c', '#00c97a'],
+        borderRadius: 8,
+        maxBarThickness: 52
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        y: { beginAtZero: true, grid: { color: '#e8edf5' }, ticks: { font: { family: 'Sora', size: 11 } } },
+        x: { grid: { display: false }, ticks: { font: { family: 'Sora', size: 11, weight: '600' } } }
+      }
+    }
+  });
+}
+
+function renderReview(answers) {
   if (questions.length === 0) {
     document.getElementById('review-card').style.display = 'none';
     return;
@@ -1082,7 +1221,11 @@ function renderReview(answers, fromPrev) {
     const isUnattempted = sel === undefined || sel === null;
 
     let statusClass = isUnattempted ? 'q-unattempted' : isCorrect ? 'q-correct' : 'q-wrong';
-    let statusLabel = isUnattempted ? '⬜ Unattempted' : isCorrect ? '✅ Correct' : '❌ Wrong';
+    let statusBadge = isUnattempted
+      ? '<span class="status-pill pill-unattempted"><i class="fas fa-minus"></i> Unattempted</span>'
+      : isCorrect
+        ? '<span class="status-pill pill-correct"><i class="fas fa-check"></i> Correct (+1)</span>'
+        : '<span class="status-pill pill-wrong"><i class="fas fa-times"></i> Mistake (-0.25)</span>';
     let filterAttr = isUnattempted ? 'unattempted' : isCorrect ? 'correct' : 'wrong';
 
     if (isCorrect) correctCount++;
@@ -1090,23 +1233,29 @@ function renderReview(answers, fromPrev) {
     else wrongCount++;
 
     let optsHTML = (q.options || []).map((o, j) => {
-      let cls = '';
       const jStr = String(j);
-      
-      if (jStr === correctStr) cls = 'correct';
-      else if (selStr !== undefined && jStr === selStr) cls = 'wrong';
-
+      let cls = '';
+      let tag = '';
       let marker = '○';
-      if (jStr === correctStr) marker = '✓';
-      else if (selStr !== undefined && jStr === selStr) marker = '✗';
-
-      return `<div class="review-opt ${cls}">${marker} ${o}</div>`;
+      if (jStr === correctStr) {
+        cls = 'correct';
+        marker = '✓';
+        tag = '<span class="opt-tag tag-correct">Correct Answer</span>';
+      } else if (selStr !== undefined && jStr === selStr) {
+        cls = 'wrong';
+        marker = '✗';
+        tag = '<span class="opt-tag tag-wrong">Your Mistake</span>';
+      }
+      return `<div class="review-opt ${cls}"><span><strong>${marker}</strong> ${o}</span>${tag}</div>`;
     }).join('');
 
     reviewHTML += `
       <div class="review-q ${statusClass}" data-filter="${filterAttr}">
-        <div style="font-weight:700;font-size:0.88rem;color:var(--muted);margin-bottom:6px;">Q${i+1} of ${questions.length} — ${statusLabel}</div>
-        <div style="font-size:0.95rem;font-weight:600;margin-bottom:12px;">${q.question}</div>
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
+          <div style="font-weight:700;font-size:0.84rem;color:var(--muted);">Q${i+1} of ${questions.length}</div>
+          ${statusBadge}
+        </div>
+        <div style="font-size:0.95rem;font-weight:600;margin-bottom:12px;line-height:1.5;">${q.question}</div>
         ${optsHTML}
         ${q.explanation ? `<div class="explanation"><strong>Explanation:</strong> ${q.explanation}</div>` : ''}
       </div>`;
@@ -1122,32 +1271,46 @@ function renderReview(answers, fromPrev) {
 function filterReview(type, btn) {
   document.querySelectorAll('.filter-tab').forEach(t => t.classList.remove('active'));
   btn.classList.add('active');
-
   document.querySelectorAll('.review-q').forEach(q => {
-    if (type === 'all' || q.dataset.filter === type) {
-      q.style.display = '';
-    } else {
-      q.style.display = 'none';
-    }
+    q.style.display = (type === 'all' || q.dataset.filter === type) ? '' : 'none';
   });
 }
 
 async function loadLeaderboard(myScore) {
   const snap = await db.ref(`results/${examKey}`).once('value');
-  if (!snap.exists()) return;
+  if (!snap.exists()) {
+    renderComparisonChart(myScore, myScore, myScore);
+    document.getElementById('leaderboard-content').innerHTML = '<p class="text-muted">No leaderboard data yet.</p>';
+    return;
+  }
   const all = Object.entries(snap.val()).map(([id,d]) => ({id,...d}));
   all.sort((a,b) => b.score - a.score || a.timestamp - b.timestamp);
+
+  const avgScore = parseFloat((all.reduce((s, r) => s + (Number(r.score)||0), 0) / all.length).toFixed(2));
+  const topScore = parseFloat((Number(all[0].score)||0).toFixed(2));
+  renderComparisonChart(myScore, avgScore, topScore);
+
   const rank = all.findIndex(r => r.id === deviceId) + 1;
   const rankEl = document.getElementById('your-rank');
   if (rankEl) rankEl.textContent = rank || '?';
 
   let rows = all.slice(0,50).map((r,i) => {
     const isMe = r.id === deviceId;
-    let badge = i===0 ? '<span class="rank-badge rank-1">🥇</span>' : i===1 ? '<span class="rank-badge rank-2">🥈</span>' : i===2 ? '<span class="rank-badge rank-3">🥉</span>' : `<span style="font-weight:700">#${i+1}</span>`;
-    return `<tr class="${isMe?'me':''}"><td>${badge}</td><td>${r.name}${isMe?' <em>(You)</em>':''}</td><td style="font-family:'JetBrains Mono',monospace;font-weight:700">${r.score.toFixed(2)}</td><td>${r.percentage}%</td><td>${r.correct}/${r.total}</td></tr>`;
+    let badge = i===0 ? '<span class="rank-badge rank-1">🥇</span>'
+              : i===1 ? '<span class="rank-badge rank-2">🥈</span>'
+              : i===2 ? '<span class="rank-badge rank-3">🥉</span>'
+              : `<span style="font-weight:700">#${i+1}</span>`;
+    return `<tr class="${isMe?'me':''}">
+      <td>${badge}</td>
+      <td>${r.name}${isMe?' <em>(You)</em>':''}</td>
+      <td style="font-family:'JetBrains Mono',monospace;font-weight:700;color:var(--blue);">${Number(r.score).toFixed(2)}</td>
+      <td>${r.percentage}%</td>
+      <td style="color:var(--green-dark);font-weight:600;">${r.correct}/${r.total}</td>
+    </tr>`;
   }).join('');
+
   document.getElementById('leaderboard-content').innerHTML = `
-    <p style="font-size:0.85rem;color:var(--muted);margin-bottom:12px;">Showing top 50 of ${all.length} participants</p>
+    <p style="font-size:0.85rem;color:var(--muted);margin-bottom:12px;">Showing top 50 of <strong>${all.length}</strong> participants • Class Average: <strong>${avgScore}</strong></p>
     <div style="overflow-x:auto;"><table class="leaderboard-table">
       <thead><tr><th>Rank</th><th>Name</th><th>Score</th><th>%</th><th>Correct</th></tr></thead>
       <tbody>${rows}</tbody>
@@ -1158,9 +1321,7 @@ function showLoginError(msg) {
   const el = document.getElementById('login-error');
   el.textContent = msg;
   el.classList.remove('hidden');
-  const btn = document.getElementById('start-btn');
-  btn.disabled = false;
-  btn.innerHTML = '<i class="fas fa-play"></i> Start Exam';
+  resetBtn(document.getElementById('start-btn'));
 }
 
 function printAnswerKey() {
@@ -1170,7 +1331,6 @@ function printAnswerKey() {
 </script>
 
 <script>
-/* Scroll animation helper */
 const observer = new IntersectionObserver((entries) => {
   entries.forEach(entry => {
     if (entry.isIntersecting) {
