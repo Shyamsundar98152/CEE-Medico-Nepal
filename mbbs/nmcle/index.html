@@ -1362,6 +1362,45 @@
       pill.textContent = `${cdStr} left`;
       return;
     }
+
+    const demoEnd = Number(access.demoExpiresAt || ((access.registeredAt || now) + ONE_DAY_MS));
+    const remDemo = demoEnd - now;
+    if (remDemo <= 0) {
+      showLock('1-Day Free Demo Ended', 'Request admin approval for monthly or fixed-date access.', access, false);
+      return;
+    }
+    const cdDemo = formatHoursCountdown(remDemo);
+    banner.className = `access-banner show ${remDemo <= 2 * 3600000 ? 'urgent' : 'demo'}`;
+    bannerText.innerHTML = `<i class="fas fa-clock"></i> 1-Day Free Demo Active <span class="countdown-inline"><i class="fas fa-hourglass-half"></i> ${cdDemo} left</span>`;
+    pill.className = `app-pill-end ${remDemo <= 2 * 3600000 ? 'urgent' : ''}`;
+    pill.textContent = `Demo ${cdDemo}`;
+  }
+
+  function applyTheme(mode) {
+    const isDark = mode === 'dark';
+    document.documentElement.classList.toggle('dark', isDark);
+    const icon = $('theme-icon');
+    if (icon) icon.className = isDark ? 'fa-solid fa-sun' : 'fa-solid fa-moon';
+  }
+
+  setInterval(() => {
+    updateAccountCountdown();
+    const nstEl = $('nst-clock');
+    if (nstEl) {
+      nstEl.textContent = new Date(serverNow()).toLocaleString('en-GB', { timeZone: 'Asia/Kathmandu' }) + ' NST';
+    }
+    const dqNext = $('dq-next');
+    if (dqNext) {
+      const nowNst = new Date(new Date(serverNow()).toLocaleString('en-US', { timeZone: 'Asia/Kathmandu' }));
+      const nextMidnight = new Date(nowNst);
+      nextMidnight.setHours(24, 0, 0, 0);
+      dqNext.textContent = formatHoursCountdown(Math.max(0, nextMidnight - nowNst));
+    }
+    if (currentUser && shownDailyDate && nptDate() !== shownDailyDate) {
+      loadDaily();
+    }
+  }, 1000);
+
   /* ── PYQ BANK (MIX / SETS ONLY AS PRACTICE QUIZZES) ── */
   const isMixSetSubject = subj => /\b(mix|mixed|set|sets)\b/i.test(String(subj || ''));
 
