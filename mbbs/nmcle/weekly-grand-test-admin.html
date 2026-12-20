@@ -1,0 +1,1449 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Admin Panel | NMCLE, Nursing License &amp; PGCEE Manager — CEE Medico Nepal</title>
+  <meta name="robots" content="noindex, nofollow">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+
+  <style>
+    :root {
+      --primary:#0284c7; --primary-hover:#0369a1; --primary-soft:#e0f2fe;
+      --bg:#f0f9ff; --surface:#ffffff; --subtle:#f8fafc;
+      --text:#0f172a; --muted:#64748b; --border:#bae6fd; --border-light:#e2e8f0;
+      --success:#16a34a; --success-bg:#dcfce7;
+      --danger:#dc2626; --danger-bg:#fee2e2;
+      --warning:#d97706; --warning-bg:#fef3c7;
+      --radius:12px; --radius-sm:8px;
+      --shadow:0 4px 16px rgba(2,132,199,0.08);
+    }
+    *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+    body{font-family:'Plus Jakarta Sans',-apple-system,BlinkMacSystemFont,sans-serif;background:var(--bg);color:var(--text);line-height:1.5;min-height:100vh;display:flex;flex-direction:column}
+    .container{width:95%;max-width:1320px;margin:0 auto}
+
+    /* Header */
+    header{background:var(--surface);border-bottom:1px solid var(--border);position:sticky;top:0;z-index:1000;padding:12px 0;box-shadow:var(--shadow)}
+    header .container{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+    .brand{display:flex;align-items:center;gap:10px}
+    .brand-icon{width:38px;height:38px;border-radius:10px;background:linear-gradient(135deg,#0284c7,#0c4a6e);color:#fff;display:flex;align-items:center;justify-content:center;font-size:1.1rem}
+    .brand h1{font-size:1.05rem;font-weight:800;line-height:1.1}
+    .brand small{color:var(--muted);font-size:.72rem;font-weight:700;text-transform:uppercase}
+    .header-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+
+    /* Login Wall */
+    #login-wall{min-height:calc(100vh - 120px);display:flex;align-items:center;justify-content:center;padding:24px 0}
+    .login-card{background:var(--surface);border:1.5px solid var(--border);border-radius:18px;padding:32px;width:100%;max-width:420px;box-shadow:var(--shadow);text-align:center}
+    .login-card h2{font-size:1.35rem;font-weight:800;margin-bottom:6px}
+    .login-card p{color:var(--muted);font-size:.86rem;margin-bottom:20px}
+
+    /* Main Panel */
+    #admin-panel{display:none;padding:20px 0 60px;flex:1}
+    .nav-tabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:8px;margin-bottom:16px;border-bottom:1px solid var(--border)}
+    .nav-tab{border:1px solid transparent;background:transparent;color:var(--muted);padding:9px 14px;border-radius:99px;font-size:.82rem;font-weight:700;cursor:pointer;white-space:nowrap;display:inline-flex;align-items:center;gap:6px}
+    .nav-tab:hover{background:var(--primary-soft);color:var(--primary)}
+    .nav-tab.active{background:var(--primary);color:#fff}
+    .nav-panel{display:none}
+    .nav-panel.active{display:block}
+
+    /* Cards & Layout */
+    .card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:20px;margin-bottom:18px;box-shadow:var(--shadow)}
+    .card h3{font-size:1.02rem;font-weight:800;display:flex;align-items:center;gap:8px}
+    .toolbar-head{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px}
+    .filter-bar{display:flex;gap:8px;flex-wrap:wrap;width:100%}
+    .grid-2{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
+    .grid-3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+    .grid-4{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+    .form-group{margin-bottom:12px}
+    .form-group label{display:block;font-size:.78rem;font-weight:700;color:var(--muted);margin-bottom:4px}
+
+    /* Controls */
+    .input,select,textarea{width:100%;padding:9px 12px;border:1.5px solid var(--border);border-radius:var(--radius-sm);background:var(--surface);color:var(--text);font-family:inherit;font-size:.86rem;min-height:38px}
+    .input:focus,select:focus,textarea:focus{outline:none;border-color:var(--primary)}
+    .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:9px 14px;border-radius:var(--radius-sm);border:none;font-size:.82rem;font-weight:700;cursor:pointer;text-decoration:none;min-height:38px;transition:.15s}
+    .btn-sm{padding:6px 10px;font-size:.75rem;min-height:32px}
+    .btn-primary{background:var(--primary);color:#fff}
+    .btn-primary:hover{background:var(--primary-hover)}
+    .btn-success{background:var(--success);color:#fff}
+    .btn-danger{background:var(--danger);color:#fff}
+    .btn-warning{background:var(--warning);color:#fff}
+    .btn-light{background:var(--subtle);color:var(--text);border:1px solid var(--border)}
+    .btn-wa{background:#25d366;color:#fff}
+    .btn-wa:hover{background:#1ebe5d}
+
+    /* Badges & Tables */
+    .badge{display:inline-block;padding:3px 9px;border-radius:99px;font-size:.68rem;font-weight:800;text-transform:uppercase}
+    .b-demo{background:var(--warning-bg);color:var(--warning)}
+    .b-approved{background:var(--success-bg);color:var(--success)}
+    .b-blocked{background:var(--danger-bg);color:var(--danger)}
+    .b-blue{background:var(--primary-soft);color:var(--primary)}
+    .table-wrap{overflow-x:auto}
+    table{width:100%;border-collapse:collapse;font-size:.84rem;min-width:680px}
+    th,td{padding:10px;text-align:left;border-bottom:1px solid var(--border-light);vertical-align:middle}
+    th{background:var(--subtle);font-size:.72rem;text-transform:uppercase;color:var(--muted)}
+
+    /* Question Items */
+    .q-item{border:1px solid var(--border-light);border-radius:var(--radius-sm);padding:12px;margin-bottom:10px;background:var(--subtle)}
+    .q-item-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap}
+
+    /* Auto Publisher Preview */
+    .auto-preview-box{border:1px dashed var(--border);background:var(--subtle);border-radius:var(--radius-sm);padding:12px;margin-top:12px;max-height:280px;overflow-y:auto}
+    .auto-preview-row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 8px;border-bottom:1px solid var(--border-light);font-size:.82rem;flex-wrap:wrap}
+    .auto-preview-row:last-child{border-bottom:none}
+    .file-drop{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px;border:1.5px dashed var(--border);border-radius:var(--radius-sm);background:var(--subtle);margin-bottom:12px}
+
+    /* Modal & Toast */
+    .modal-bg{display:none;position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:2000;align-items:center;justify-content:center;padding:16px}
+    .modal-bg.open{display:flex}
+    .modal{background:var(--surface);border-radius:var(--radius);width:100%;max-width:440px;padding:22px;box-shadow:0 20px 40px rgba(0,0,0,0.2)}
+    .toast{position:fixed;bottom:20px;right:20px;background:#0f172a;color:#fff;padding:11px 18px;border-radius:var(--radius-sm);font-size:.84rem;font-weight:700;z-index:3000;opacity:0;transform:translateY(20px);transition:.2s;pointer-events:none}
+    .toast.show{opacity:1;transform:translateY(0)}
+    footer{text-align:center;padding:14px;font-size:.78rem;color:var(--muted);border-top:1px solid var(--border);background:var(--surface);margin-top:auto}
+
+    @media(max-width:768px){
+      .grid-2,.grid-3,.grid-4{grid-template-columns:1fr}
+      .card{padding:14px}
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="container">
+    <div class="brand">
+      <div class="brand-icon"><i class="fa-solid fa-user-shield"></i></div>
+      <div>
+        <h1>CEE Medico Nepal — Admin</h1>
+        <small id="adm-mod-hint">NMCLE (mcq_sets)</small>
+      </div>
+    </div>
+    <div class="header-actions">
+      <button type="button" class="btn btn-primary btn-sm" id="adm-mod-nmcle">NMCLE</button>
+      <button type="button" class="btn btn-light btn-sm" id="adm-mod-nursing">Nursing License</button>
+      <button type="button" class="btn btn-light btn-sm" id="adm-mod-pgcee">PGCEE</button>
+      <button type="button" class="btn btn-danger btn-sm" id="btn-logout" style="display:none"><i class="fas fa-sign-out-alt"></i> Logout</button>
+    </div>
+  </div>
+</header>
+
+<main class="container">
+  <!-- LOGIN WALL -->
+  <section id="login-wall">
+    <div class="login-card">
+      <div class="brand-icon" style="margin:0 auto 14px;width:54px;height:54px;font-size:1.5rem"><i class="fas fa-lock"></i></div>
+      <h2>Admin Sign In</h2>
+      <p>Sign in with your verified Google Admin account (<code>avik96045@gmail.com</code>) to control users, MCQ banks, Daily PYQs, Leaderboard, and Schedules.</p>
+      <button type="button" class="btn btn-primary" id="btn-adm-google" style="width:100%;margin-bottom:12px">
+        <i class="fab fa-google"></i> Sign in with Google
+      </button>
+      <small id="login-status" style="display:block;color:var(--danger);margin-top:10px;font-weight:600"></small>
+    </div>
+  </section>
+
+  <!-- ADMIN PANEL -->
+  <section id="admin-panel">
+    <div class="nav-tabs">
+      <button type="button" class="nav-tab active" data-panel="panel-users"><i class="fas fa-users"></i> Users</button>
+      <button type="button" class="nav-tab" data-panel="panel-sets"><i class="fas fa-layer-group"></i> MCQ Sets</button>
+      <button type="button" class="nav-tab" data-panel="panel-add"><i class="fas fa-plus-circle"></i> Add / Edit MCQ</button>
+      <button type="button" class="nav-tab" data-panel="panel-bulk"><i class="fas fa-file-import"></i> Bulk Import</button>
+      <button type="button" class="nav-tab" data-panel="panel-daily"><i class="fas fa-sun"></i> Daily PYQ</button>
+      <button type="button" class="nav-tab" data-panel="panel-leaderboard"><i class="fas fa-trophy"></i> Leaderboard</button>
+      <button type="button" class="nav-tab" data-panel="panel-schedule"><i class="fas fa-calendar-plus"></i> Scheduler</button>
+      <button type="button" class="nav-tab" data-panel="panel-rules"><i class="fas fa-shield-alt"></i> Rules</button>
+    </div>
+
+    <!-- 1. USERS & SUBSCRIPTIONS -->
+    <div class="nav-panel active" id="panel-users">
+      <div class="card">
+        <div class="toolbar-head">
+          <h3><i class="fas fa-user-check"></i> Registered Students (<span id="user-count">0</span>)</h3>
+          <div class="filter-bar" style="max-width:560px">
+            <select id="user-filter" class="input" style="flex:0 0 120px">
+              <option value="all">All Status</option>
+              <option value="demo">Demo</option>
+              <option value="approved">Approved</option>
+              <option value="blocked">Blocked</option>
+            </select>
+            <input type="text" id="user-search" class="input" style="flex:1;min-width:160px" placeholder="Search name, email, or UID…">
+            <button type="button" class="btn btn-light btn-sm" id="btn-export-users"><i class="fas fa-file-csv"></i> CSV</button>
+            <button type="button" class="btn btn-light btn-sm" id="btn-refresh-users"><i class="fas fa-sync"></i> Refresh</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Student</th><th>Status</th><th>Plan / Expiry</th><th>Set Custom Date</th><th>Actions</th></tr>
+            </thead>
+            <tbody id="users-tbody"><tr><td colspan="5" style="text-align:center;color:var(--muted)">Loading users…</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- 2. MCQ SETS -->
+    <div class="nav-panel" id="panel-sets">
+      <div class="card">
+        <div class="toolbar-head">
+          <h3><i class="fas fa-folder-open"></i> MCQ Sets (<span id="sets-count">0</span>) — <span id="sets-mod-path" style="color:var(--primary)">mcq_sets</span></h3>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <input type="text" id="new-set-name" class="input" placeholder="New Set Name" style="width:180px">
+            <input type="text" id="new-set-subj" class="input" placeholder="Subject" style="width:150px">
+            <button type="button" class="btn btn-primary btn-sm" id="btn-create-set"><i class="fas fa-plus"></i> Create Set</button>
+          </div>
+        </div>
+        <div id="sets-list"><p style="color:var(--muted)">Loading sets…</p></div>
+      </div>
+
+      <div class="card" id="set-questions-card" style="display:none">
+        <div class="toolbar-head">
+          <h3><i class="fas fa-list"></i> Questions in: <span id="active-set-title" style="color:var(--primary)"></span></h3>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
+            <input type="text" id="active-set-search" class="input" style="width:200px;min-height:32px;padding:5px 10px" placeholder="Search questions…">
+            <button type="button" class="btn btn-light btn-sm" id="btn-export-set-json"><i class="fas fa-download"></i> Export JSON</button>
+            <button type="button" class="btn btn-light btn-sm" id="btn-close-qlist"><i class="fas fa-times"></i> Close</button>
+          </div>
+        </div>
+        <div id="active-set-questions"></div>
+      </div>
+    </div>
+
+    <!-- 3. ADD / EDIT MCQ -->
+    <div class="nav-panel" id="panel-add">
+      <div class="card">
+        <h3 style="margin-bottom:14px"><i class="fas fa-pen-to-square"></i> <span id="q-form-title">Add New MCQ</span></h3>
+        <input type="hidden" id="edit-q-set">
+        <input type="hidden" id="edit-q-key">
+        <div class="grid-3">
+          <div class="form-group"><label for="q-set-select">Target Set</label><select id="q-set-select" class="input"></select></div>
+          <div class="form-group"><label for="q-subject">Subject</label><input type="text" id="q-subject" class="input" placeholder="e.g., Medicine"></div>
+          <div class="form-group"><label for="q-year">Year (Optional, for PYQ)</label><input type="text" id="q-year" class="input" placeholder="e.g., 2024"></div>
+        </div>
+        <div class="form-group"><label for="q-text">Question</label><textarea id="q-text" rows="3" class="input" placeholder="Enter question text…"></textarea></div>
+        <div class="grid-2">
+          <div class="form-group"><label for="q-opt-0">Option A</label><input type="text" id="q-opt-0" class="input"></div>
+          <div class="form-group"><label for="q-opt-1">Option B</label><input type="text" id="q-opt-1" class="input"></div>
+          <div class="form-group"><label for="q-opt-2">Option C</label><input type="text" id="q-opt-2" class="input"></div>
+          <div class="form-group"><label for="q-opt-3">Option D</label><input type="text" id="q-opt-3" class="input"></div>
+        </div>
+        <div class="grid-2">
+          <div class="form-group">
+            <label for="q-correct">Correct Option</label>
+            <select id="q-correct" class="input">
+              <option value="0">A</option><option value="1">B</option><option value="2">C</option><option value="3">D</option>
+            </select>
+          </div>
+          <div class="form-group"><label for="q-exp">Explanation (Optional)</label><input type="text" id="q-exp" class="input" placeholder="Brief clinical explanation…"></div>
+        </div>
+        <div style="display:flex;gap:8px">
+          <button type="button" class="btn btn-success" id="btn-save-q"><i class="fas fa-save"></i> Save MCQ</button>
+          <button type="button" class="btn btn-light" id="btn-reset-q">Clear Form</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 4. BULK IMPORT -->
+    <div class="nav-panel" id="panel-bulk">
+      <div class="card">
+        <h3 style="margin-bottom:8px"><i class="fas fa-file-import"></i> Bulk Import MCQs (JSON Array)</h3>
+        <p style="font-size:.82rem;color:var(--muted);margin-bottom:12px">Format: <code>[{"question":"...","options":["A","B","C","D"],"correct":0,"explanation":"...","subject":"...","year":"2024"}]</code></p>
+        <div class="form-group"><label for="bulk-set-select">Target Set</label><select id="bulk-set-select" class="input" style="max-width:360px"></select></div>
+        <div class="form-group"><textarea id="bulk-json" rows="9" class="input" placeholder='Paste JSON array here…'></textarea></div>
+        <button type="button" class="btn btn-success" id="btn-bulk-import"><i class="fas fa-upload"></i> Import Questions</button>
+      </div>
+    </div>
+
+    <!-- 5. DAILY PYQ CHALLENGE CONFIG & PUBLISH -->
+    <div class="nav-panel" id="panel-daily">
+      <div class="card">
+        <h3 style="margin-bottom:8px"><i class="fas fa-sun"></i> Daily PYQ Challenge Settings (<span id="daily-mod-lbl">NMCLE</span>)</h3>
+        <p style="font-size:.84rem;color:var(--muted);margin-bottom:14px">Controls <code>dailyConfig</code>, <code>dailyQuizzes/{module}/{date}</code>, <code>dailyIndex/{module}</code>, and <code>dailyHistory/{module}</code>.</p>
+        <div class="grid-3">
+          <div class="form-group"><label for="daily-count">Questions per Day</label><input type="number" id="daily-count" class="input" value="50" min="5" max="200"></div>
+          <div class="form-group"><label for="daily-mins">Duration (Minutes)</label><input type="number" id="daily-mins" class="input" value="60" min="5" max="240"></div>
+          <div class="form-group"><label for="daily-pos">Positive Marks</label><input type="number" id="daily-pos" class="input" value="1" step="0.5"></div>
+        </div>
+        <div class="grid-2">
+          <div class="form-group"><label for="daily-neg">Negative Marks</label><input type="number" id="daily-neg" class="input" value="0" step="0.25"></div>
+          <div class="form-group" style="display:flex;align-items:flex-end;gap:8px;flex-wrap:wrap">
+            <button type="button" class="btn btn-primary" id="btn-save-daily-cfg"><i class="fas fa-save"></i> Save Daily Config</button>
+            <button type="button" class="btn btn-light" id="btn-refresh-daily"><i class="fas fa-sync"></i> Refresh</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- AUTO DAILY PUBLISHER -->
+      <div class="card">
+        <h3 style="margin-bottom:8px"><i class="fas fa-wand-magic-sparkles"></i> Auto-Random Quiz Publisher</h3>
+        <p style="font-size:.84rem;color:var(--muted);margin-bottom:14px">
+          Upload a <code>.json</code> file or load MCQs from the active module database, preview, and publish to any date.
+        </p>
+
+        <div class="file-drop">
+          <input type="file" id="auto-json-file" accept=".json,application/json" style="max-width:280px">
+          <button type="button" class="btn btn-light btn-sm" id="btn-auto-load-db"><i class="fas fa-database"></i> Load Pool from DB</button>
+          <span id="auto-pool-info" class="badge b-blue">0 questions in pool</span>
+        </div>
+
+        <div class="grid-4">
+          <div class="form-group"><label for="auto-start-date">Start Date (NST)</label><input type="date" id="auto-start-date" class="input"></div>
+          <div class="form-group"><label for="auto-days">Number of Days</label><input type="number" id="auto-days" class="input" value="20" min="1" max="365"></div>
+          <div class="form-group"><label for="auto-per-day">Questions per Day</label><input type="number" id="auto-per-day" class="input" value="20" min="1" max="200"></div>
+          <div class="form-group"><label for="auto-mins">Duration (Minutes)</label><input type="number" id="auto-mins" class="input" value="60" min="5" max="240"></div>
+        </div>
+
+        <div class="grid-3">
+          <div class="form-group"><label for="auto-pos">Positive Marks</label><input type="number" id="auto-pos" class="input" value="1" step="0.5"></div>
+          <div class="form-group"><label for="auto-neg">Negative Marks</label><input type="number" id="auto-neg" class="input" value="0" step="0.25"></div>
+          <div class="form-group">
+            <label for="auto-mode">Selection Mode</label>
+            <select id="auto-mode" class="input">
+              <option value="random_norepeat">Random (No Repeat Until Pool Ends)</option>
+              <option value="random_each">Random Fresh Each Day</option>
+              <option value="sequential">Sequential Order</option>
+            </select>
+          </div>
+        </div>
+
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+          <button type="button" class="btn btn-warning" id="btn-auto-preview"><i class="fas fa-eye"></i> Generate &amp; Preview Schedule</button>
+          <button type="button" class="btn btn-success" id="btn-auto-publish-all" disabled><i class="fas fa-cloud-upload-alt"></i> Publish All Days</button>
+          <button type="button" class="btn btn-light" id="btn-auto-clear"><i class="fas fa-eraser"></i> Clear</button>
+        </div>
+
+        <div class="auto-preview-box" id="auto-preview-box" style="display:none"></div>
+      </div>
+
+      <!-- MANUAL PUBLISH -->
+      <div class="card">
+        <h3 style="margin-bottom:8px"><i class="fas fa-paper-plane"></i> Manual Daily Quiz Publisher</h3>
+        <div class="grid-2">
+          <div class="form-group"><label for="daily-pub-date">Quiz Date (NST)</label><input type="date" id="daily-pub-date" class="input"></div>
+          <div class="form-group" style="display:flex;align-items:flex-end;gap:8px;flex-wrap:wrap">
+            <button type="button" class="btn btn-warning" id="btn-daily-autopick"><i class="fas fa-shuffle"></i> Auto-Pick Random</button>
+            <button type="button" class="btn btn-success" id="btn-daily-publish"><i class="fas fa-cloud-upload-alt"></i> Publish Daily Quiz</button>
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="daily-pub-json">Questions JSON Array</label>
+          <textarea id="daily-pub-json" rows="7" class="input" placeholder='[{"question":"...","options":["A","B","C","D"],"correct":0,"explanation":"...","subject":"...","year":"2024"}]'></textarea>
+        </div>
+      </div>
+
+      <!-- DAILY INDEX & HISTORY -->
+      <div class="grid-2">
+        <div class="card">
+          <h3 style="margin-bottom:12px"><i class="fas fa-calendar-day"></i> Published Daily Index</h3>
+          <div id="daily-index-list"><p style="color:var(--muted)">Loading daily index…</p></div>
+        </div>
+        <div class="card">
+          <div class="toolbar-head">
+            <h3><i class="fas fa-clock-rotate-left"></i> Daily History (<span id="daily-history-count">0</span>)</h3>
+            <button type="button" class="btn btn-danger btn-sm" id="btn-clear-daily-history"><i class="fas fa-trash"></i> Clear Module History</button>
+          </div>
+          <p style="font-size:.82rem;color:var(--muted)">Tracks used question keys under <code>dailyHistory/<span id="daily-history-mod">nmcle</span></code>.</p>
+          <div id="daily-history-list" style="margin-top:10px;max-height:220px;overflow-y:auto"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 6. LEADERBOARD MANAGER -->
+    <div class="nav-panel" id="panel-leaderboard">
+      <div class="card">
+        <div class="toolbar-head">
+          <h3><i class="fas fa-trophy"></i> Leaderboard (<span id="lb-count">0</span>)</h3>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <select id="lb-filter-mod" class="input" style="width:160px">
+              <option value="all">All Modules</option>
+              <option value="nmcle">NMCLE</option>
+              <option value="nursing">Nursing License</option>
+              <option value="pgcee">PGCEE</option>
+            </select>
+            <button type="button" class="btn btn-light btn-sm" id="btn-refresh-lb"><i class="fas fa-sync"></i> Refresh</button>
+            <button type="button" class="btn btn-danger btn-sm" id="btn-clear-lb"><i class="fas fa-trash"></i> Clear Filtered</button>
+          </div>
+        </div>
+
+        <div class="grid-4" style="margin-bottom:14px;padding:12px;background:var(--subtle);border-radius:var(--radius-sm);border:1px solid var(--border-light)">
+          <input type="text" id="lb-add-name" class="input" placeholder="Student Name">
+          <input type="number" id="lb-add-marks" class="input" placeholder="Marks" step="0.5">
+          <input type="number" id="lb-add-max" class="input" placeholder="Max Marks" value="50" min="1">
+          <button type="button" class="btn btn-success btn-sm" id="btn-add-lb"><i class="fas fa-plus"></i> Add Entry</button>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Rank</th><th>Student</th><th>Module</th><th>Score</th><th>Submitted</th><th>Action</th></tr>
+            </thead>
+            <tbody id="lb-tbody"><tr><td colspan="6" style="text-align:center;color:var(--muted)">Loading leaderboard…</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- 7. WEEKLY GRAND TEST SCHEDULER -->
+    <div class="nav-panel" id="panel-schedule">
+      <div class="card">
+        <h3 style="margin-bottom:8px"><i class="fas fa-calendar-plus"></i> Weekly Grand Test — Manual Publisher</h3>
+        <p style="font-size:.84rem;color:var(--muted);margin-bottom:14px">Set each test date and time manually. All date/time values are interpreted in Nepal Standard Time (Asia/Kathmandu, UTC+05:45).</p>
+        <div class="grid-3">
+          <div class="form-group"><label for="sch-title">Test Title</label><input type="text" id="sch-title" class="input" placeholder="Weekly Grand Test #1"></div>
+          <div class="form-group"><label for="sch-course">Course</label><select id="sch-course" class="input"><option value="nmcle">NMCLE</option><option value="nursing">Nursing License</option><option value="pgcee">PGCEE</option></select></div>
+          <div class="form-group"><label for="sch-set">Question Set</label><select id="sch-set" class="input"><option value="">Loading sets…</option></select></div>
+        </div>
+        <div class="grid-3">
+          <div class="form-group"><label for="sch-date">Test Date (NST)</label><input type="date" id="sch-date" class="input"></div>
+          <div class="form-group"><label for="sch-time">Start Time (NST)</label><input type="time" id="sch-time" class="input" value="10:00"></div>
+          <div class="form-group"><label for="sch-mins">Duration (Minutes)</label><input type="number" id="sch-mins" class="input" value="120" min="5" max="360"></div>
+        </div>
+        <div class="grid-3">
+          <div class="form-group"><label for="sch-count">Number of Questions (0 = all)</label><input type="number" id="sch-count" class="input" value="100" min="0" max="1000"></div>
+          <div class="form-group"><label for="sch-pos">Positive Marks</label><input type="number" id="sch-pos" class="input" value="1" min="0" step="0.25"></div>
+          <div class="form-group"><label for="sch-neg">Negative Marks</label><input type="number" id="sch-neg" class="input" value="0.25" min="0" step="0.25"></div>
+        </div>
+        <div class="form-group"><label for="sch-desc">Description (Optional)</label><textarea id="sch-desc" class="input" rows="2" placeholder="Full syllabus mock test"></textarea></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn btn-primary" id="btn-add-schedule"><i class="fas fa-cloud-upload-alt"></i> Publish Grand Test</button><button type="button" class="btn btn-light" id="btn-reset-schedule">Reset Form</button></div>
+        <p id="sch-question-info" style="font-size:.82rem;color:var(--muted);margin-top:10px">Choose a course and question set. Questions will be selected from that set when publishing.</p>
+      </div>
+      <div class="card">
+        <h3 style="margin-bottom:12px"><i class="fas fa-list"></i> Published Grand Tests</h3>
+        <div id="schedules-admin-list"></div>
+      </div>
+    </div>
+
+    <!-- 8. FIREBASE RULES -->
+    <div class="nav-panel" id="panel-rules">
+      <div class="card">
+        <div class="toolbar-head">
+          <h3><i class="fas fa-shield-alt"></i> Active Firebase Realtime Database Rules</h3>
+          <button type="button" class="btn btn-primary btn-sm" id="btn-copy-rules"><i class="fas fa-copy"></i> Copy Rules</button>
+        </div>
+        <pre id="rules-pre" style="background:#1b2d45;color:#a8e6c8;padding:16px;border-radius:8px;overflow:auto;font-size:.82rem">{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "mcq_sets": {
+      ".read": "auth != null",
+      ".write": "auth != null && auth.token.email == 'avik96045@gmail.com' && auth.token.email_verified == true"
+    },
+    "nursing_license_mcq_sets": {
+      ".read": "auth != null",
+      ".write": "auth != null && auth.token.email == 'avik96045@gmail.com' && auth.token.email_verified == true"
+    },
+    "neetpg_mcq_sets": {
+      ".read": "auth != null",
+      ".write": "auth != null && auth.token.email == 'avik96045@gmail.com' && auth.token.email_verified == true"
+    },
+    "dailyConfig": {
+      ".read": "auth != null",
+      ".write": "auth != null && auth.token.email == 'avik96045@gmail.com' && auth.token.email_verified == true"
+    },
+    "dailyQuizzes": {
+      ".read": "auth != null",
+      "$module": {
+        "$date": {
+          ".write": "auth != null && auth.token.email == 'avik96045@gmail.com' && auth.token.email_verified == true"
+        }
+      }
+    },
+    "dailyIndex": {
+      ".read": "auth != null",
+      "$module": {
+        ".write": "auth != null && auth.token.email == 'avik96045@gmail.com' && auth.token.email_verified == true"
+      }
+    },
+    "dailyHistory": {
+      ".read": "auth != null",
+      "$module": {
+        ".write": "auth != null && auth.token.email == 'avik96045@gmail.com' && auth.token.email_verified == true"
+      }
+    },
+    "examSchedules": {
+      ".read": "auth != null",
+      ".write": "auth != null && auth.token.email == 'avik96045@gmail.com' && auth.token.email_verified == true"
+    },
+    "examScheduleAttempts": {
+      "$scheduleId": {
+        "$uid": {
+          ".read": "auth != null && auth.uid == $uid",
+          ".write": "auth != null && auth.uid == $uid && !data.exists()"
+        }
+      }
+    },
+    "leaderboard": {
+      ".read": "auth != null",
+      "$entryId": {
+        ".write": "auth != null && ((!data.exists() && newData.exists() && newData.child('uid').val() == auth.uid) || (auth.token.email == 'avik96045@gmail.com' && auth.token.email_verified == true))",
+        ".validate": "!newData.exists() || (newData.hasChildren(['uid','name','module','marks','maxMarks','submittedAt']) && newData.child('uid').isString() && newData.child('name').isString() && newData.child('module').isString() && newData.child('marks').isNumber() && newData.child('maxMarks').isNumber() && newData.child('maxMarks').val() > 0 && newData.child('submittedAt').isNumber() && (newData.child('uid').val() == auth.uid || (auth.token.email == 'avik96045@gmail.com' && auth.token.email_verified == true)))"
+      }
+    },
+    "users": {
+      ".read": "auth != null && auth.token.email == 'avik96045@gmail.com' && auth.token.email_verified == true",
+      "$uid": {
+        ".read": "auth != null && (auth.uid == $uid || (auth.token.email == 'avik96045@gmail.com' && auth.token.email_verified == true))",
+        ".write": "auth != null && auth.token.email == 'avik96045@gmail.com' && auth.token.email_verified == true",
+        "profile": {
+          ".write": "auth != null && (auth.uid == $uid || (auth.token.email == 'avik96045@gmail.com' && auth.token.email_verified == true))"
+        },
+        "bookmarks": { ".write": "auth != null && auth.uid == $uid" },
+        "personalNotes": { ".write": "auth != null && auth.uid == $uid" },
+        "revisionQuestions": { ".write": "auth != null && auth.uid == $uid" },
+        "attempted": { ".write": "auth != null && auth.uid == $uid" },
+        "examResults": { ".write": "auth != null && auth.uid == $uid" },
+        "reviews": { ".write": "auth != null && auth.uid == $uid" },
+        "access": {
+          ".read": "auth != null && (auth.uid == $uid || (auth.token.email == 'avik96045@gmail.com' && auth.token.email_verified == true))",
+          ".write": "auth != null && ((auth.token.email == 'avik96045@gmail.com' && auth.token.email_verified == true) || (auth.uid == $uid && !data.exists() && newData.child('uid').val() == auth.uid && newData.child('status').val() == 'demo'))",
+          ".validate": "newData.hasChildren(['uid','status','registeredAt']) && newData.child('uid').val() == $uid && (newData.child('status').val() == 'demo' || newData.child('status').val() == 'approved' || newData.child('status').val() == 'blocked')"
+        }
+      }
+    }
+  }
+}</pre>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- CONFIRM MODAL -->
+<div class="modal-bg" id="confirm-modal">
+  <div class="modal">
+    <h3 id="confirm-title" style="margin-bottom:8px">Confirm</h3>
+    <p id="confirm-msg" style="color:var(--muted);font-size:.88rem;margin-bottom:18px"></p>
+    <div style="display:flex;gap:8px;justify-content:flex-end">
+      <button type="button" class="btn btn-light" onclick="$('confirm-modal').classList.remove('open')">Cancel</button>
+      <button type="button" class="btn btn-danger" id="confirm-yes">Confirm</button>
+    </div>
+  </div>
+</div>
+
+<footer>&copy; 2026 CEE Medico Nepal — Admin Manager</footer>
+<div class="toast" id="toast"></div>
+
+<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-database-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-auth-compat.js"></script>
+<script>
+  const firebaseConfig = {
+    apiKey: "AIzaSyD7oo7cXU3KxNimQ8BK8T8GtKeQOSpU_Sc",
+    authDomain: "nmcle-94a3d.firebaseapp.com",
+    databaseURL: "https://nmcle-94a3d-default-rtdb.asia-southeast1.firebasedatabase.app",
+    projectId: "nmcle-94a3d",
+    storageBucket: "nmcle-94a3d.firebasestorage.app",
+    messagingSenderId: "1024414109225",
+    appId: "1:1024414109225:web:7505bbb4a3a9551303d638"
+  };
+  firebase.initializeApp(firebaseConfig);
+  const db = firebase.database();
+  const auth = firebase.auth();
+
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const toast = m => {
+    const el = $('toast');
+    el.textContent = m;
+    el.classList.add('show');
+    clearTimeout(toast._t);
+    toast._t = setTimeout(() => el.classList.remove('show'), 2600);
+  };
+
+  const MODULE_PATHS = {
+    nmcle: { label: 'NMCLE', path: 'mcq_sets' },
+    nursing: { label: 'Nursing License', path: 'nursing_license_mcq_sets' },
+    pgcee: { label: 'PGCEE', path: 'neetpg_mcq_sets' }
+  };
+
+  let admModule = 'nmcle';
+  const dbPath = () => MODULE_PATHS[admModule].path;
+  let usersData = {};
+  let setsData = {};
+  let leaderboardData = {};
+  let activeSetKey = null;
+
+  function askConfirm(title, msg, onYes) {
+    $('confirm-title').textContent = title;
+    $('confirm-msg').textContent = msg;
+    $('confirm-modal').classList.add('open');
+    $('confirm-yes').onclick = () => {
+      $('confirm-modal').classList.remove('open');
+      onYes();
+    };
+  }
+
+  /* ── AUTH ── */
+  const ADMIN_EMAIL = 'avik96045@gmail.com';
+  const isAuthorizedAdmin = u => !!u && !!u.email && u.email.toLowerCase() === ADMIN_EMAIL && u.emailVerified === true;
+
+  function openAdmin(user = auth.currentUser) {
+    if (!isAuthorizedAdmin(user)) {
+      $('login-wall').style.display = 'flex';
+      $('admin-panel').style.display = 'none';
+      $('btn-logout').style.display = 'none';
+      $('login-status').textContent = 'Access denied. Sign in with the verified administrator Google account.';
+      return;
+    }
+    $('login-status').textContent = '';
+    $('login-wall').style.display = 'none';
+    $('admin-panel').style.display = 'block';
+    $('btn-logout').style.display = 'inline-flex';
+    // Ensure fresh ID token (with email & email_verified claims) is attached before reading /users
+    user.getIdToken(true).then(() => {
+      loadUsers();
+      loadSets();
+      loadDailyAdmin();
+      loadLeaderboard();
+      loadSchedulesAdmin();
+      loadScheduleSets();
+    }).catch(err => toast('Auth token error: ' + err.message));
+  }
+
+  $('btn-adm-google').addEventListener('click', async () => {
+    try {
+      const provider = new firebase.auth.GoogleAuthProvider();
+      provider.setCustomParameters({ prompt: 'select_account' });
+      const credential = await auth.signInWithPopup(provider);
+      if (!isAuthorizedAdmin(credential.user)) {
+        await auth.signOut();
+        $('login-status').textContent = 'Access denied. Use the verified administrator Google account.';
+        return;
+      }
+      openAdmin(credential.user);
+    } catch (err) {
+      $('login-status').textContent = err.message || 'Administrator sign-in failed.';
+    }
+  });
+
+  $('btn-logout').addEventListener('click', () => {
+    auth.signOut().catch(() => {});
+    $('admin-panel').style.display = 'none';
+    $('btn-logout').style.display = 'none';
+    $('login-wall').style.display = 'flex';
+  });
+
+  auth.onAuthStateChanged(u => {
+    if (isAuthorizedAdmin(u)) openAdmin(u);
+    else {
+      $('admin-panel').style.display = 'none';
+      $('btn-logout').style.display = 'none';
+      $('login-wall').style.display = 'flex';
+      if (u) {
+        $('login-status').textContent = 'Access denied. This Google account is not the authorized administrator.';
+        auth.signOut().catch(() => {});
+      }
+    }
+  });
+
+  /* ── TABS & MODULE SWITCH ── */
+  document.querySelectorAll('.nav-tab').forEach(tab => {
+    tab.addEventListener('click', () => {
+      document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
+      document.querySelectorAll('.nav-panel').forEach(p => p.classList.remove('active'));
+      tab.classList.add('active');
+      $(tab.dataset.panel).classList.add('active');
+    });
+  });
+
+  function setAdmModule(mod) {
+    admModule = mod;
+    activeSetKey = null;
+    $('set-questions-card').style.display = 'none';
+    $('adm-mod-nmcle').className = mod === 'nmcle' ? 'btn btn-primary btn-sm' : 'btn btn-light btn-sm';
+    $('adm-mod-nursing').className = mod === 'nursing' ? 'btn btn-primary btn-sm' : 'btn btn-light btn-sm';
+    $('adm-mod-pgcee').className = mod === 'pgcee' ? 'btn btn-primary btn-sm' : 'btn btn-light btn-sm';
+    const info = MODULE_PATHS[mod];
+    $('adm-mod-hint').textContent = `${info.label} (${info.path})`;
+    $('sets-mod-path').textContent = info.path;
+    $('daily-mod-lbl').textContent = info.label;
+    $('daily-history-mod').textContent = mod;
+    loadSets();
+    loadDailyAdmin();
+  }
+  $('adm-mod-nmcle').addEventListener('click', () => setAdmModule('nmcle'));
+  $('adm-mod-nursing').addEventListener('click', () => setAdmModule('nursing'));
+  $('adm-mod-pgcee').addEventListener('click', () => setAdmModule('pgcee'));
+
+  /* ── 1. USERS & SUBSCRIPTIONS ── */
+  function loadUsers() {
+    db.ref('users').once('value').then(snap => {
+      usersData = snap.val() || {};
+      renderUsers();
+    }).catch(err => {
+      const msg = 'Users load error: ' + (err.code ? err.code + ' — ' : '') + err.message;
+      toast(msg);
+      $('users-tbody').innerHTML = `<tr><td colspan="5" style="text-align:center;color:var(--danger);font-weight:600">${esc(msg)}</td></tr>`;
+    });
+  }
+
+  function renderUsers() {
+    const f = $('user-filter').value;
+    const term = ($('user-search').value || '').toLowerCase();
+    const entries = Object.entries(usersData).filter(([uid, u]) => {
+      const acc = (u && u.access) || {};
+      const prof = (u && u.profile) || {};
+      const st = acc.status || 'demo';
+      const name = (prof.name || acc.name || 'Student').toLowerCase();
+      const email = (prof.email || acc.email || uid).toLowerCase();
+      return (f === 'all' || st === f) && (!term || name.includes(term) || email.includes(term) || uid.toLowerCase().includes(term));
+    });
+    $('user-count').textContent = entries.length;
+    if (!entries.length) {
+      $('users-tbody').innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--muted)">No matching users found.</td></tr>';
+      return;
+    }
+    $('users-tbody').innerHTML = entries.map(([uid, u]) => {
+      const acc = (u && u.access) || {};
+      const prof = (u && u.profile) || {};
+      const name = prof.name || acc.name || 'Student';
+      const email = prof.email || acc.email || uid;
+      const st = acc.status || 'demo';
+      const exp = acc.expiresAt || acc.demoExpiresAt;
+      const expDate = exp != null && exp !== '' ? new Date(Number.isFinite(Number(exp)) ? Number(exp) : exp) : null;
+      const isValidExp = expDate && !isNaN(expDate.getTime());
+      const expStr = isValidExp ? expDate.toLocaleDateString('en-GB') : '—';
+      const dateVal = isValidExp ? expDate.toISOString().slice(0, 10) : '';
+      const waMsg = `Hello ${name}, your NMCLE/PGCEE account (${email}) status is ${st.toUpperCase()}${expStr !== '—' ? ' (until ' + expStr + ')' : ''}.`;
+      return `<tr>
+        <td><strong>${esc(name)}</strong><br><small style="color:var(--muted)">${esc(email)}</small></td>
+        <td><span class="badge b-${esc(st)}">${esc(st)}</span></td>
+        <td>${esc(acc.plan || '1-Day Demo')}<br><small>Until: ${expStr}</small></td>
+        <td><input type="date" class="input" data-date-uid="${esc(uid)}" value="${dateVal}" style="min-width:140px"></td>
+        <td>
+          <div style="display:flex;gap:5px;flex-wrap:wrap">
+            <button type="button" class="btn btn-success btn-sm" data-act="monthly" data-uid="${esc(uid)}">+1 Month</button>
+            <button type="button" class="btn btn-primary btn-sm" data-act="fixed" data-uid="${esc(uid)}">Set Date</button>
+            <button type="button" class="btn btn-warning btn-sm" data-act="block" data-uid="${esc(uid)}" data-next="${st === 'blocked' ? 'demo' : 'blocked'}">${st === 'blocked' ? 'Unblock' : 'Block'}</button>
+            <a class="btn btn-wa btn-sm" href="https://wa.me/97798122240229?text=${encodeURIComponent(waMsg)}" target="_blank" rel="noopener" title="Message via WhatsApp"><i class="fab fa-whatsapp"></i></a>
+            <button type="button" class="btn btn-danger btn-sm" data-act="delete" data-uid="${esc(uid)}" aria-label="Delete user"><i class="fas fa-trash"></i></button>
+          </div>
+        </td>
+      </tr>`;
+    }).join('');
+  }
+
+  $('users-tbody').addEventListener('click', e => {
+    const btn = e.target.closest('button[data-act]');
+    if (!btn) return;
+    const uid = btn.dataset.uid;
+    const act = btn.dataset.act;
+    const ref = db.ref(`users/${uid}/access`);
+
+    if (act === 'monthly') {
+      const current = (usersData[uid] && usersData[uid].access) || {};
+      const base = Math.max(Date.now(), Number(current.expiresAt) || 0);
+      const exp = new Date(base);
+      exp.setDate(exp.getDate() + 30);
+      ref.update({ uid, registeredAt: current.registeredAt || Date.now(), status: 'approved', plan: 'Monthly', expiresAt: exp.getTime(), blockedFromStatus: null })
+        .then(() => { toast('Approved for +1 Month'); loadUsers(); })
+        .catch(err => toast('Error: ' + err.message));
+    } else if (act === 'fixed') {
+      const inp = document.querySelector(`input[data-date-uid="${uid}"]`);
+      if (!inp || !inp.value) return toast('Pick a date first');
+      if (!isValidDateString(inp.value)) return toast('Choose a valid expiry date');
+      const current = (usersData[uid] && usersData[uid].access) || {};
+      const exp = new Date(inp.value + 'T23:59:59+05:45').getTime();
+      ref.update({ uid, registeredAt: current.registeredAt || Date.now(), status: 'approved', plan: 'Custom Date', expiresAt: exp, blockedFromStatus: null })
+        .then(() => { toast('Expiry updated'); loadUsers(); })
+        .catch(err => toast('Error: ' + err.message));
+    } else if (act === 'block') {
+      const current = (usersData[uid] && usersData[uid].access) || {};
+      const nextStatus = btn.dataset.next;
+      const patch = nextStatus === 'blocked'
+        ? { uid, registeredAt: current.registeredAt || Date.now(), status: 'blocked', blockedFromStatus: current.status || 'demo' }
+        : { uid, registeredAt: current.registeredAt || Date.now(), status: current.blockedFromStatus || 'demo', blockedFromStatus: null };
+      ref.update(patch)
+        .then(() => { toast('Status updated'); loadUsers(); })
+        .catch(err => toast('Error: ' + err.message));
+    } else if (act === 'delete') {
+      askConfirm('Delete User', 'Remove this student data record from Realtime Database? This does NOT delete the Firebase Authentication account.', () => {
+        db.ref(`users/${uid}`).remove()
+          .then(() => { toast('User deleted'); loadUsers(); })
+          .catch(err => toast('Error: ' + err.message));
+      });
+    }
+  });
+
+  $('user-search').addEventListener('input', renderUsers);
+  $('user-filter').addEventListener('change', renderUsers);
+  $('btn-refresh-users').addEventListener('click', loadUsers);
+
+  $('btn-export-users').addEventListener('click', () => {
+    const rows = [['Name', 'Email', 'Status', 'Plan', 'Expiry']];
+    Object.entries(usersData).forEach(([uid, u]) => {
+      const acc = (u && u.access) || {};
+      const prof = (u && u.profile) || {};
+      const name = String(prof.name || acc.name || 'Student').replace(/"/g, '""');
+      const email = String(prof.email || acc.email || uid).replace(/"/g, '""');
+      const exp = acc.expiresAt || acc.demoExpiresAt;
+      const expStr = exp ? new Date(Number(exp)).toISOString().slice(0, 10) : '';
+      rows.push([`"${name}"`, `"${email}"`, acc.status || 'demo', `"${acc.plan || '1-Day Demo'}"`, expStr]);
+    });
+    const blob = new Blob([rows.map(r => r.join(',')).join('\n')], { type: 'text/csv;charset=utf-8;' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `nmcle_users_${new Date().toISOString().slice(0,10)}.csv`;
+    a.click();
+    toast('Users CSV exported');
+  });
+
+  /* ── 2. MCQ SETS MANAGEMENT ── */
+  function loadSets() {
+    db.ref(dbPath()).once('value').then(snap => {
+      setsData = snap.val() || {};
+      const entries = Object.entries(setsData);
+      $('sets-count').textContent = entries.length;
+      const opts = entries.map(([k, s]) => `<option value="${esc(k)}">${esc(s.name || k)} (${esc(s.subject || 'Other')})</option>`).join('');
+      $('q-set-select').innerHTML = opts;
+      $('bulk-set-select').innerHTML = opts;
+      $('sets-list').innerHTML = entries.length ? entries.map(([k, s]) => {
+        const cnt = Object.keys((s && s.questions) || {}).length;
+        return `<div class="q-item">
+          <div class="q-item-head">
+            <div><strong>${esc(s.name || k)}</strong> <span class="badge b-blue">${esc(s.subject || 'Other')}</span> <small style="color:var(--muted)">(${cnt} MCQs)</small></div>
+            <div style="display:flex;gap:6px">
+              <button type="button" class="btn btn-primary btn-sm" data-open-set="${esc(k)}">Open Questions</button>
+              <button type="button" class="btn btn-danger btn-sm" data-del-set="${esc(k)}"><i class="fas fa-trash"></i></button>
+            </div>
+          </div>
+        </div>`;
+      }).join('') : '<p style="color:var(--muted)">No MCQ sets found.</p>';
+    }).catch(err => toast('Sets load error: ' + err.message));
+  }
+
+  $('btn-create-set').addEventListener('click', () => {
+    const name = $('new-set-name').value.trim();
+    const subject = $('new-set-subj').value.trim() || 'Other';
+    if (!name) return toast('Enter a set name');
+    db.ref(dbPath()).push({ name, subject, createdAt: Date.now() })
+      .then(() => { $('new-set-name').value = ''; $('new-set-subj').value = ''; toast('Set created'); loadSets(); })
+      .catch(err => toast('Error: ' + err.message));
+  });
+
+  $('sets-list').addEventListener('click', e => {
+    const openBtn = e.target.closest('button[data-open-set]');
+    if (openBtn) {
+      activeSetKey = openBtn.dataset.openSet;
+      $('set-questions-card').style.display = 'block';
+      renderActiveSetQuestions(activeSetKey);
+      return;
+    }
+    const delBtn = e.target.closest('button[data-del-set]');
+    if (delBtn) {
+      const k = delBtn.dataset.delSet;
+      askConfirm('Delete Set', 'Delete this entire MCQ set and all its questions?', () => {
+        db.ref(`${dbPath()}/${k}`).remove()
+          .then(() => { toast('Set deleted'); loadSets(); })
+          .catch(err => toast('Error: ' + err.message));
+      });
+    }
+  });
+
+  $('btn-close-qlist').addEventListener('click', () => { $('set-questions-card').style.display = 'none'; activeSetKey = null; });
+  $('active-set-search').addEventListener('input', () => { if (activeSetKey) renderActiveSetQuestions(activeSetKey); });
+  $('btn-export-set-json').addEventListener('click', () => {
+    if (!activeSetKey || !setsData[activeSetKey]) return;
+    const qs = Object.values(setsData[activeSetKey].questions || {});
+    const blob = new Blob([JSON.stringify(qs, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `${activeSetKey}.json`;
+    a.click();
+    toast('Exported set JSON');
+  });
+
+  function renderActiveSetQuestions(key) {
+    const set = setsData[key];
+    if (!set) return;
+    $('active-set-title').textContent = set.name || key;
+    const term = ($('active-set-search').value || '').toLowerCase();
+    const qs = Object.entries(set.questions || {}).filter(([, q]) => !term || String(q.question || '').toLowerCase().includes(term));
+    const box = $('active-set-questions');
+    if (!qs.length) { box.innerHTML = '<p style="color:var(--muted)">No questions found.</p>'; return; }
+    box.innerHTML = qs.map(([qk, q], i) => `
+      <div class="q-item">
+        <div class="q-item-head">
+          <div style="flex:1">
+            <strong>${i + 1}. ${esc(q.question)}</strong>
+            ${q.year ? `<span class="badge b-demo">${esc(q.year)}</span>` : ''}
+            <div style="font-size:.8rem;color:var(--muted);margin-top:4px">
+              Ans: <strong>${['A','B','C','D'][Number(q.correct)] || '?'}</strong> ${q.explanation ? '— ' + esc(q.explanation) : ''}
+            </div>
+          </div>
+          <div style="display:flex;gap:5px">
+            <button type="button" class="btn btn-light btn-sm" data-edit-q="${esc(qk)}"><i class="fas fa-pen"></i></button>
+            <button type="button" class="btn btn-danger btn-sm" data-del-q="${esc(qk)}"><i class="fas fa-trash"></i></button>
+          </div>
+        </div>
+      </div>`).join('');
+  }
+
+  $('active-set-questions').addEventListener('click', e => {
+    const delBtn = e.target.closest('button[data-del-q]');
+    if (delBtn && activeSetKey) {
+      const qk = delBtn.dataset.delQ;
+      askConfirm('Delete Question', 'Remove this question?', () => {
+        db.ref(`${dbPath()}/${activeSetKey}/questions/${qk}`).remove()
+          .then(() => { delete setsData[activeSetKey].questions[qk]; renderActiveSetQuestions(activeSetKey); toast('Deleted'); })
+          .catch(err => toast('Error: ' + err.message));
+      });
+      return;
+    }
+    const editBtn = e.target.closest('button[data-edit-q]');
+    if (editBtn && activeSetKey) {
+      const qk = editBtn.dataset.editQ;
+      const q = setsData[activeSetKey].questions[qk];
+      if (!q) return;
+      $('edit-q-set').value = activeSetKey;
+      $('edit-q-key').value = qk;
+      $('q-set-select').value = activeSetKey;
+      $('q-subject').value = q.subject || '';
+      $('q-year').value = q.year || '';
+      $('q-text').value = q.question || '';
+      (q.options || []).forEach((o, i) => { if ($('q-opt-' + i)) $('q-opt-' + i).value = o; });
+      $('q-correct').value = Number.isInteger(q.correct) && q.correct >= 0 && q.correct <= 3 ? String(q.correct) : '0';
+      $('q-exp').value = q.explanation || '';
+      $('q-form-title').textContent = 'Edit MCQ';
+      document.querySelector('[data-panel="panel-add"]').click();
+    }
+  });
+
+  /* ── 3. ADD / EDIT MCQ ── */
+  $('btn-reset-q').addEventListener('click', () => {
+    ['edit-q-set','edit-q-key','q-subject','q-year','q-text','q-opt-0','q-opt-1','q-opt-2','q-opt-3','q-exp'].forEach(id => $(id).value = '');
+    $('q-correct').value = '0';
+    $('q-form-title').textContent = 'Add New MCQ';
+  });
+
+  $('btn-save-q').addEventListener('click', () => {
+    const setKey = $('q-set-select').value;
+    const question = $('q-text').value.trim();
+    const options = [0,1,2,3].map(i => $('q-opt-' + i).value.trim());
+    if (!setKey || !question || options.some(o => !o)) return toast('Fill target set, question, and all 4 options');
+    const correct = Number($('q-correct').value);
+    const payload = {
+      question, options, correct,
+      explanation: $('q-exp').value.trim(),
+      subject: $('q-subject').value.trim() || (setsData[setKey] && setsData[setKey].subject) || 'Other',
+      year: $('q-year').value.trim()
+    };
+    const editKey = $('edit-q-key').value;
+    const ref = editKey ? db.ref(`${dbPath()}/${setKey}/questions/${editKey}`) : db.ref(`${dbPath()}/${setKey}/questions`).push();
+    ref.set(payload)
+      .then(() => { toast(editKey ? 'MCQ updated' : 'MCQ added'); $('btn-reset-q').click(); loadSets(); })
+      .catch(err => toast('Error: ' + err.message));
+  });
+
+  /* ── 4. BULK IMPORT ── */
+  $('btn-bulk-import').addEventListener('click', () => {
+    const setKey = $('bulk-set-select').value;
+    if (!setKey) return toast('Select a target set');
+    let arr;
+    try { arr = JSON.parse($('bulk-json').value); } catch { return toast('Invalid JSON format'); }
+    if (!Array.isArray(arr) || !arr.length) return toast('Provide a non-empty JSON array');
+    const invalid = arr.map((q, i) => ({ index: i + 1, error: validateQuestion(q) })).filter(x => x.error);
+    if (invalid.length) return toast(`Import stopped: ${invalid.length} invalid row(s). First error: Q${invalid[0].index} — ${invalid[0].error}`);
+    const updates = {};
+    arr.forEach(q => {
+      const k = db.ref(`${dbPath()}/${setKey}/questions`).push().key;
+      updates[k] = {
+        question: q.question.trim(), options: q.options.map(o => o.trim()),
+        correct: q.correct,
+        explanation: String(q.explanation || ''),
+        subject: q.subject || (setsData[setKey] && setsData[setKey].subject) || 'Other',
+        year: q.year ? String(q.year) : ''
+      };
+    });
+    db.ref(`${dbPath()}/${setKey}/questions`).update(updates)
+      .then(() => { $('bulk-json').value = ''; toast(`Imported ${Object.keys(updates).length} validated MCQs`); loadSets(); })
+      .catch(err => toast('Import error: ' + err.message));
+  });
+
+  /* ── HELPERS FOR DAILY PYQ ── */
+  const todayNST = () => {
+    const parts = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kathmandu', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date());
+    const p = Object.fromEntries(parts.map(x => [x.type, x.value]));
+    return `${p.year}-${p.month}-${p.day}`;
+  };
+  function isValidDateString(value) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+    const [y, m, d] = value.split('-').map(Number);
+    const dt = new Date(Date.UTC(y, m - 1, d));
+    return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
+  }
+  let autoPool = [];
+  let autoSchedulePlan = [];
+  function shuffleArr(arr) {
+    const a = arr.slice();
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+  function validateQuestion(q) {
+    if (!q || typeof q !== 'object' || Array.isArray(q)) return 'Question must be an object';
+    if (typeof q.question !== 'string' || !q.question.trim()) return 'Question text is empty';
+    if (!Array.isArray(q.options) || q.options.length !== 4) return 'Every MCQ must contain exactly 4 options';
+    if (q.options.some(o => typeof o !== 'string' || !o.trim())) return 'All 4 options must be non-empty strings';
+    if (!Number.isInteger(q.correct) || q.correct < 0 || q.correct > 3) return 'Correct must be an integer from 0 to 3';
+    return '';
+  }
+  function normalizeAutoQuestion(q, fallbackId, fallbackSubject) {
+    if (validateQuestion(q)) return null;
+    return {
+      id: q.id || fallbackId,
+      question: q.question.trim(),
+      options: q.options.map(o => o.trim()),
+      correct: q.correct,
+      explanation: q.explanation ? String(q.explanation) : '',
+      subject: q.subject || fallbackSubject || 'Other',
+      year: q.year ? String(q.year) : ''
+    };
+  }
+  function removeDuplicateQuestions(list) {
+    const seen = new Set();
+    return list.filter(q => {
+      const key = String(q.question || '').toLocaleLowerCase().replace(/\s+/g, ' ').trim();
+      if (!key || seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  }
+
+  $('auto-json-file').addEventListener('change', e => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = ev => {
+      try {
+        const parsed = JSON.parse(String(ev.target.result || '[]'));
+        const rawList = Array.isArray(parsed) ? parsed : (Array.isArray(parsed.questions) ? parsed.questions : []);
+        autoPool = removeDuplicateQuestions(rawList.map((q, i) => normalizeAutoQuestion(q, `${admModule}_json_${Date.now()}_${i}`, 'Other')).filter(Boolean));
+        autoSchedulePlan = [];
+        $('btn-auto-publish-all').disabled = true;
+        $('auto-preview-box').style.display = 'none';
+        $('auto-pool-info').textContent = `${autoPool.length} questions in pool`;
+        toast(`Loaded ${autoPool.length} valid MCQs`);
+      } catch (err) { toast('Invalid JSON file: ' + err.message); }
+    };
+    reader.readAsText(file);
+  });
+
+  $('btn-auto-load-db').addEventListener('click', () => {
+    const loaded = [];
+    Object.entries(setsData).forEach(([sk, s]) => {
+      Object.entries((s && s.questions) || {}).forEach(([k, q]) => {
+        const norm = normalizeAutoQuestion(q, `${admModule}_${sk}_${k}`, s && s.subject);
+        if (norm) loaded.push(norm);
+      });
+    });
+    if (!loaded.length) return toast('No MCQs loaded from DB yet.');
+    autoPool = removeDuplicateQuestions(loaded);
+    autoSchedulePlan = [];
+    $('btn-auto-publish-all').disabled = true;
+    $('auto-preview-box').style.display = 'none';
+    $('auto-pool-info').textContent = `${autoPool.length} questions in pool`;
+    toast(`Loaded ${autoPool.length} MCQs from ${MODULE_PATHS[admModule].label}`);
+  });
+
+  $('btn-auto-preview').addEventListener('click', () => {
+    if (!autoPool.length) return toast('Upload a JSON file or click Load Pool from DB first');
+    const startDate = $('auto-start-date').value || todayNST();
+    if (!isValidDateString(startDate)) return toast('Pick a valid start date');
+    const days = Math.max(1, Math.min(365, Math.floor(Number($('auto-days').value) || 1)));
+    const perDay = Math.max(1, Math.min(200, Math.floor(Number($('auto-per-day').value) || 20)));
+    const minutes = Math.max(5, Math.min(240, Math.floor(Number($('auto-mins').value) || 60)));
+    const pos = Number($('auto-pos').value) || 1;
+    const neg = Number($('auto-neg').value) || 0;
+    const mode = $('auto-mode').value;
+
+    const addDays = (baseStr, offset) => {
+      const [y, m, d] = baseStr.split('-').map(Number);
+      const dt = new Date(Date.UTC(y, m - 1, d + offset));
+      return dt.toISOString().slice(0, 10);
+    };
+
+    let deck = mode === 'sequential' ? autoPool.slice() : shuffleArr(autoPool);
+    let cursor = 0;
+    autoSchedulePlan = [];
+
+    for (let d = 0; d < days; d++) {
+      const date = addDays(startDate, d);
+      let picked = [];
+
+      if (mode === 'random_each') {
+        picked = shuffleArr(autoPool).slice(0, Math.min(perDay, autoPool.length));
+      } else {
+        while (picked.length < perDay && picked.length < autoPool.length) {
+          if (cursor >= deck.length) {
+            deck = mode === 'sequential' ? autoPool.slice() : shuffleArr(autoPool);
+            cursor = 0;
+          }
+          picked.push(deck[cursor++]);
+        }
+      }
+
+      autoSchedulePlan.push({
+        date,
+        questions: picked.map((q, i) => ({ ...q, id: q.id || `${admModule}_auto_${date}_${i}` })),
+        cfg: { count: picked.length, minutes, pos, neg }
+      });
+    }
+
+    const box = $('auto-preview-box');
+    box.style.display = 'block';
+    box.innerHTML = `<div style="font-size:.82rem;font-weight:800;margin-bottom:8px;color:var(--primary)">
+      Preview: ${autoSchedulePlan.length} day(s) — ${esc(autoSchedulePlan[0].date)} to ${esc(autoSchedulePlan[autoSchedulePlan.length - 1].date)} (${esc(MODULE_PATHS[admModule].label)})
+    </div>` + autoSchedulePlan.map(item => `
+      <div class="auto-preview-row"><strong>${esc(item.date)}</strong><span>${item.questions.length} MCQs • ${item.cfg.minutes} min</span></div>
+    `).join('');
+
+    $('btn-auto-publish-all').disabled = false;
+    toast(`Preview ready for ${autoSchedulePlan.length} day(s)!`);
+  });
+
+  $('btn-auto-publish-all').addEventListener('click', () => {
+    if (!autoSchedulePlan.length) return toast('Generate preview first');
+    const first = autoSchedulePlan[0].date;
+    const last = autoSchedulePlan[autoSchedulePlan.length - 1].date;
+    askConfirm('Publish Multi-Day Schedule', `Publish ${autoSchedulePlan.length} day(s) (${first} to ${last}) for ${MODULE_PATHS[admModule].label}?`, () => {
+      const updates = {};
+      const now = Date.now();
+      autoSchedulePlan.forEach(item => {
+        updates[`dailyQuizzes/${admModule}/${item.date}`] = {
+          date: item.date,
+          timezone: 'Asia/Kathmandu',
+          cfg: item.cfg,
+          questions: item.questions,
+          publishedAt: now,
+          autoScheduled: true
+        };
+        updates[`dailyIndex/${admModule}/${item.date}`] = item.questions.length;
+      });
+      updates[`dailyConfig/${admModule}/activeDate`] = first;
+      db.ref().update(updates)
+        .then(() => {
+          toast(`Published ${autoSchedulePlan.length} day(s) (${first} to ${last})`);
+          loadDailyAdmin();
+        })
+        .catch(err => toast('Publish error: ' + err.message));
+    });
+  });
+
+  $('btn-auto-clear').addEventListener('click', () => {
+    autoPool = []; autoSchedulePlan = [];
+    $('auto-json-file').value = '';
+    $('auto-pool-info').textContent = '0 questions in pool';
+    $('auto-preview-box').style.display = 'none';
+    $('btn-auto-publish-all').disabled = true;
+  });
+
+  function loadDailyAdmin() {
+    const today = todayNST();
+    if (!$('daily-pub-date').value) $('daily-pub-date').value = today;
+    if (!$('auto-start-date').value) $('auto-start-date').value = today;
+
+    db.ref('dailyConfig/' + admModule).once('value').then(snap => {
+      const cfg = snap.val() || {};
+      $('daily-count').value = cfg.count ?? 50;
+      $('daily-mins').value = cfg.minutes ?? 60;
+      $('daily-pos').value = cfg.pos ?? 1;
+      $('daily-neg').value = cfg.neg ?? 0;
+      $('auto-per-day').value = cfg.count ?? 50;
+      $('auto-mins').value = cfg.minutes ?? 60;
+      $('auto-pos').value = cfg.pos ?? 1;
+      $('auto-neg').value = cfg.neg ?? 0;
+    }).catch(() => {});
+
+    db.ref(`dailyIndex/${admModule}`).once('value').then(snap => {
+      const data = snap.val() || {};
+      const entries = Object.entries(data).sort((a, b) => b[0].localeCompare(a[0]));
+      $('daily-index-list').innerHTML = entries.length ? entries.map(([d, count]) => `
+        <div class="q-item">
+          <div class="q-item-head">
+            <div><strong>${esc(d)}</strong> — <small style="color:var(--muted)">${esc(count)} MCQs</small></div>
+            <button type="button" class="btn btn-danger btn-sm" data-daily-del="${esc(d)}"><i class="fas fa-trash"></i></button>
+          </div>
+        </div>`).join('') : '<p style="color:var(--muted)">No daily quizzes indexed.</p>';
+    }).catch(err => toast('Daily index error: ' + err.message));
+
+    db.ref(`dailyHistory/${admModule}`).once('value').then(snap => {
+      const hist = snap.val() || {};
+      const keys = Object.keys(hist);
+      $('daily-history-count').textContent = keys.length;
+      $('daily-history-list').innerHTML = keys.length
+        ? keys.slice(0, 50).map(k => `<div class="auto-preview-row"><span>${esc(k)}</span></div>`).join('')
+        : '<p style="color:var(--muted);font-size:.82rem">No history recorded yet.</p>';
+    }).catch(() => {});
+  }
+
+  $('btn-refresh-daily').addEventListener('click', loadDailyAdmin);
+  $('btn-save-daily-cfg').addEventListener('click', () => {
+    const cfg = {
+      count: Number($('daily-count').value) || 50,
+      minutes: Number($('daily-mins').value) || 60,
+      pos: Number($('daily-pos').value) || 1,
+      neg: Number($('daily-neg').value) || 0,
+      updatedAt: Date.now()
+    };
+    db.ref('dailyConfig/' + admModule).update(cfg)
+      .then(() => toast('Daily PYQ config saved'))
+      .catch(err => toast('Error: ' + err.message));
+  });
+
+  $('btn-daily-autopick').addEventListener('click', () => {
+    const count = Math.max(5, Number($('daily-count').value) || 50);
+    const pool = [];
+    Object.entries(setsData).forEach(([sk, s]) => {
+      Object.entries((s && s.questions) || {}).forEach(([k, q]) => {
+        if (validateQuestion(q)) return;
+        pool.push({ id: `${admModule}_${sk}_${k}`, question: q.question, options: q.options, correct: q.correct, explanation: q.explanation || '', subject: q.subject || (s && s.subject) || 'Other', year: q.year ? String(q.year) : '' });
+      });
+    });
+    if (!pool.length) return toast('No MCQs loaded yet.');
+    const picked = shuffleArr(pool).slice(0, Math.min(count, pool.length));
+    $('daily-pub-json').value = JSON.stringify(picked, null, 2);
+    toast(`Picked ${picked.length} random MCQs!`);
+  });
+
+  $('btn-daily-publish').addEventListener('click', () => {
+    const date = $('daily-pub-date').value || todayNST();
+    let arr;
+    try { arr = JSON.parse($('daily-pub-json').value); } catch { return toast('Invalid JSON array'); }
+    if (!Array.isArray(arr) || !arr.length) return toast('Add questions first');
+    const questions = arr.map((q, i) => ({
+      id: q.id || `${admModule}_custom_${date}_${i}`,
+      question: q.question.trim(),
+      options: q.options.map(o => o.trim()),
+      correct: q.correct,
+      explanation: String(q.explanation || ''),
+      subject: q.subject || 'Other',
+      year: q.year ? String(q.year) : ''
+    }));
+    const cfg = { count: questions.length, minutes: Number($('daily-mins').value) || 60, pos: Number($('daily-pos').value) || 1, neg: Number($('daily-neg').value) || 0 };
+    const updates = {
+      [`dailyQuizzes/${admModule}/${date}`]: { date, timezone: 'Asia/Kathmandu', cfg, questions, publishedAt: Date.now() },
+      [`dailyIndex/${admModule}/${date}`]: questions.length,
+      [`dailyConfig/${admModule}/activeDate`]: date
+    };
+    db.ref().update(updates)
+      .then(() => { toast(`Published Daily Quiz for ${date}`); loadDailyAdmin(); })
+      .catch(err => toast('Publish error: ' + err.message));
+  });
+
+  $('daily-index-list').addEventListener('click', e => {
+    const btn = e.target.closest('button[data-daily-del]');
+    if (!btn) return;
+    const d = btn.dataset.dailyDel;
+    askConfirm('Delete Daily Quiz', `Remove Daily PYQ for ${d}?`, () => {
+      Promise.all([
+        db.ref(`dailyQuizzes/${admModule}/${d}`).remove(),
+        db.ref(`dailyIndex/${admModule}/${d}`).remove()
+      ]).then(() => { toast('Daily quiz deleted'); loadDailyAdmin(); })
+        .catch(err => toast('Error: ' + err.message));
+    });
+  });
+
+  $('btn-clear-daily-history').addEventListener('click', () => {
+    askConfirm('Clear Daily History', `Clear all history records under dailyHistory/${admModule}?`, () => {
+      db.ref(`dailyHistory/${admModule}`).remove()
+        .then(() => { toast('Daily history cleared'); loadDailyAdmin(); })
+        .catch(err => toast('Error: ' + err.message));
+    });
+  });
+
+  /* ── 6. LEADERBOARD MANAGER ── */
+  function loadLeaderboard() {
+    db.ref('leaderboard').once('value').then(snap => {
+      leaderboardData = snap.val() || {};
+      renderLeaderboard();
+    }).catch(err => toast('Leaderboard error: ' + err.message));
+  }
+
+  function renderLeaderboard() {
+    const f = $('lb-filter-mod').value;
+    const entries = Object.entries(leaderboardData)
+      .filter(([, e]) => e && (f === 'all' || e.module === f))
+      .sort((a, b) => (Number(b[1].marks) || 0) - (Number(a[1].marks) || 0));
+    $('lb-count').textContent = entries.length;
+    if (!entries.length) {
+      $('lb-tbody').innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--muted)">No leaderboard entries found.</td></tr>';
+      return;
+    }
+    $('lb-tbody').innerHTML = entries.map(([id, e], i) => `
+      <tr>
+        <td><strong>#${i + 1}</strong></td>
+        <td>${esc(e.name)}<br><small style="color:var(--muted)">${esc(e.uid)}</small></td>
+        <td><span class="badge b-blue">${esc(e.module)}</span></td>
+        <td><strong>${esc(e.marks)}</strong> / ${esc(e.maxMarks)}</td>
+        <td><small>${e.submittedAt ? new Date(Number(e.submittedAt)).toLocaleString('en-GB') : '—'}</small></td>
+        <td><button type="button" class="btn btn-danger btn-sm" data-lb-del="${esc(id)}"><i class="fas fa-trash"></i></button></td>
+      </tr>`).join('');
+  }
+
+  $('lb-filter-mod').addEventListener('change', renderLeaderboard);
+  $('btn-refresh-lb').addEventListener('click', loadLeaderboard);
+
+  $('btn-add-lb').addEventListener('click', () => {
+    const name = $('lb-add-name').value.trim();
+    const marks = Number($('lb-add-marks').value);
+    const maxMarks = Number($('lb-add-max').value);
+    if (!name || !Number.isFinite(marks) || !Number.isFinite(maxMarks) || maxMarks <= 0) {
+      return toast('Enter valid name, marks, and maxMarks > 0');
+    }
+    db.ref('leaderboard').push({
+      uid: auth.currentUser ? auth.currentUser.uid : 'admin',
+      name,
+      module: admModule,
+      marks,
+      maxMarks,
+      submittedAt: Date.now()
+    }).then(() => {
+      $('lb-add-name').value = '';
+      $('lb-add-marks').value = '';
+      toast('Leaderboard entry added');
+      loadLeaderboard();
+    }).catch(err => toast('Error: ' + err.message));
+  });
+
+  $('lb-tbody').addEventListener('click', e => {
+    const btn = e.target.closest('button[data-lb-del]');
+    if (!btn) return;
+    db.ref(`leaderboard/${btn.dataset.lbDel}`).remove()
+      .then(() => { toast('Entry removed'); loadLeaderboard(); })
+      .catch(err => toast('Error: ' + err.message));
+  });
+
+  $('btn-clear-lb').addEventListener('click', () => {
+    const f = $('lb-filter-mod').value;
+    askConfirm('Clear Leaderboard', `Delete ${f === 'all' ? 'ALL' : f.toUpperCase()} leaderboard entries?`, () => {
+      if (f === 'all') {
+        db.ref('leaderboard').remove().then(() => { toast('Leaderboard cleared'); loadLeaderboard(); });
+      } else {
+        const updates = {};
+        Object.entries(leaderboardData).forEach(([id, e]) => {
+          if (e && e.module === f) updates[`leaderboard/${id}`] = null;
+        });
+        db.ref().update(updates).then(() => { toast(`Cleared ${f} leaderboard`); loadLeaderboard(); });
+      }
+    });
+  });
+
+  /* ── 7. WEEKLY GRAND TEST SCHEDULER ── */
+  const SCHEDULE_MODULES = {
+    nmcle: { label: 'NMCLE', path: 'mcq_sets' },
+    nursing: { label: 'Nursing License', path: 'nursing_license_mcq_sets' },
+    pgcee: { label: 'PGCEE', path: 'neetpg_mcq_sets' }
+  };
+  let scheduleSets = {};
+  const nstDateTimeToMs = (date, time) => {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date || '');
+    const t = /^(\d{2}):(\d{2})$/.exec(time || '');
+    if (!m || !t) return NaN;
+    return Date.UTC(+m[1], +m[2]-1, +m[3], +t[1], +t[2]) - 345 * 60000;
+  };
+  const formatNst = ms => new Date(ms).toLocaleString('en-GB', { timeZone:'Asia/Kathmandu', dateStyle:'medium', timeStyle:'short' }) + ' NST';
+
+  async function loadScheduleSets() {
+    const course = $('sch-course').value;
+    $('sch-set').innerHTML = '<option value="">Loading…</option>';
+    try {
+      const snap = await db.ref(SCHEDULE_MODULES[course].path).once('value');
+      scheduleSets = snap.val() || {};
+      const opts = Object.entries(scheduleSets).map(([key, set]) => {
+        const count = Object.values((set && set.questions) || {}).filter(q => q && q.question && Array.isArray(q.options)).length;
+        return `<option value="${esc(key)}">${esc(set.name || key)} (${count} questions)</option>`;
+      });
+      $('sch-set').innerHTML = opts.join('') || '<option value="">No question sets found</option>';
+      updateScheduleQuestionInfo();
+    } catch (err) {
+      $('sch-set').innerHTML = '<option value="">Could not load sets</option>';
+      toast('Question sets load error: ' + err.message);
+    }
+  }
+  function updateScheduleQuestionInfo() {
+    const set = scheduleSets[$('sch-set').value];
+    const count = Object.values((set && set.questions) || {}).filter(q => q && q.question && Array.isArray(q.options)).length;
+    $('sch-question-info').textContent = set ? `${count} valid questions available in “${set.name || 'selected set'}”. The requested number will be randomly selected; 0 means all.` : 'Choose a course and question set.';
+  }
+  $('sch-course').addEventListener('change', loadScheduleSets);
+  $('sch-set').addEventListener('change', updateScheduleQuestionInfo);
+  $('btn-reset-schedule').addEventListener('click', () => {
+    $('sch-title').value = ''; $('sch-desc').value = ''; $('sch-date').value = ''; $('sch-time').value = '10:00';
+    $('sch-mins').value = 120; $('sch-count').value = 100; $('sch-pos').value = 1; $('sch-neg').value = .25;
+  });
+
+  function loadSchedulesAdmin() {
+    db.ref('examSchedules').once('value').then(snap => {
+      const entries = Object.entries(snap.val() || {}).sort((a,b) => (a[1].startAt || 0) - (b[1].startAt || 0));
+      $('schedules-admin-list').innerHTML = entries.length ? entries.map(([id, s]) => `
+        <div class="q-item"><div class="q-item-head"><div><strong>${esc(s.title)}</strong> <span class="badge b-blue">${esc(s.status || 'Scheduled')}</span><br><small style="color:var(--muted)">${esc(SCHEDULE_MODULES[s.module]?.label || s.module || '')} • ${s.startAt ? esc(formatNst(s.startAt)) : esc(s.description || 'No date')} • ${esc(s.durationMins || 60)} min • ${esc(s.questions?.length || 0)} MCQs</small></div>
+        <button type="button" class="btn btn-danger btn-sm" data-sch-del="${esc(id)}"><i class="fas fa-trash"></i> Remove</button></div></div>`).join('') : '<p style="color:var(--muted)">No grand tests published.</p>';
+    }).catch(err => toast('Schedule load error: ' + err.message));
+  }
+
+  $('btn-add-schedule').addEventListener('click', async () => {
+    const title = $('sch-title').value.trim();
+    const module = $('sch-course').value;
+    const setKey = $('sch-set').value;
+    const startAt = nstDateTimeToMs($('sch-date').value, $('sch-time').value);
+    const durationMins = Math.max(5, Math.min(360, Math.floor(Number($('sch-mins').value) || 120)));
+    const requestedCount = Math.max(0, Math.floor(Number($('sch-count').value) || 0));
+    const pos = Math.max(0, Number($('sch-pos').value) || 0);
+    const neg = Math.max(0, Number($('sch-neg').value) || 0);
+    if (!title) return toast('Enter a test title');
+    if (!Number.isFinite(startAt)) return toast('Select a valid test date and NST start time');
+    if (startAt <= Date.now()) return toast('Choose a future date and time');
+    const set = scheduleSets[setKey];
+    if (!set) return toast('Choose a question set');
+    let pool = Object.entries(set.questions || {}).filter(([,q]) => q && q.question && Array.isArray(q.options) && q.options.length >= 2 && Number.isFinite(Number(q.correct)))
+      .map(([qid,q]) => ({ id: `${module}_${setKey}_${qid}`, question:q.question, options:q.options, correct:Number(q.correct), explanation:q.explanation || '', subject:q.subject || set.subject || 'Other', year:q.year ? String(q.year) : '' }));
+    if (!pool.length) return toast('The selected set has no valid MCQs');
+    pool = pool.sort(() => Math.random() - .5);
+    const questions = pool.slice(0, requestedCount > 0 ? Math.min(requestedCount, pool.length) : pool.length);
+    if (!questions.length) return toast('No questions selected');
+    const schedule = {
+      type: 'weeklyGrandTest', title, module, moduleLabel: SCHEDULE_MODULES[module].label,
+      setKey, setName: set.name || setKey, description: $('sch-desc').value.trim(),
+      startAt, endAt: startAt + durationMins * 60000, timezone: 'Asia/Kathmandu',
+      durationMins, pos, neg, questionCount: questions.length, questions,
+      status: 'Scheduled', createdAt: Date.now()
+    };
+    $('btn-add-schedule').disabled = true;
+    try {
+      await db.ref('examSchedules').push(schedule);
+      toast(`Grand Test published: ${questions.length} questions`);
+      $('sch-title').value = ''; $('sch-desc').value = '';
+      loadSchedulesAdmin();
+    } catch (err) { toast('Publish error: ' + err.message); }
+    finally { $('btn-add-schedule').disabled = false; }
+  });
+
+  $('schedules-admin-list').addEventListener('click', e => {
+    const btn = e.target.closest('button[data-sch-del]');
+    if (!btn) return;
+    askConfirm('Remove Grand Test', 'Remove this published test from the student schedule?', () => {
+      db.ref(`examSchedules/${btn.dataset.schDel}`).remove()
+        .then(() => { toast('Grand Test removed'); loadSchedulesAdmin(); })
+        .catch(err => toast('Error: ' + err.message));
+    });
+  });
+  loadScheduleSets();
+
+  /* ── 8. COPY RULES ── */
+  $('btn-copy-rules').addEventListener('click', () => {
+    const ta = document.createElement('textarea');
+    ta.value = $('rules-pre').textContent;
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand('copy');
+    ta.remove();
+    toast('Firebase rules copied to clipboard!');
+  });
+</script>
+</body>
+</html>
