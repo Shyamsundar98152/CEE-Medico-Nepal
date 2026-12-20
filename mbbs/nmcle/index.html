@@ -180,6 +180,14 @@
     .pyq-card-q{font-family:var(--font-serif);font-size:.96rem;font-weight:700;color:var(--text-main);line-height:1.5}
     .pyq-card-exp{background:var(--primary-tint);border-left:3px solid var(--primary);padding:10px 12px;border-radius:0 var(--radius-sm) var(--radius-sm) 0;font-size:.83rem;color:var(--text-secondary);line-height:1.5;margin-top:auto}
 
+    /* Review Result Highlighting */
+    .review-item{padding:12px 14px;border-radius:var(--radius-sm);border:1px solid var(--border-subtle);border-left:4px solid var(--border);margin-bottom:10px;font-size:.87rem;background:var(--bg-surface)}
+    .review-item.is-correct{border-left-color:var(--success);background:var(--success-bg)}
+    .review-item.is-wrong{border-left-color:var(--danger);background:var(--danger-bg)}
+    .review-item.is-skip{border-left-color:var(--warning);background:var(--bg-subtle)}
+    .review-ans-ok{color:var(--success);font-weight:700}
+    .review-ans-bad{color:var(--danger);font-weight:700}
+
     /* Daily Challenge Banner */
     .daily-hero{background:var(--hero-grad);color:#fff;border-radius:var(--radius-lg);padding:22px;margin-bottom:18px;box-shadow:var(--shadow-md)}
     .daily-hero h2{font-family:var(--font-serif);font-size:1.35rem;margin-bottom:6px}
@@ -338,12 +346,10 @@
       .grid-4{grid-template-columns:repeat(2,1fr);gap:10px}
       .kpi-box{padding:14px 12px;border-radius:14px;box-shadow:0 2px 12px rgba(2,132,199,0.07)}
       .kpi-box strong{font-size:1.35rem}
-      /* Full brand name on mobile — no clip */
       .logo small{display:block;font-size:.58rem;letter-spacing:.4px}
       .logo h1{font-size:.88rem;white-space:normal;line-height:1.15;max-width:48vw}
       .logo-icon{width:34px;height:34px;font-size:1rem;border-radius:10px}
       .user-chip-name{display:none}
-      /* Top tab strip causes double-nav bugs on phone — hide; use bottom nav + More sheet */
       .app-nav-strip{display:none!important}
       .header-more-btn{display:inline-flex}
       .nav-actions .mod-switch,
@@ -482,6 +488,7 @@
       <button type="button" class="header-more-item" data-view="dashboard"><i class="fas fa-gauge"></i>Home</button>
       <button type="button" class="header-more-item" data-view="practice"><i class="fas fa-book-medical"></i>Practice</button>
       <button type="button" class="header-more-item" data-view="mock"><i class="fas fa-stopwatch"></i>Mock</button>
+      <button type="button" class="header-more-item" data-view="cards"><i class="fas fa-clone"></i>Cards</button>
       <button type="button" class="header-more-item" data-view="pyq"><i class="fas fa-clock-rotate-left"></i>PYQ</button>
       <button type="button" class="header-more-item" data-view="wrong"><i class="fas fa-circle-xmark"></i>Mistakes</button>
       <button type="button" class="header-more-item" data-view="bookmarks"><i class="fas fa-bookmark"></i>Bookmarks</button>
@@ -507,6 +514,7 @@
     <button type="button" class="app-tab-btn active" data-view="dashboard"><i class="fas fa-gauge"></i> Dashboard</button>
     <button type="button" class="app-tab-btn" data-view="practice"><i class="fas fa-book-medical"></i> Practice MCQs</button>
     <button type="button" class="app-tab-btn" data-view="mock"><i class="fas fa-stopwatch"></i> Mock Exams</button>
+    <button type="button" class="app-tab-btn" data-view="cards"><i class="fas fa-clone"></i> Study Cards</button>
     <button type="button" class="app-tab-btn" data-view="pyq"><i class="fas fa-clock-rotate-left"></i> PYQ Bank</button>
     <button type="button" class="app-tab-btn" data-view="wrong"><i class="fas fa-circle-xmark"></i> Wrong &amp; Skipped</button>
     <button type="button" class="app-tab-btn" data-view="bookmarks"><i class="fas fa-bookmark"></i> Bookmarks &amp; Notes</button>
@@ -592,7 +600,7 @@
         </div>
 
         <div class="grid-4" style="margin-bottom:18px">
-          <div class="kpi-box"><small>Exams Attempted</small><strong id="kpi-exams">0</strong></div>
+          <div class="kpi-box"><small>Exams Attempted (<span id="dash-course-lbl">NMCLE</span>)</small><strong id="kpi-exams">0</strong></div>
           <div class="kpi-box"><small>MCQs Attempted</small><strong id="kpi-mcqs">0</strong></div>
           <div class="kpi-box"><small>Overall Accuracy</small><strong id="kpi-acc">0%</strong></div>
           <div class="kpi-box"><small>Bookmarks / Wrong</small><strong id="kpi-bkw">0 / 0</strong></div>
@@ -604,6 +612,7 @@
             <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px">
               <button type="button" class="btn btn-primary" onclick="switchView('mock')"><i class="fas fa-stopwatch"></i> Start Mock Exam</button>
               <button type="button" class="btn btn-ghost" onclick="switchView('practice')"><i class="fas fa-book-medical"></i> Practice MCQs</button>
+              <button type="button" class="btn btn-ghost" onclick="switchView('cards')"><i class="fas fa-clone"></i> Study Cards</button>
               <button type="button" class="btn btn-ghost" onclick="switchView('wrong')"><i class="fas fa-rotate-right"></i> Revise Mistakes</button>
               <button type="button" class="btn btn-ghost" id="btn-force-sync"><i class="fas fa-cloud-arrow-down"></i> Sync DB</button>
             </div>
@@ -623,7 +632,7 @@
           </div>
 
           <div class="card">
-            <h3 class="card-title"><i class="fas fa-clock-rotate-left" style="color:var(--primary)"></i> Recent Attempts</h3>
+            <h3 class="card-title"><i class="fas fa-clock-rotate-left" style="color:var(--primary)"></i> Recent Attempts (<span id="dash-recent-course">NMCLE</span>)</h3>
             <div id="dash-recent"></div>
           </div>
         </div>
@@ -708,6 +717,28 @@
         </div>
       </section>
 
+      <!-- 3.5 STUDY CARDS (QUESTION + EXPLANATION WITHOUT ANSWER KEY) -->
+      <section class="view-panel" id="view-cards">
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px">
+            <div>
+              <h3 class="card-title" style="margin:0"><i class="fas fa-clone" style="color:var(--primary)"></i> Study Cards (Questions &amp; Explanations)</h3>
+              <p style="font-size:.8rem;color:var(--text-muted);margin-top:2px">Quick revision cards showing the question and clinical explanation without revealing the answer key.</p>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;width:100%;max-width:480px">
+              <select id="cards-subj" class="input" style="flex:1;min-width:140px"><option value="all">All Subjects</option></select>
+              <input type="text" id="cards-search" class="input" style="flex:1.4;min-width:160px" placeholder="Search question or explanation…">
+            </div>
+          </div>
+          <div id="cards-list" class="pyq-grid"></div>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-top:16px;gap:8px">
+            <button type="button" class="btn btn-ghost btn-sm" id="cards-prev">Prev Page</button>
+            <span id="cards-page-info" style="font-size:.82rem;font-weight:700;color:var(--text-muted);text-align:center">Page 1</span>
+            <button type="button" class="btn btn-ghost btn-sm" id="cards-next">Next Page</button>
+          </div>
+        </div>
+      </section>
+
       <!-- 4. PYQ BANK -->
       <section class="view-panel" id="view-pyq">
         <div class="card">
@@ -763,7 +794,7 @@
           <div class="kpi-box"><small>Correct Answers</small><strong id="an-correct" style="color:var(--success)">0</strong></div>
           <div class="kpi-box"><small>Incorrect Answers</small><strong id="an-wrong" style="color:var(--danger)">0</strong></div>
           <div class="kpi-box"><small>Unattempted</small><strong id="an-skip">0</strong></div>
-          <div class="kpi-box"><small>Avg Exam Score</small><strong id="an-avg">0%</strong></div>
+          <div class="kpi-box"><small>Avg Exam Score (<span id="an-course-lbl">NMCLE</span>)</small><strong id="an-avg">0%</strong></div>
         </div>
         <div class="card">
           <h3 class="card-title"><i class="fas fa-chart-bar" style="color:var(--primary)"></i> Subject-wise Accuracy</h3>
@@ -814,7 +845,7 @@
       <section class="view-panel" id="view-history">
         <div class="card">
           <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px">
-            <h3 class="card-title" style="margin:0"><i class="fas fa-file-lines" style="color:var(--primary)"></i> Examination History</h3>
+            <h3 class="card-title" style="margin:0"><i class="fas fa-file-lines" style="color:var(--primary)"></i> Examination History (<span id="hist-course-lbl">NMCLE</span>)</h3>
             <button type="button" class="btn btn-ghost btn-sm no-print" onclick="window.print()"><i class="fas fa-print"></i> Print Report</button>
           </div>
           <div class="table-wrap">
@@ -1061,6 +1092,7 @@
   let allSets = [];
   let flatQuestions = [];
   let activeSubject = 'All';
+  let lockPopupShownForUid = null; // Prevent rapid/repeated WhatsApp popups on expired/demo accounts
 
   let bookmarks = {};
   let personalNotes = {};
@@ -1070,6 +1102,7 @@
   let privacyAnon = false;
   let revTab = 'wrong';
   let pyqPage = 1;
+  let cardsPage = 1;
   let shownDailyDate = null;
 
   let quiz = null;
@@ -1085,6 +1118,7 @@
   const lsDel = k => { try { localStorage.removeItem(k); } catch {} };
 
   const modPath = () => DAILY_PATH[activeModule];
+  const courseExamResults = () => examResults.filter(r => String(r.module || 'nmcle').toLowerCase() === activeModule);
   const toast = (m, t = 'info') => {
     const el = $('toast');
     if (!el) return;
@@ -1280,6 +1314,8 @@
 
   function updateAccountCountdown() {
     if (!currentUser || !userAccess) return;
+    // Do not spam lock screen updates or modals if already locked
+    if ($('access-lock-view').style.display === 'block') return;
     const now = serverNow();
     const banner = $('access-banner');
     const pill = $('header-access-pill');
@@ -1301,7 +1337,7 @@
       }
       const rem = exp - now;
       if (rem <= 0) {
-        showLock('Subscription Expired', 'Your subscription has expired. Contact admin to renew.', userAccess);
+        showLock('Subscription Expired', 'Your subscription has expired. Contact admin to renew.', userAccess, false);
         return;
       }
       const urgent = rem <= 6 * 3600000;
@@ -1321,7 +1357,7 @@
     const demoEnd = Number(userAccess.demoExpiresAt || ((userAccess.registeredAt || now) + ONE_DAY_MS));
     const rem = demoEnd - now;
     if (rem <= 0) {
-      showLock('1-Day Free Demo Ended', 'Request admin approval for monthly or fixed-date access.', userAccess);
+      showLock('1-Day Free Demo Ended', 'Request admin approval for monthly or fixed-date access.', userAccess, false);
       return;
     }
     const urgent = rem <= 3 * 3600000;
@@ -1396,9 +1432,14 @@
   function syncCourseUI(course) {
     const mod = normalizeCourse(course) || 'nmcle';
     activeModule = mod;
+    const modLabel = mod === 'nursing' ? 'NURSING' : mod.toUpperCase();
     document.querySelectorAll('.mod-btn').forEach(b => b.classList.toggle('active', b.dataset.mod === mod));
     $('module-subtitle').textContent = MODULE_LABEL[mod] || MODULE_LABEL.nmcle;
-    $('mock-mod-lbl').textContent = mod === 'nursing' ? 'NURSING' : mod.toUpperCase();
+    $('mock-mod-lbl').textContent = modLabel;
+    if ($('dash-course-lbl')) $('dash-course-lbl').textContent = modLabel;
+    if ($('dash-recent-course')) $('dash-recent-course').textContent = modLabel;
+    if ($('an-course-lbl')) $('an-course-lbl').textContent = modLabel;
+    if ($('hist-course-lbl')) $('hist-course-lbl').textContent = modLabel;
     $('mock-neg').value = mod === 'pgcee' ? '0.25' : '0';
     const sel = $('menu-course-select');
     if (sel) sel.value = mod;
@@ -1419,6 +1460,9 @@
       if (options.reloadData) {
         checkSavedMock();
         await loadSyllabusWithCache(false);
+        renderDashboard();
+        renderAnalytics();
+        renderHistory();
         loadDaily();
       }
     }
@@ -1461,7 +1505,6 @@
       }
       b.classList.toggle('active', b.dataset.view === name);
     });
-    // Highlight More only for views not on the bottom bar
     const bottomViews = new Set(['dashboard','practice','mock','wrong']);
     const moreBtn = $('mbn-more-btn');
     if (moreBtn) moreBtn.classList.toggle('active', !bottomViews.has(name));
@@ -1477,6 +1520,7 @@
     } else {
       $('mock-rules-pop').classList.remove('show');
     }
+    if (name === 'cards') renderStudyCards();
     if (name === 'pyq') renderPYQ();
     if (name === 'wrong') renderRevision();
     if (name === 'bookmarks') renderBookmarks();
@@ -1499,7 +1543,6 @@
     const pill = $('header-access-pill');
     const line = $('more-access-line');
     if (line) line.textContent = pill ? ('Status: ' + pill.textContent) : 'CEE Medico Nepal';
-    // sync mobile module buttons
     document.querySelectorAll('#module-switch-mobile .mod-btn').forEach(b => {
       b.classList.toggle('active', b.dataset.mod === activeModule);
     });
@@ -1518,7 +1561,6 @@
   });
   document.querySelectorAll('#module-switch-mobile .mod-btn').forEach(btn => {
     btn.onclick = () => {
-      // trigger same as desktop module switch
       const desktop = document.querySelector(`.mod-switch#module-switch .mod-btn[data-mod="${btn.dataset.mod}"]`);
       if (desktop) desktop.click();
       document.querySelectorAll('#module-switch-mobile .mod-btn').forEach(b => b.classList.toggle('active', b.dataset.mod === btn.dataset.mod));
@@ -1551,7 +1593,6 @@
     return messages[code] || (err && err.message ? err.message : 'Google sign-in failed. Please try again.');
   }
 
-
   function storageAvailable(type) {
     try {
       const k = '__cee_st_test__';
@@ -1574,11 +1615,6 @@
       await auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL);
       const provider = new firebase.auth.GoogleAuthProvider();
       provider.setCustomParameters({ prompt: 'select_account' });
-      // signInWithRedirect stores its handshake in sessionStorage, which
-      // storage-partitioned browsers (Safari ITP, in-app webviews, strict
-      // third-party-cookie blocking) can clear → "auth/missing-initial-state".
-      // So try POPUP on every device first; only fall back to redirect when
-      // the popup itself is blocked/unsupported and storage is usable.
       try {
         await auth.signInWithPopup(provider);
       } catch (popupErr) {
@@ -1587,7 +1623,7 @@
             await auth.signInWithRedirect(new firebase.auth.GoogleAuthProvider());
             return;
           }
-          throw popupErr; // storage blocked → redirect would fail anyway
+          throw popupErr;
         }
         throw popupErr;
       }
@@ -1672,24 +1708,22 @@
     }
   };
 
-  async function checkAccess(user) {
+  async function checkAccess(user, opts) {
+    const options = Object.assign({ isLoginEvent: false }, opts || {});
     const now = serverNow();
     let access = null;
 
-    // Prefer cached access for immediate decisions; refresh from network after
     const cachedFirst = await cacheGet('access_' + user.uid);
     if (cachedFirst) access = cachedFirst;
 
     if (navigator.onLine) {
       try {
         const accessRef = db.ref(`users/${user.uid}/access`);
-        // Short timeout so a hung network never blocks returning users
         const snap = await Promise.race([
           accessRef.once('value'),
           new Promise((_, rej) => setTimeout(() => rej(new Error('access-timeout')), 3000))
         ]);
         access = snap.val();
-        // Accept legacy and premium plan status values consistently.
         if (access && hasPaidAccess(access) && access.status !== 'approved') {
           access = { ...access, status: 'approved' };
         }
@@ -1725,19 +1759,14 @@
             const created = await accessRef.transaction(current => current || demoRecord);
             access = created.snapshot.val();
           } catch (txErr) {
-            // Rules may only allow admin to write access — use local demo until admin approves
             console.warn('access write blocked by rules, using local demo', txErr);
             access = demoRecord;
             toast('Demo started locally. Ask admin to approve for full access.', 'info');
           }
-          if (!access) {
-            access = demoRecord;
-          }
+          if (!access) access = demoRecord;
         }
-        // Cache access for offline use
         await cacheSet('access_' + user.uid, access);
       } catch (e) {
-        // Fall through to offline cache
         access = await cacheGet('access_' + user.uid);
         if (!access) {
           const cachedUser = await cacheGet('user_' + user.uid);
@@ -1753,8 +1782,6 @@
         access = cachedUser && cachedUser.userAccess;
       }
       if (!access) {
-        // First-time offline sign-in impossible without prior online session;
-        // allow a temporary local demo so cached MCQs remain usable.
         access = {
           uid: user.uid,
           name: user.displayName || 'Student',
@@ -1771,12 +1798,12 @@
 
     userAccess = access;
     if (access.status === 'blocked') {
-      showLock('Account Blocked', 'Your account has been blocked by the administrator.', access);
+      showLock('Account Blocked', 'Your account has been blocked by the administrator.', access, options.isLoginEvent);
       return false;
     }
     if (hasPaidAccess(access)) {
       if (access.expiresAt && now > Number(access.expiresAt)) {
-        showLock('Subscription Expired', 'Your subscription has expired. Contact admin to renew.', access);
+        showLock('Subscription Expired', 'Your subscription has expired. Contact admin to renew.', access, options.isLoginEvent);
         return false;
       }
       updateAccountCountdown();
@@ -1787,11 +1814,11 @@
       updateAccountCountdown();
       return true;
     }
-    showLock('1-Day Free Demo Ended', 'Request admin approval for monthly or fixed-date access.', access);
+    showLock('1-Day Free Demo Ended', 'Request admin approval for monthly or fixed-date access.', access, options.isLoginEvent);
     return false;
   }
 
-  function showLock(t, d, acc) {
+  function showLock(t, d, acc, shouldPopup) {
     $('app-workspace').style.display = 'none';
     $('app-nav-strip').style.display = 'none';
     $('mobile-bottom-nav').classList.remove('show');
@@ -1804,17 +1831,23 @@
     $('lock-status').textContent = (acc.status || 'demo').toUpperCase();
     $('lock-expiry').textContent = (acc.expiresAt || acc.demoExpiresAt) ? new Date(acc.expiresAt || acc.demoExpiresAt).toLocaleString('en-GB', { timeZone: 'Asia/Kathmandu' }) + ' NST' : '—';
     $('access-lock-view').style.display = 'block';
-    openWhatsAppModal(t);
+
+    // Only show the WhatsApp popup once when the user logs in — never rapidly on timer ticks
+    const uid = (currentUser && currentUser.uid) || (acc && acc.uid) || null;
+    if (shouldPopup && uid && lockPopupShownForUid !== uid) {
+      lockPopupShownForUid = uid;
+      openWhatsAppModal(t);
+    }
   }
 
   $('btn-recheck-access').onclick = async () => {
-    if (currentUser && await checkAccess(currentUser)) {
+    if (currentUser && await checkAccess(currentUser, { isLoginEvent: false })) {
       await loadSyllabusWithCache(false);
       loadDaily();
     }
   };
   $('btn-lock-refresh').onclick = async () => {
-    if (currentUser && await checkAccess(currentUser)) {
+    if (currentUser && await checkAccess(currentUser, { isLoginEvent: false })) {
       $('access-lock-view').style.display = 'none';
       $('app-workspace').style.display = 'block';
       $('app-nav-strip').style.display = 'block';
@@ -1832,6 +1865,7 @@
     $('app-nav-strip').style.display = 'none';
     $('mobile-bottom-nav').classList.remove('show');
     $('access-lock-view').style.display = 'none';
+    $('wa-modal').classList.remove('open');
   }
 
   function showBootScreen() {
@@ -1875,18 +1909,14 @@
     lsSet('ceemed_last_name', user.displayName || 'Student');
   }
 
-  // Instant paint for returning users (before Firebase auth resolves)
   (function bootReturningSession() {
     const lastUid = lsGet('ceemed_last_uid');
     if (!lastUid) return;
     showBootScreen();
     applyHeaderUser({ displayName: lsGet('ceemed_last_name') || 'Student', email: '' });
-    // Hydrate UI from IndexedDB in parallel — often completes in <50ms
     loadUserSnapshotFromCache(lastUid).then(had => {
       if (!had || auth.currentUser) return;
-      // Optimistic shell only if Firebase has not already resolved signed-out
       if (lsGet('ceemed_last_uid') === lastUid && !auth.currentUser) {
-        // keep boot until auth settles; dashboard numbers ready if allowed later
         try { renderDashboard(); } catch (e) {}
       }
     }).catch(() => {});
@@ -1897,6 +1927,7 @@
     if (!user) {
       currentUser = null;
       userAccess = null;
+      lockPopupShownForUid = null;
       rememberSession(null);
       $('btn-google-signin').style.display = 'inline-flex';
       $('user-chip-wrap').style.display = 'none';
@@ -1908,28 +1939,21 @@
     rememberSession(user);
     applyHeaderUser(user);
 
-    // ── CRITICAL: hide gate/boot immediately for every successful login ──
     $('auth-gate-view').style.display = 'none';
     hideBootScreen();
-    openWorkspaceShell();          // open dashboard UI right away
-    updateAccountCountdown();      // safe even if userAccess is still null
+    openWorkspaceShell();
+    updateAccountCountdown();
 
-    // Load cached data in parallel so KPIs appear instantly
     loadUserSnapshotFromCache(user.uid).then(had => {
       if (had) renderDashboard();
     }).catch(() => {});
 
-    // Background: verify access + load real data
     try {
-      const ok = await checkAccess(user);
+      const ok = await checkAccess(user, { isLoginEvent: true });
       if (runId !== authStateVersion || (auth.currentUser && auth.currentUser.uid) !== user.uid) return;
 
-      if (!ok) {
-        // checkAccess already called showLock()
-        return;
-      }
+      if (!ok) return;
 
-      // Full data load (non-blocking for first paint)
       await loadUserRecords();
       if (runId !== authStateVersion || (auth.currentUser && auth.currentUser.uid) !== user.uid) return;
 
@@ -1938,19 +1962,15 @@
       loadDaily();
       flushSyncQueue().catch(() => {});
     } catch (err) {
-      // Keep the workspace open; just show a soft error
       toast('Online verify failed — using cached / demo access', 'info');
-      // Still try to load whatever is available
       loadSyllabusWithCache(false).catch(() => {});
       loadDaily().catch(() => {});
     }
   });
 
-  // Resolve redirect sign-in without treating it as a hard error when empty
   auth.getRedirectResult().then(result => {
     if (result && result.user) {
       toast('Signed in successfully', 'success');
-      // Force a quick re-render in case onAuthStateChanged already ran
       if (currentUser) {
         openWorkspaceShell();
         renderDashboard();
@@ -1959,15 +1979,10 @@
   }).catch(err => {
     if (err && err.code && err.code !== 'auth/redirect-cancelled-by-user') {
       toast(authErrorMessage(err), 'error');
-      if (err.code === 'auth/missing-initial-state') {
-        // Storage was wiped mid-redirect. Show the gate again so the student
-        // can retry (a fresh popup/redirect attempt regenerates the state).
-        showAuthGate();
-      }
+      if (err.code === 'auth/missing-initial-state') showAuthGate();
     }
   });
 
-    // If Firebase already restored session synchronously, skip gate flash
   try {
     if (auth.currentUser) {
       showBootScreen();
@@ -1978,7 +1993,6 @@
   /* ── USER SYNCED RECORDS ── */
   async function loadUserRecords() {
     const uid = currentUser.uid;
-    // Always hydrate from local cache first so UI is instant offline
     const hadCache = await loadUserSnapshotFromCache(uid);
     if (hadCache) renderDashboard();
 
@@ -2030,6 +2044,7 @@
     populateSubjectDropdowns();
     renderPracticeIndex();
     renderMockSelectors();
+    if ($('view-cards').classList.contains('active')) renderStudyCards();
   }
 
   async function loadSyllabusWithCache(force) {
@@ -2085,9 +2100,11 @@
   function populateSubjectDropdowns() {
     const subjs = [...new Set(allSets.map(s => s.subject))].sort();
     const opts = '<option value="All">All Subjects</option>' + subjs.map(s => `<option value="${esc(s)}">${esc(s)}</option>`).join('');
+    const optsLower = '<option value="all">All Subjects</option>' + subjs.map(s => `<option value="${esc(s)}">${esc(s)}</option>`).join('');
     $('prac-subj').innerHTML = opts;
-    $('pyq-subj').innerHTML = '<option value="all">All Subjects</option>' + subjs.map(s => `<option value="${esc(s)}">${esc(s)}</option>`).join('');
-    $('bk-subj').innerHTML = '<option value="all">All Subjects</option>' + subjs.map(s => `<option value="${esc(s)}">${esc(s)}</option>`).join('');
+    $('pyq-subj').innerHTML = optsLower;
+    $('cards-subj').innerHTML = optsLower;
+    $('bk-subj').innerHTML = optsLower;
   }
 
   /* ── PRACTICE & ORGANIZED TABLE OF CONTENTS ── */
@@ -2313,7 +2330,6 @@
 
   function launchQuiz(title, qs, mode, mins, pos, neg, daily) {
     if (daily && currentUser) {
-      // Hard block: one attempt per day — if result already exists, never relaunch
       const already = examResults.some(r => r.module === activeModule && r.title === `Daily PYQ ${daily}`);
       if (already) {
         toast('Daily attempt already used for ' + daily, 'info');
@@ -2323,10 +2339,8 @@
       if (saved) {
         try {
           const parsed = JSON.parse(saved);
-          // Only resume if not already submitted (no result yet)
           if (parsed && parsed.questions && parsed.questions.length) {
             quiz = parsed;
-            // Re-anchor timer from remaining seconds so resume is fair
             const rem = Math.max(0, Number(quiz.remainingSec) || 0);
             quiz.remainingSec = rem;
             quiz.endsAt = Date.now() + rem * 1000;
@@ -2369,7 +2383,6 @@
     }
     $('quiz-title').textContent = quiz.title;
     $('quiz-sub').textContent = `${quiz.mode.toUpperCase()} • +${quiz.pos} / -${quiz.neg}`;
-    // Absolute end time so background tabs / throttling don't skew the timer
     if (!quiz.endsAt) {
       quiz.endsAt = Date.now() + Math.max(0, quiz.remainingSec) * 1000;
     }
@@ -2392,7 +2405,6 @@
     };
     tick();
     timerInt = setInterval(tick, 1000);
-    // Pause-safe: re-sync when tab becomes visible again
     document.removeEventListener('visibilitychange', openQuizUI._vis);
     openQuizUI._vis = () => { if (document.visibilityState === 'visible' && quiz) tick(); };
     document.addEventListener('visibilitychange', openQuizUI._vis);
@@ -2521,7 +2533,7 @@
     document.body.classList.remove('quiz-focus');
     document.removeEventListener('visibilitychange', openQuizUI._vis || (()=>{}));
     if (mode === 'exam') saveQuizState();
-    quiz = null; // intentional exit — do not re-prompt in switchView
+    quiz = null;
     switchView(mode === 'exam' ? 'mock' : 'dashboard');
   };
 
@@ -2536,6 +2548,22 @@
   };
   $('btn-confirm-submit').onclick = () => { $('review-modal').classList.remove('open'); submitQuiz(false); };
 
+  function renderReviewItemHTML(item, idx) {
+    const isSkipped = item.a < 0 || !item.o || item.o[item.a] === undefined;
+    const isCorrect = !isSkipped && Number(item.a) === Number(item.c);
+    const cls = isSkipped ? 'is-skip' : isCorrect ? 'is-correct' : 'is-wrong';
+    const userAnsText = isSkipped
+      ? '<span style="color:var(--warning);font-weight:700">Skipped</span>'
+      : `<span class="${isCorrect ? 'review-ans-ok' : 'review-ans-bad'}">${LETTERS[item.a]}. ${esc(item.o[item.a])} ${isCorrect ? '✓' : '✗'}</span>`;
+    const correctText = `<span class="review-ans-ok">${LETTERS[item.c]}. ${esc((item.o && item.o[item.c]) || '')}</span>`;
+    return `
+      <div class="review-item ${cls}">
+        <strong>${idx + 1}. ${esc(item.q)}</strong><br>
+        <small>Your Answer: ${userAnsText} &nbsp;|&nbsp; Correct Answer: ${correctText}</small>
+        ${item.e ? `<br><small style="color:var(--text-secondary);display:block;margin-top:4px"><strong>Explanation:</strong> ${esc(item.e)}</small>` : ''}
+      </div>`;
+  }
+
   async function submitQuiz(isAuto) {
     if (isSubmitting || !quiz) return;
     isSubmitting = true;
@@ -2548,7 +2576,6 @@
     }
     checkSavedMock();
 
-    // Daily quizzes: always treat as single-attempt for leaderboard (no double-count)
     const isDaily = !!quiz.daily;
     const retake = isDaily && examResults.some(r => r.module === quiz.module && r.title === quiz.title);
     const reviewItems = quiz.questions.map((q, i) => ({
@@ -2612,7 +2639,6 @@
           })
         ]);
       } else if (currentUser) {
-        // Offline: queue each write for later sync
         await enqueueSync({ type: 'set', path: `users/${currentUser.uid}/examResults/${localId}`, data: result });
         await enqueueSync({ type: 'set', path: `users/${currentUser.uid}/reviews/${localId}`, data: reviewItems });
         for (const [p, v] of Object.entries(revUpdates)) {
@@ -2646,12 +2672,7 @@
     renderPracticeIndex();
 
     $('result-summary').innerHTML = `${isAuto ? '<strong>Time expired — auto-submitted!</strong><br>' : ''}Marks: <strong>${marks}/${maxMarks}</strong> • Correct: <strong style="color:var(--success)">${correct}</strong> • Wrong: <strong style="color:var(--danger)">${wrong}</strong> • Skipped: <strong>${skipped}</strong> • Accuracy: <strong>${acc}%</strong>`;
-    $('result-review-list').innerHTML = reviewItems.map((item, i) => `
-      <div style="padding:10px;border-bottom:1px solid var(--border-subtle);font-size:.85rem">
-        <strong>${i + 1}. ${esc(item.q)}</strong><br>
-        <small>Your Answer: ${item.a >= 0 && item.o[item.a] !== undefined ? `${LETTERS[item.a]}. ${esc(item.o[item.a])}` : 'Skipped'} | Correct: <strong>${LETTERS[item.c]}. ${esc(item.o[item.c] || '')}</strong></small>
-        ${item.e ? `<br><small style="color:var(--primary)">${esc(item.e)}</small>` : ''}
-      </div>`).join('');
+    $('result-review-list').innerHTML = reviewItems.map((item, i) => renderReviewItemHTML(item, i)).join('');
 
     document.querySelectorAll('.view-panel').forEach(p => p.classList.remove('active'));
     $('view-result').classList.add('active');
@@ -2671,7 +2692,6 @@
     const cfgDefault = { count: 50, minutes: 60, pos: 1, neg: 0 };
     const dailyCacheKey = `daily_${mod}_${date}`;
 
-    // 0. Instant offline: use IndexedDB / memory cache first
     try {
       const cachedDaily = await cacheGet(dailyCacheKey);
       if (cachedDaily && Array.isArray(cachedDaily.questions) && cachedDaily.questions.length) {
@@ -2681,7 +2701,6 @@
       }
     } catch (e) {}
 
-    // 1. Try reading the shared daily quiz from Firebase
     let old = null;
     try {
       old = (await db.ref(`dailyQuizzes/${mod}/${date}`).once('value')).val();
@@ -2691,11 +2710,8 @@
         await cacheSet(dailyCacheKey, old);
         return old;
       }
-    } catch (e) {
-      // Permission denied or offline — will fall back to deterministic local generation below
-    }
+    } catch (e) {}
 
-    // 2. Load config & history safely
     let cfg = cfgDefault;
     let used = {};
     try {
@@ -2703,7 +2719,6 @@
       used = (await dbGet(`dailyHistory/${mod}`)) || {};
     } catch (e) {}
 
-    // 3. Build pool from Firebase or cached flatQuestions
     const bySub = {};
     const seen = new Set();
     const pool = [];
@@ -2754,7 +2769,6 @@
 
     const targetCount = Math.min(cfg.count, pool.length);
 
-    // Deterministic sort using date + id so every student gets the exact same daily quiz
     pool
       .sort((a, b) => (used[a.id] || '').localeCompare(used[b.id] || '') || seed(date + a.id) - seed(date + b.id))
       .forEach(q => { (bySub[q.subject] = bySub[q.subject] || []).push(q); });
@@ -2783,9 +2797,6 @@
     window._localDailyCache = window._localDailyCache || {};
     window._localDailyCache[`${mod}_${date}`] = localQuiz;
     await cacheSet(`daily_${mod}_${date}`, localQuiz);
-
-    // Students must never publish or mutate shared daily content.
-    // If admin has not published today's quiz, use this deterministic local copy.
     return localQuiz;
   }
 
@@ -2805,7 +2816,6 @@
       const mine = examResults.filter(r => r.module === mod && r.title === `Daily PYQ ${today}`);
       const best = mine.length ? Math.max(...mine.map(r => Number(r.marks) || 0)) : null;
       const alreadyDoneToday = mine.length > 0;
-      // Only past dates (never future) for the archive dropdown
       const pastDates = dates.filter(d => d && d < today).sort().reverse();
 
       card.innerHTML = `
@@ -2857,23 +2867,16 @@
   async function startDaily(date) {
     const mod = activeModule;
     const today = nptDate();
-    // Never allow future dates
     if (!date || date > today) {
       toast('Future daily quizzes are locked until their date (NST).', 'error');
       return;
     }
-    // One attempt per user per calendar day (NST)
     const already = examResults.some(r => r.module === mod && r.title === `Daily PYQ ${date}`);
     if (already) {
       toast('You already used your 1 attempt for this daily quiz.', 'info');
       const idx = examResults.findIndex(r => r.module === mod && r.title === `Daily PYQ ${date}`);
       if (idx >= 0) openAttemptReview(idx);
       return;
-    }
-    // Also block if a saved in-progress daily for this date exists and user somehow retries after submit edge-case
-    if (currentUser) {
-      const savedKey = `ceemed_daily_${currentUser.uid}_${mod}_${date}`;
-      // If previously submitted, examResults already covers it; saved state is for resume only before submit
     }
     let d = null;
     try {
@@ -2882,7 +2885,6 @@
     if (!d && window._localDailyCache) {
       d = window._localDailyCache[`${mod}_${date}`];
     }
-    // For past dates without published set, try IndexedDB cache
     if ((!d || !Array.isArray(d.questions) || !d.questions.length) && date === today) {
       try {
         const cached = await cacheGet(`daily_${mod}_${date}`);
@@ -2897,40 +2899,49 @@
     launchQuiz(`Daily PYQ ${date}`, d.questions, 'exam', cfg.minutes, cfg.pos, cfg.neg, date);
   }
 
-  /* ── DASHBOARD, ANALYTICS, PYQ, NOTEBOOK, BOOKMARKS, LEADERBOARD, SCHEDULE, HISTORY ── */
+  /* ── DASHBOARD, ANALYTICS (COURSE-SPECIFIC ONLY) ── */
   function renderDashboard() {
-    const totalExams = examResults.length;
-    const totalMcqs = examResults.reduce((s, r) => s + (r.total || 0), 0);
-    const totalC = examResults.reduce((s, r) => s + (r.correct || 0), 0);
+    const modResults = courseExamResults();
+    const totalExams = modResults.length;
+    const totalMcqs = modResults.reduce((s, r) => s + (r.total || 0), 0);
+    const totalC = modResults.reduce((s, r) => s + (r.correct || 0), 0);
+    const modLabel = activeModule === 'nursing' ? 'NURSING' : activeModule.toUpperCase();
+    if ($('dash-course-lbl')) $('dash-course-lbl').textContent = modLabel;
+    if ($('dash-recent-course')) $('dash-recent-course').textContent = modLabel;
     $('kpi-exams').textContent = totalExams;
     $('kpi-mcqs').textContent = totalMcqs;
     $('kpi-acc').textContent = totalMcqs ? Math.round((totalC / totalMcqs) * 100) + '%' : '0%';
     $('kpi-bkw').textContent = `${Object.keys(bookmarks).length} / ${Object.keys(revisionQuestions.wrong).length}`;
-    $('dash-recent').innerHTML = examResults.slice(0, 5).map(r => `
+    $('dash-recent').innerHTML = modResults.slice(0, 5).map(r => `
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--border-subtle);font-size:.84rem">
         <span><strong>${esc(r.title)}</strong><br><small style="color:var(--text-muted)">${new Date(r.submittedAt).toLocaleDateString('en-GB')}</small></span>
         <span class="badge b-blue">${r.marks}/${r.maxMarks} (${r.accuracy}%)</span>
-      </div>`).join('') || '<p style="color:var(--text-muted);font-size:.85rem">No exam attempts yet.</p>';
+      </div>`).join('') || `<p style="color:var(--text-muted);font-size:.85rem">No ${modLabel} exam attempts yet.</p>`;
   }
 
   function renderAnalytics() {
-    const c = examResults.reduce((s, r) => s + (r.correct || 0), 0);
-    const w = examResults.reduce((s, r) => s + (r.wrong || 0), 0);
-    const sk = examResults.reduce((s, r) => s + (r.skipped || 0), 0);
-    const avg = examResults.length ? Math.round(examResults.reduce((s, r) => s + (r.accuracy || 0), 0) / examResults.length) : 0;
+    const modResults = courseExamResults();
+    const modLabel = activeModule === 'nursing' ? 'NURSING' : activeModule.toUpperCase();
+    if ($('an-course-lbl')) $('an-course-lbl').textContent = modLabel;
+
+    const c = modResults.reduce((s, r) => s + (r.correct || 0), 0);
+    const w = modResults.reduce((s, r) => s + (r.wrong || 0), 0);
+    const sk = modResults.reduce((s, r) => s + (r.skipped || 0), 0);
+    const avg = modResults.length ? Math.round(modResults.reduce((s, r) => s + (r.accuracy || 0), 0) / modResults.length) : 0;
     $('an-correct').textContent = c; $('an-wrong').textContent = w; $('an-skip').textContent = sk; $('an-avg').textContent = avg + '%';
 
     const bySubj = {};
-    examResults.forEach(r => Object.entries(r.subjStats || {}).forEach(([s, v]) => {
+    modResults.forEach(r => Object.entries(r.subjStats || {}).forEach(([s, v]) => {
       if (!bySubj[s]) bySubj[s] = { c: 0, t: 0 };
       bySubj[s].c += v.c || 0; bySubj[s].t += (v.c || 0) + (v.w || 0) + (v.s || 0);
     }));
     $('an-subject-bars').innerHTML = Object.entries(bySubj).map(([s, v]) => {
       const p = v.t ? Math.round((v.c / v.t) * 100) : 0;
-      return `<div class="bar-row"><div class="bar-meta"><span>${esc(s)}</span><span>${p}% (${v.c}/${v.t})</span></div><div class="bar-track"><div class="bar-fill" style="width:${p}%"></div></div></div>`;
-    }).join('') || '<p style="color:var(--text-muted)">Complete a mock exam to see subject-wise analytics.</p>';
+      const barColor = p >= 70 ? 'var(--success)' : p < 40 ? 'var(--danger)' : 'var(--primary)';
+      return `<div class="bar-row"><div class="bar-meta"><span>${esc(s)}</span><span>${p}% (${v.c}/${v.t})</span></div><div class="bar-track"><div class="bar-fill" style="width:${p}%;background:${barColor}"></div></div></div>`;
+    }).join('') || `<p style="color:var(--text-muted)">Complete a ${modLabel} mock exam to see subject-wise analytics.</p>`;
 
-    const since = days => examResults.filter(r => r.submittedAt > serverNow() - days * ONE_DAY_MS);
+    const since = days => modResults.filter(r => r.submittedAt > serverNow() - days * ONE_DAY_MS);
     const sum = (arr, key) => arr.reduce((t, r) => t + (Number(r[key]) || 0), 0);
     const summaryLine = (label, arr) => {
       const mcqs = sum(arr, 'total');
@@ -2938,24 +2949,52 @@
       const pct = mcqs ? Math.round((corr / mcqs) * 100) : 0;
       return `<p style="padding:8px 0;border-bottom:1px solid var(--border-subtle);font-size:.86rem">${label}: <strong>${arr.length}</strong> attempts, <strong>${mcqs}</strong> MCQs, <strong>${pct}%</strong> correct</p>`;
     };
-    const totalMcqs = sum(examResults, 'total');
-    const avgSec = totalMcqs ? Math.round(sum(examResults, 'durationSec') / totalMcqs) : 0;
+    const totalMcqs = sum(modResults, 'total');
+    const avgSec = totalMcqs ? Math.round(sum(modResults, 'durationSec') / totalMcqs) : 0;
 
     $('an-extended-card').innerHTML = `
-      <h3 class="card-title"><i class="fas fa-wave-square" style="color:var(--primary)"></i> Pace &amp; Score Trend</h3>
+      <h3 class="card-title"><i class="fas fa-wave-square" style="color:var(--primary)"></i> Pace &amp; Score Trend (${modLabel})</h3>
       ${summaryLine('Last 7 days', since(7))}
       ${summaryLine('Last 30 days', since(30))}
       <p style="padding:8px 0;border-bottom:1px solid var(--border-subtle);font-size:.86rem">Average time per question: <strong>${avgSec}s</strong></p>
       <h4 style="font-size:.9rem;font-weight:800;margin:14px 0 8px">Last 10 Scores</h4>
-      ${examResults.slice(0, 10).reverse().map(r => `
-        <div class="bar-row"><div class="bar-meta"><span>${esc(r.title)}</span><span>${r.accuracy}%</span></div><div class="bar-track"><div class="bar-fill" style="width:${r.accuracy}%"></div></div></div>
-      `).join('') || '<p style="color:var(--text-muted)">No score history yet.</p>'}`;
+      ${modResults.slice(0, 10).reverse().map(r => {
+        const barColor = r.accuracy >= 70 ? 'var(--success)' : r.accuracy < 40 ? 'var(--danger)' : 'var(--primary)';
+        return `<div class="bar-row"><div class="bar-meta"><span>${esc(r.title)}</span><span>${r.accuracy}%</span></div><div class="bar-track"><div class="bar-fill" style="width:${r.accuracy}%;background:${barColor}"></div></div></div>`;
+      }).join('') || `<p style="color:var(--text-muted)">No ${modLabel} score history yet.</p>`}`;
   }
 
+  /* ── STUDY CARDS (QUESTIONS + EXPLANATION WITHOUT ANSWER KEY) ── */
+  function renderStudyCards() {
+    const sj = $('cards-subj').value;
+    const q = ($('cards-search').value || '').toLowerCase();
+    const list = flatQuestions.filter(x => {
+      const subjMatch = sj === 'all' || x.subject === sj;
+      const textMatch = !q || String(x.question || '').toLowerCase().includes(q) || String(x.explanation || '').toLowerCase().includes(q);
+      return subjMatch && textMatch;
+    });
+    const per = 12, pages = Math.max(1, Math.ceil(list.length / per));
+    cardsPage = Math.min(cardsPage, pages);
+    const slice = list.slice((cardsPage - 1) * per, cardsPage * per);
+    $('cards-page-info').textContent = `Page ${cardsPage} / ${pages} (${list.length} Cards)`;
+    $('cards-list').innerHTML = slice.map(x => `<article class="pyq-card">
+      <div class="pyq-card-badges">
+        <span class="badge b-blue">${esc(x.subject)}</span>
+        ${x.year ? `<span class="badge b-amber">${esc(x.year)}</span>` : ''}
+        <span class="badge b-purple">Study Card</span>
+      </div>
+      <div class="pyq-card-q">${esc(x.question)}</div>
+      <div class="pyq-card-exp"><strong>Explanation:</strong> ${x.explanation ? esc(x.explanation) : '<em style="color:var(--text-muted)">No explanation provided for this question.</em>'}</div>
+    </article>`).join('') || '<p style="color:var(--text-muted)">No study cards match your current filter.</p>';
+  }
+  ['cards-subj', 'cards-search'].forEach(id => { $(id).oninput = () => { cardsPage = 1; renderStudyCards(); }; });
+  $('cards-prev').onclick = () => { if (cardsPage > 1) { cardsPage--; renderStudyCards(); } };
+  $('cards-next').onclick = () => { cardsPage++; renderStudyCards(); };
+
+  /* ── PYQ BANK ── */
   function renderPYQ() {
     const sj = $('pyq-subj').value, q = ($('pyq-search').value || '').toLowerCase();
     const list = flatQuestions.filter(x => {
-      // Exclude the specific broken Dermatology 'Kerion' PYQ entry
       if (String(x.question || '').toLowerCase().includes("what identifies 'kerion'")) return false;
       const subjMatch = sj === 'all' || x.subject === sj;
       const textMatch = !q || String(x.question || '').toLowerCase().includes(q) || String(x.explanation || '').toLowerCase().includes(q);
@@ -3116,15 +3155,23 @@
   }
 
   function renderHistory() {
-    $('hist-tbody').innerHTML = examResults.map((r, i) => `<tr>
+    const modResults = courseExamResults();
+    const modLabel = activeModule === 'nursing' ? 'NURSING' : activeModule.toUpperCase();
+    if ($('hist-course-lbl')) $('hist-course-lbl').textContent = modLabel;
+    $('hist-tbody').innerHTML = modResults.map(r => `<tr>
       <td>${r.submittedAt ? new Date(r.submittedAt).toLocaleString('en-GB', { timeZone: 'Asia/Kathmandu' }) : '—'}</td>
       <td><strong>${esc(r.title)}</strong></td>
       <td>${r.marks}/${r.maxMarks}</td>
-      <td>${r.correct} / ${r.wrong} / ${r.skipped}</td>
+      <td><span style="color:var(--success);font-weight:700">${r.correct}</span> / <span style="color:var(--danger);font-weight:700">${r.wrong}</span> / ${r.skipped}</td>
       <td><span class="badge b-blue">${r.accuracy}%</span></td>
-      <td><button type="button" class="btn btn-ghost btn-sm" onclick="openAttemptReview(${i})">Review</button></td>
-    </tr>`).join('') || '<tr><td colspan="6" style="text-align:center;color:var(--text-muted)">No examination history yet.</td></tr>';
+      <td><button type="button" class="btn btn-ghost btn-sm" onclick="openAttemptReviewById('${esc(r.id)}')">Review</button></td>
+    </tr>`).join('') || `<tr><td colspan="6" style="text-align:center;color:var(--text-muted)">No ${modLabel} examination history yet.</td></tr>`;
   }
+
+  window.openAttemptReviewById = async id => {
+    const idx = examResults.findIndex(x => String(x.id) === String(id));
+    if (idx >= 0) openAttemptReview(idx);
+  };
 
   window.openAttemptReview = async index => {
     const r = examResults[index];
@@ -3142,14 +3189,8 @@
         <button type="button" class="btn btn-ghost btn-sm" onclick="window.print()"><i class="fas fa-print"></i> Print</button>
       </div>
       <h2 style="margin-bottom:6px">${esc(r.title)} — ${r.marks}/${r.maxMarks}</h2>
-      <p style="color:var(--text-muted);margin-bottom:16px">Best score across ${sameScores.length} attempt${sameScores.length > 1 ? 's' : ''}: <strong>${bestScore}</strong> • Accuracy: <strong>${r.accuracy}%</strong></p>
-      ${items.map((item, n) => `
-        <div style="padding:12px 0;border-bottom:1px solid var(--border-subtle);font-size:.88rem">
-          <strong>${n + 1}. ${esc(item.q)}</strong><br>
-          <small>Your answer: ${item.a >= 0 && item.o && item.o[item.a] !== undefined ? `${LETTERS[item.a]}. ${esc(item.o[item.a])}` : 'None'}</small><br>
-          <small style="color:var(--success)"><strong>Correct: ${LETTERS[item.c]}. ${esc((item.o && item.o[item.c]) || '')}</strong></small>
-          ${item.e ? `<br><small style="color:var(--primary)">${esc(item.e)}</small>` : ''}
-        </div>`).join('')}`;
+      <p style="color:var(--text-muted);margin-bottom:16px">Best score across ${sameScores.length} attempt${sameScores.length > 1 ? 's' : ''}: <strong>${bestScore}</strong> • Correct: <strong style="color:var(--success)">${r.correct}</strong> • Wrong: <strong style="color:var(--danger)">${r.wrong}</strong> • Skipped: <strong>${r.skipped}</strong> • Accuracy: <strong>${r.accuracy}%</strong></p>
+      ${items.map((item, n) => renderReviewItemHTML(item, n)).join('')}`;
     $('attempt-review-drawer').classList.add('open');
   };
 
@@ -3197,7 +3238,6 @@
     deferredInstallPrompt = e;
     const btn = $('btn-install-app');
     if (btn) btn.style.display = 'inline-flex';
-    // Auto-prompt install once per session after user is signed in (bottom shortcut)
     if (currentUser && !installHintShown && !lsGet('ceemed_install_dismissed')) {
       installHintShown = true;
       setTimeout(() => {
