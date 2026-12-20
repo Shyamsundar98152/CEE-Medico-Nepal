@@ -151,6 +151,7 @@
       <button type="button" class="nav-tab" data-panel="panel-sets"><i class="fas fa-layer-group"></i> MCQ Sets</button>
       <button type="button" class="nav-tab" data-panel="panel-add"><i class="fas fa-plus-circle"></i> Add / Edit MCQ</button>
       <button type="button" class="nav-tab" data-panel="panel-bulk"><i class="fas fa-file-import"></i> Bulk Import</button>
+      <button type="button" class="nav-tab" data-panel="panel-study"><i class="fas fa-book-medical"></i> Study Cards</button>
       <button type="button" class="nav-tab" data-panel="panel-daily"><i class="fas fa-sun"></i> Daily PYQ</button>
       <button type="button" class="nav-tab" data-panel="panel-leaderboard"><i class="fas fa-trophy"></i> Leaderboard</button>
       <button type="button" class="nav-tab" data-panel="panel-schedule"><i class="fas fa-calendar-plus"></i> Scheduler</button>
@@ -254,6 +255,32 @@
         <div class="form-group"><label for="bulk-set-select">Target Set</label><select id="bulk-set-select" class="input" style="max-width:360px"></select></div>
         <div class="form-group"><textarea id="bulk-json" rows="9" class="input" placeholder='Paste JSON array here…'></textarea></div>
         <button type="button" class="btn btn-success" id="btn-bulk-import"><i class="fas fa-upload"></i> Import Questions</button>
+      </div>
+    </div>
+
+    <!-- STUDY NOTES & FLASHCARDS JSON IMPORT -->
+    <div class="nav-panel" id="panel-study">
+      <div class="card">
+        <div class="toolbar-head">
+          <h3><i class="fas fa-book-medical"></i> Study Cards &amp; Notes — JSON Upload</h3>
+          <button type="button" class="btn btn-light btn-sm" id="btn-download-study-guide"><i class="fas fa-download"></i> Download JSON Guide</button>
+        </div>
+        <p style="font-size:.84rem;color:var(--muted);margin-bottom:14px">Upload a JSON file containing one topic object or an array of topic objects. Data is saved under <code>study_notes/{subject}/{chapter}/{topicId}</code>. Existing topic IDs will be updated; new IDs will be created.</p>
+        <div class="grid-3">
+          <div class="form-group"><label for="study-subject">Default Subject (optional)</label><input id="study-subject" class="input" placeholder="Anatomy"></div>
+          <div class="form-group"><label for="study-chapter">Default Chapter (optional)</label><input id="study-chapter" class="input" placeholder="General Anatomy"></div>
+          <div class="form-group"><label for="study-file">Choose JSON file</label><input id="study-file" class="input" type="file" accept=".json,application/json"></div>
+        </div>
+        <div class="form-group"><label for="study-json">Or paste JSON here</label><textarea id="study-json" class="input" rows="12" placeholder='Paste topic JSON or an array of topic objects…'></textarea></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button type="button" class="btn btn-success" id="btn-upload-study"><i class="fas fa-cloud-upload-alt"></i> Validate &amp; Upload</button>
+          <button type="button" class="btn btn-light" id="btn-clear-study">Clear</button>
+        </div>
+        <p id="study-upload-status" role="status" style="font-size:.84rem;color:var(--muted);margin-top:12px"></p>
+      </div>
+      <div class="card">
+        <h3 style="margin-bottom:8px"><i class="fas fa-code"></i> Supported JSON fields</h3>
+        <p style="font-size:.84rem;color:var(--muted)">Required per topic: <code>subject</code>, <code>chapter</code>, <code>title</code>. Optional: <code>topicId</code>, <code>learningObjectives</code>, <code>quickRevision</code>, <code>noteSections</code>, <code>memoryCards</code>, <code>clinicalPearls</code>, <code>selfTest</code>, <code>studyTools</code>, <code>media</code>, <code>metadata</code>. The uploader preserves these fields.</p>
       </div>
     </div>
 
@@ -960,6 +987,116 @@
     db.ref(`${dbPath()}/${setKey}/questions`).update(updates)
       .then(() => { $('bulk-json').value = ''; toast(`Imported ${Object.keys(updates).length} validated MCQs`); loadSets(); })
       .catch(err => toast('Import error: ' + err.message));
+  });
+
+  /* ── STUDY NOTES / FLASHCARDS JSON IMPORT ── */
+  const slugStudy = value => String(value || '').trim().toLowerCase()
+    .normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+
+  const STUDY_JSON_GUIDE = {
+    "_guide": {
+      "title": "CEE Medico Nepal — Study Notes & Flashcards JSON Guide",
+      "databasePath": "study_notes/{subject}/{chapter}/{topicId}",
+      "upload": "Upload one topic object or an array of topic objects in Admin > Study Cards.",
+      "requiredFields": ["subject", "chapter", "title"],
+      "optionalFields": ["topicId", "learningObjectives", "quickRevision", "noteSections", "memoryCards", "clinicalPearls", "selfTest", "studyTools", "media", "metadata"],
+      "fieldTypes": {
+        "learningObjectives": "array of strings",
+        "quickRevision": "array of strings (or a string)",
+        "noteSections": "array of objects, e.g. {heading, content, points}",
+        "memoryCards": "array of objects, e.g. {front, back, explanation}",
+        "clinicalPearls": "array of strings",
+        "selfTest": "array of objects; keep question/options/correct/explanation if MCQ style",
+        "studyTools": "object or array for diagrams, mnemonics, flowcharts, etc.",
+        "media": "object or array of media metadata/URLs",
+        "metadata": "object for source, difficulty, tags, updatedAt, etc."
+      },
+      "notes": [
+        "Use a unique topicId within each chapter. If omitted, the uploader generates one from the title.",
+        "Subject and chapter are converted to lowercase underscore database keys.",
+        "Existing topic IDs are overwritten by the uploaded topic object.",
+        "Do not include private student data or secrets in study content."
+      ]
+    },
+    "subject": "Anatomy",
+    "chapter": "General Anatomy",
+    "topicId": "bone_classification",
+    "title": "Classification of Bones",
+    "learningObjectives": ["Classify bones by shape", "Give examples of each type"],
+    "quickRevision": ["Long bones act as levers", "Flat bones protect underlying organs"],
+    "noteSections": [
+      {"heading": "Long bones", "content": "Long bones have a shaft (diaphysis) and two ends (epiphyses).", "points": ["Femur", "Humerus", "Tibia"]},
+      {"heading": "Short bones", "content": "Short bones are approximately cube-shaped.", "points": ["Carpal bones", "Tarsal bones"]}
+    ],
+    "memoryCards": [
+      {"front": "Give two examples of long bones.", "back": "Femur and humerus.", "explanation": "They have a shaft and two ends."}
+    ],
+    "clinicalPearls": ["Fractures of long bones may be complicated by injury to nearby vessels or nerves."],
+    "selfTest": [
+      {"question": "Which is a long bone?", "options": ["Femur", "Scaphoid", "Patella", "Sternum"], "correct": 0, "explanation": "Femur is a typical long bone."}
+    ],
+    "studyTools": {"mnemonic": "Long bones: femur, humerus, tibia, fibula"},
+    "media": [],
+    "metadata": {"source": "Add a verified source", "difficulty": "basic", "tags": ["anatomy", "bones"]}
+  };
+
+  $('btn-download-study-guide').addEventListener('click', () => {
+    const blob = new Blob([JSON.stringify(STUDY_JSON_GUIDE, null, 2)], { type: 'application/json;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'cee-medico-study-cards-json-guide.json';
+    document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+  });
+
+  $('study-file').addEventListener('change', async event => {
+    const file = event.target.files && event.target.files[0];
+    if (!file) return;
+    try { $('study-json').value = await file.text(); $('study-upload-status').textContent = `Loaded ${file.name}. Review the JSON, then click Validate & Upload.`; }
+    catch (err) { toast('Could not read file: ' + err.message); }
+  });
+
+  $('btn-clear-study').addEventListener('click', () => {
+    $('study-json').value = ''; $('study-file').value = '';
+    $('study-subject').value = ''; $('study-chapter').value = '';
+    $('study-upload-status').textContent = '';
+  });
+
+  $('btn-upload-study').addEventListener('click', async () => {
+    if (!isAuthorizedAdmin(auth.currentUser)) return toast('Admin authentication required');
+    let parsed;
+    try { parsed = JSON.parse($('study-json').value); }
+    catch (err) { return toast('Invalid JSON: ' + err.message); }
+    const topics = Array.isArray(parsed) ? parsed : [parsed];
+    if (!topics.length) return toast('JSON array is empty');
+    const updates = {};
+    const errors = [];
+    topics.forEach((topic, index) => {
+      if (!topic || typeof topic !== 'object' || Array.isArray(topic)) { errors.push(`Item ${index + 1}: expected an object`); return; }
+      const subject = String(topic.subject || $('study-subject').value || '').trim();
+      const chapter = String(topic.chapter || $('study-chapter').value || '').trim();
+      const title = String(topic.title || topic.topic || '').trim();
+      if (!subject || !chapter || !title) { errors.push(`Item ${index + 1}: subject, chapter and title are required`); return; }
+      const subjectKey = slugStudy(subject), chapterKey = slugStudy(chapter);
+      const topicKey = slugStudy(topic.topicId || title);
+      if (!subjectKey || !chapterKey || !topicKey) { errors.push(`Item ${index + 1}: could not create a valid database key`); return; }
+      const clean = { ...topic, subject, chapter, title, topicId: topicKey, updatedAt: firebase.database.ServerValue.TIMESTAMP };
+      delete clean.topic;
+      updates[`${subjectKey}/${chapterKey}/${topicKey}`] = clean;
+    });
+    if (errors.length) return toast('Validation failed: ' + errors[0] + (errors.length > 1 ? ` (+${errors.length - 1} more)` : ''));
+    if (!Object.keys(updates).length) return toast('No valid topic records found');
+    $('btn-upload-study').disabled = true;
+    $('study-upload-status').textContent = `Uploading ${Object.keys(updates).length} topic(s)…`;
+    try {
+      await db.ref('study_notes').update(updates);
+      $('study-upload-status').textContent = `Success: uploaded/updated ${Object.keys(updates).length} topic(s) in study_notes.`;
+      toast(`Uploaded ${Object.keys(updates).length} study topic(s)`);
+    } catch (err) {
+      $('study-upload-status').textContent = 'Upload failed: ' + err.message;
+      toast('Study upload error: ' + err.message);
+    } finally { $('btn-upload-study').disabled = false; }
   });
 
   /* ── HELPERS FOR DAILY PYQ ── */
