@@ -2366,7 +2366,7 @@
     } catch { lsDel(MOCK_STORE_KEY()); }
   };
 
-  function launchQuiz(title, qs, mode, mins, pos, neg, daily) {
+  function launchQuiz(title, qs, mode, mins, pos, neg, daily, scheduleId) {
     if (daily && currentUser) {
       const already = examResults.some(r => r.module === activeModule && r.title === `Daily PYQ ${daily}`);
       if (already) {
@@ -2392,7 +2392,7 @@
     }
     const totalSec = Math.max(1, Math.floor(Number(mins) || 1) * 60);
     quiz = {
-      daily: daily || null,
+      daily: daily || null, scheduleId: scheduleId || null,
       title, module: activeModule, mode, pos, neg,
       questions: qs, answers: new Array(qs.length).fill(null),
       visited: new Array(qs.length).fill(false),
@@ -2652,7 +2652,7 @@
     const durationSec = Math.max(1, quiz.totalTimeSec - Math.max(0, quiz.remainingSec));
 
     const result = {
-      title: quiz.title, module: quiz.module, marks, maxMarks, correct, wrong, skipped,
+      title: quiz.title, module: quiz.module, scheduleId: quiz.scheduleId || null, marks, maxMarks, correct, wrong, skipped,
       total: quiz.questions.length, accuracy: acc, durationSec, subjStats, submittedAt: serverNow()
     };
 
@@ -3170,14 +3170,50 @@
   }
   $('lb-period').onchange = $('lb-module').onchange = loadLeaderboard;
 
+  const scheduleNstText = ms => new Date(ms).toLocaleString('en-GB', { timeZone:'Asia/Kathmandu', dateStyle:'full', timeStyle:'short' }) + ' NST';
+  async function startGrandTest(scheduleId) {
+    if (!currentUser) return toast('Please sign in to take the Grand Test');
+    const snap = await db.ref(`examSchedules/${scheduleId}`).once('value');
+    const s = snap.val();
+    if (!s || s.status !== 'Scheduled' || !Array.isArray(s.questions) || !s.questions.length) return toast('This Grand Test is unavailable');
+    const now = Date.now();
+    if (now < Number(s.startAt)) return toast('This Grand Test has not started yet');
+    if (now > Number(s.endAt)) return toast('The test time window has ended');
+    if (s.module !== activeModule) await setSelectedCourse(s.module, { persistRemote: true, reloadData: true });
+    const attemptRef = db.ref(`examScheduleAttempts/${scheduleId}/${currentUser.uid}`);
+    const attempted = await attemptRef.once('value');
+    if (attempted.exists()) return toast('You have already started or submitted this Grand Test');
+    await attemptRef.set({ startedAt: now, uid: currentUser.uid, module: s.module });
+    const questions = s.questions.map(q => ({ ...q, id: q.id || `grand_${scheduleId}_${Math.random().toString(36).slice(2)}` }));
+    launchQuiz(s.title, questions, 'exam', s.durationMins || 60, s.pos ?? 1, s.neg ?? 0, null, scheduleId);
+  }
+
   async function loadSchedules() {
     const snap = await db.ref('examSchedules').once('value');
-    const list = Object.entries(snap.val() || {}).map(([id, v]) => ({ id, ...v }));
-    $('schedule-list').innerHTML = list.map(s => `<div style="padding:12px;border:1px solid var(--border);border-radius:var(--radius);margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
-      <div><strong>${esc(s.title)}</strong><br><small style="color:var(--text-muted)">${esc(s.description || '')} • ${esc(s.durationMins || 60)} min</small></div>
-      <span class="badge b-amber">${esc(s.status || 'Scheduled')}</span>
-    </div>`).join('') || '<p style="color:var(--text-muted)">No scheduled tests published yet by admin.</p>';
+    const now = Date.now();
+    const list = Object.entries(snap.val() || {}).map(([id, v]) => ({ id, ...v })).filter(s => s.type === 'weeklyGrandTest' || s.startAt);
+    list.sort((a,b) => (a.startAt || 0) - (b.startAt || 0));
+    const attemptFlags = currentUser ? await Promise.all(list.map(s => db.ref(`examScheduleAttempts/${s.id}/${currentUser.uid}`).once('value').then(x => x.exists()).catch(() => false))) : list.map(() => false);
+    $('schedule-list').innerHTML = list.map((s, index) => {
+      const start = Number(s.startAt) || 0, end = Number(s.endAt) || start + (Number(s.durationMins) || 60) * 60000;
+      const attempted = !!attemptFlags[index];
+      const live = now >= start && now <= end && s.status === 'Scheduled';
+      const expired = now > end;
+      const status = attempted ? 'Attempt used' : live ? 'Live now' : expired ? 'Ended' : 'Upcoming';
+      const button = live && !attempted ? `<button type="button" class="btn btn-primary btn-sm" data-grand-start="${esc(s.id)}">Start Grand Test</button>` : `<span class="badge ${live ? 'b-green' : expired || attempted ? 'b-gray' : 'b-amber'}">${status}</span>`;
+      return `<div style="padding:14px;border:1px solid var(--border);border-radius:var(--radius);margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px">
+        <div style="min-width:220px;flex:1"><strong>${esc(s.title)}</strong><br><small style="color:var(--text-muted)">${esc(s.moduleLabel || String(s.module || '').toUpperCase())} • ${esc(s.description || s.setName || 'Grand Test')}</small><br><small style="color:var(--text-muted)">${start ? esc(scheduleNstText(start)) : 'Date not set'} • ${esc(s.durationMins || 60)} min • ${esc(s.questionCount || (s.questions || []).length || 0)} questions • +${esc(s.pos ?? 1)} / −${esc(s.neg ?? 0)}</small></div>${button}
+      </div>`;
+    }).join('') || '<p style="color:var(--text-muted)">No Grand Tests published yet by admin.</p>';
   }
+  $('schedule-list').addEventListener('click', e => {
+    const btn = e.target.closest('button[data-grand-start]');
+    if (btn) startGrandTest(btn.dataset.grandStart).catch(err => toast('Unable to start test: ' + err.message));
+  });
+  // Refresh the live/upcoming/ended state while the student keeps this page open.
+  setInterval(() => {
+    if ($('view-schedule')?.classList.contains('active')) loadSchedules().catch(() => {});
+  }, 30000);
 
   function renderHistory() {
     const modResults = courseExamResults();
