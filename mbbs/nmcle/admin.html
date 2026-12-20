@@ -65,6 +65,7 @@
     .input,select,textarea{width:100%;padding:9px 12px;border:1.5px solid var(--border);border-radius:var(--radius-sm);background:var(--surface);color:var(--text);font-family:inherit;font-size:.86rem;min-height:38px}
     .input:focus,select:focus,textarea:focus{outline:none;border-color:var(--primary)}
     .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:9px 14px;border-radius:var(--radius-sm);border:none;font-size:.82rem;font-weight:700;cursor:pointer;text-decoration:none;min-height:38px;transition:.15s}
+    .btn:disabled{opacity:.55;cursor:not-allowed}
     .btn-sm{padding:6px 10px;font-size:.75rem;min-height:32px}
     .btn-primary{background:var(--primary);color:#fff}
     .btn-primary:hover{background:var(--primary-hover)}
@@ -95,6 +96,13 @@
     .auto-preview-row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 8px;border-bottom:1px solid var(--border-light);font-size:.82rem;flex-wrap:wrap}
     .auto-preview-row:last-child{border-bottom:none}
     .file-drop{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px;border:1.5px dashed var(--border);border-radius:var(--radius-sm);background:var(--subtle);margin-bottom:12px}
+    .file-drop.dragover{background:var(--primary-soft);border-color:var(--primary)}
+
+    /* Study Cards Bulk Upload */
+    .study-stats{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+    .study-error-box{margin-top:10px;padding:10px 12px;border-radius:var(--radius-sm);background:var(--danger-bg);color:var(--danger);font-size:.8rem;max-height:140px;overflow-y:auto;display:none}
+    .progress-wrap{width:100%;height:8px;background:var(--border-light);border-radius:99px;overflow:hidden;margin-top:10px;display:none}
+    .progress-bar{height:100%;width:0%;background:linear-gradient(90deg,var(--primary),var(--success));transition:width .2s ease}
 
     /* Modal & Toast */
     .modal-bg{display:none;position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:2000;align-items:center;justify-content:center;padding:16px}
@@ -258,29 +266,65 @@
       </div>
     </div>
 
-    <!-- STUDY NOTES & FLASHCARDS JSON IMPORT -->
+    <!-- STUDY NOTES & FLASHCARDS BULK JSON IMPORT -->
     <div class="nav-panel" id="panel-study">
       <div class="card">
         <div class="toolbar-head">
-          <h3><i class="fas fa-book-medical"></i> Study Cards &amp; Notes — JSON Upload</h3>
-          <button type="button" class="btn btn-light btn-sm" id="btn-download-study-guide"><i class="fas fa-download"></i> Download JSON Guide</button>
+          <h3><i class="fas fa-book-medical"></i> Bulk Study Cards &amp; Notes — JSON Upload</h3>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button type="button" class="btn btn-light btn-sm" id="btn-load-sample-study"><i class="fas fa-flask"></i> Load Sample Batch</button>
+            <button type="button" class="btn btn-light btn-sm" id="btn-download-study-guide"><i class="fas fa-download"></i> Download JSON Guide</button>
+          </div>
         </div>
-        <p style="font-size:.84rem;color:var(--muted);margin-bottom:14px">Upload a JSON file containing one topic object or an array of topic objects. Data is saved under <code>study_notes/{subject}/{chapter}/{topicId}</code>. Existing topic IDs will be updated; new IDs will be created.</p>
+        <p style="font-size:.84rem;color:var(--muted);margin-bottom:14px">
+          Drag &amp; drop or select <strong>multiple <code>.json</code> files</strong>, or paste a JSON array/object below. Supports single topics, arrays of topics, or wrapper objects (<code>{"cards":[...]}</code> / <code>{"topics":[...]}</code>). Saved in batches under <code>study_notes/{subject}/{chapter}/{topicId}</code>.
+        </p>
+
+        <div class="file-drop" id="study-dropzone">
+          <i class="fas fa-cloud-upload-alt" style="font-size:1.35rem;color:var(--primary)"></i>
+          <div style="flex:1;min-width:180px">
+            <strong style="font-size:.86rem">Drop multiple .json files here</strong>
+            <div style="font-size:.76rem;color:var(--muted)">or browse to select one or more JSON files</div>
+          </div>
+          <input id="study-file" type="file" accept=".json,application/json" multiple style="max-width:240px">
+        </div>
+
         <div class="grid-3">
-          <div class="form-group"><label for="study-subject">Default Subject (optional)</label><input id="study-subject" class="input" placeholder="Anatomy"></div>
-          <div class="form-group"><label for="study-chapter">Default Chapter (optional)</label><input id="study-chapter" class="input" placeholder="General Anatomy"></div>
-          <div class="form-group"><label for="study-file">Choose JSON file</label><input id="study-file" class="input" type="file" accept=".json,application/json"></div>
+          <div class="form-group"><label for="study-subject">Default Subject (fallback if missing)</label><input id="study-subject" class="input" placeholder="e.g., Anatomy"></div>
+          <div class="form-group"><label for="study-chapter">Default Chapter (fallback if missing)</label><input id="study-chapter" class="input" placeholder="e.g., General Anatomy"></div>
+          <div class="form-group">
+            <label for="study-mode">Upload Mode</label>
+            <select id="study-mode" class="input">
+              <option value="upsert">Upsert (Create New + Overwrite Existing)</option>
+              <option value="skip_existing">Create New Only (Skip Existing Keys)</option>
+            </select>
+          </div>
         </div>
-        <div class="form-group"><label for="study-json">Or paste JSON here</label><textarea id="study-json" class="input" rows="12" placeholder='Paste topic JSON or an array of topic objects…'></textarea></div>
+
+        <div class="form-group">
+          <label for="study-json">Or paste Bulk JSON here (object, array, or wrapper object)</label>
+          <textarea id="study-json" class="input" rows="10" placeholder='[{"subject":"Anatomy","chapter":"General Anatomy","title":"Bone Classification","memoryCards":[{"front":"...","back":"..."}]}]'></textarea>
+        </div>
+
         <div style="display:flex;gap:8px;flex-wrap:wrap">
-          <button type="button" class="btn btn-success" id="btn-upload-study"><i class="fas fa-cloud-upload-alt"></i> Validate &amp; Upload</button>
-          <button type="button" class="btn btn-light" id="btn-clear-study">Clear</button>
+          <button type="button" class="btn btn-warning" id="btn-preview-study"><i class="fas fa-eye"></i> Validate &amp; Preview Bulk</button>
+          <button type="button" class="btn btn-success" id="btn-upload-study" disabled><i class="fas fa-cloud-upload-alt"></i> Upload All Valid Cards</button>
+          <button type="button" class="btn btn-light" id="btn-clear-study"><i class="fas fa-eraser"></i> Clear</button>
         </div>
-        <p id="study-upload-status" role="status" style="font-size:.84rem;color:var(--muted);margin-top:12px"></p>
+
+        <div class="study-stats" id="study-stats"></div>
+        <div class="progress-wrap" id="study-progress-wrap"><div class="progress-bar" id="study-progress-bar"></div></div>
+        <div class="study-error-box" id="study-error-box"></div>
+        <div class="auto-preview-box" id="study-preview-box" style="display:none"></div>
+        <p id="study-upload-status" role="status" style="font-size:.84rem;color:var(--muted);margin-top:12px;font-weight:600"></p>
       </div>
+
       <div class="card">
-        <h3 style="margin-bottom:8px"><i class="fas fa-code"></i> Supported JSON fields</h3>
-        <p style="font-size:.84rem;color:var(--muted)">Required per topic: <code>subject</code>, <code>chapter</code>, <code>title</code>. Optional: <code>topicId</code>, <code>learningObjectives</code>, <code>quickRevision</code>, <code>noteSections</code>, <code>memoryCards</code>, <code>clinicalPearls</code>, <code>selfTest</code>, <code>studyTools</code>, <code>media</code>, <code>metadata</code>. The uploader preserves these fields.</p>
+        <h3 style="margin-bottom:8px"><i class="fas fa-code"></i> Supported Bulk JSON Fields</h3>
+        <p style="font-size:.84rem;color:var(--muted)">
+          Required per topic (or via Default fields above): <code>subject</code>, <code>chapter</code>, <code>title</code> (or <code>topic</code>).
+          Optional: <code>topicId</code>, <code>learningObjectives</code>, <code>quickRevision</code>, <code>noteSections</code>, <code>memoryCards</code>, <code>clinicalPearls</code>, <code>selfTest</code>, <code>studyTools</code>, <code>media</code>, <code>metadata</code>.
+        </p>
       </div>
     </div>
 
@@ -466,6 +510,10 @@
       ".read": "auth != null",
       ".write": "auth != null && auth.token.email == 'avik96045@gmail.com' && auth.token.email_verified == true"
     },
+    "study_notes": {
+      ".read": "auth != null",
+      ".write": "auth != null && auth.token.email == 'avik96045@gmail.com' && auth.token.email_verified == true"
+    },
     "dailyConfig": {
       ".read": "auth != null",
       ".write": "auth != null && auth.token.email == 'avik96045@gmail.com' && auth.token.email_verified == true"
@@ -618,7 +666,6 @@
     $('login-wall').style.display = 'none';
     $('admin-panel').style.display = 'block';
     $('btn-logout').style.display = 'inline-flex';
-    // Ensure fresh ID token (with email & email_verified claims) is attached before reading /users
     user.getIdToken(true).then(() => {
       loadUsers();
       loadSets();
@@ -989,114 +1036,274 @@
       .catch(err => toast('Import error: ' + err.message));
   });
 
-  /* ── STUDY NOTES / FLASHCARDS JSON IMPORT ── */
+  /* ── STUDY NOTES & FLASHCARDS BULK JSON UPLOAD ── */
   const slugStudy = value => String(value || '').trim().toLowerCase()
     .normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
     .replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
 
+  let parsedStudyUpdates = {};
+  let parsedStudyItems = [];
+
   const STUDY_JSON_GUIDE = {
     "_guide": {
-      "title": "CEE Medico Nepal — Study Notes & Flashcards JSON Guide",
+      "title": "CEE Medico Nepal — Bulk Study Cards & Notes JSON Guide",
       "databasePath": "study_notes/{subject}/{chapter}/{topicId}",
-      "upload": "Upload one topic object or an array of topic objects in Admin > Study Cards.",
+      "upload": "Upload one or more .json files, or paste a topic object / array / wrapper object in Admin > Study Cards.",
       "requiredFields": ["subject", "chapter", "title"],
-      "optionalFields": ["topicId", "learningObjectives", "quickRevision", "noteSections", "memoryCards", "clinicalPearls", "selfTest", "studyTools", "media", "metadata"],
-      "fieldTypes": {
-        "learningObjectives": "array of strings",
-        "quickRevision": "array of strings (or a string)",
-        "noteSections": "array of objects, e.g. {heading, content, points}",
-        "memoryCards": "array of objects, e.g. {front, back, explanation}",
-        "clinicalPearls": "array of strings",
-        "selfTest": "array of objects; keep question/options/correct/explanation if MCQ style",
-        "studyTools": "object or array for diagrams, mnemonics, flowcharts, etc.",
-        "media": "object or array of media metadata/URLs",
-        "metadata": "object for source, difficulty, tags, updatedAt, etc."
-      },
-      "notes": [
-        "Use a unique topicId within each chapter. If omitted, the uploader generates one from the title.",
-        "Subject and chapter are converted to lowercase underscore database keys.",
-        "Existing topic IDs are overwritten by the uploaded topic object.",
-        "Do not include private student data or secrets in study content."
-      ]
+      "optionalFields": ["topicId", "learningObjectives", "quickRevision", "noteSections", "memoryCards", "clinicalPearls", "selfTest", "studyTools", "media", "metadata"]
     },
-    "subject": "Anatomy",
-    "chapter": "General Anatomy",
-    "topicId": "bone_classification",
-    "title": "Classification of Bones",
-    "learningObjectives": ["Classify bones by shape", "Give examples of each type"],
-    "quickRevision": ["Long bones act as levers", "Flat bones protect underlying organs"],
-    "noteSections": [
-      {"heading": "Long bones", "content": "Long bones have a shaft (diaphysis) and two ends (epiphyses).", "points": ["Femur", "Humerus", "Tibia"]},
-      {"heading": "Short bones", "content": "Short bones are approximately cube-shaped.", "points": ["Carpal bones", "Tarsal bones"]}
-    ],
-    "memoryCards": [
-      {"front": "Give two examples of long bones.", "back": "Femur and humerus.", "explanation": "They have a shaft and two ends."}
-    ],
-    "clinicalPearls": ["Fractures of long bones may be complicated by injury to nearby vessels or nerves."],
-    "selfTest": [
-      {"question": "Which is a long bone?", "options": ["Femur", "Scaphoid", "Patella", "Sternum"], "correct": 0, "explanation": "Femur is a typical long bone."}
-    ],
-    "studyTools": {"mnemonic": "Long bones: femur, humerus, tibia, fibula"},
-    "media": [],
-    "metadata": {"source": "Add a verified source", "difficulty": "basic", "tags": ["anatomy", "bones"]}
+    "topics": [
+      {
+        "subject": "Anatomy",
+        "chapter": "General Anatomy",
+        "topicId": "bone_classification",
+        "title": "Classification of Bones",
+        "learningObjectives": ["Classify bones by shape", "Give examples of each type"],
+        "quickRevision": ["Long bones act as levers", "Flat bones protect underlying organs"],
+        "noteSections": [
+          {"heading": "Long bones", "content": "Shaft (diaphysis) and two ends (epiphyses).", "points": ["Femur", "Humerus", "Tibia"]}
+        ],
+        "memoryCards": [
+          {"front": "Give two examples of long bones.", "back": "Femur and humerus.", "explanation": "They have a shaft and two ends."}
+        ],
+        "clinicalPearls": ["Fractures of long bones may injure nearby vessels or nerves."],
+        "selfTest": [
+          {"question": "Which is a long bone?", "options": ["Femur", "Scaphoid", "Patella", "Sternum"], "correct": 0, "explanation": "Femur is a typical long bone."}
+        ]
+      }
+    ]
   };
+
+  function extractTopicsFromJson(parsed) {
+    if (Array.isArray(parsed)) return parsed;
+    if (parsed && typeof parsed === 'object') {
+      if (Array.isArray(parsed.topics)) return parsed.topics;
+      if (Array.isArray(parsed.cards)) return parsed.cards;
+      if (Array.isArray(parsed.studyCards)) return parsed.studyCards;
+      if (Array.isArray(parsed.items)) return parsed.items;
+      return [parsed];
+    }
+    return [];
+  }
+
+  function validateAndPrepareStudyBatch(rawList) {
+    const updates = {};
+    const items = [];
+    const errors = [];
+    const defaultSubject = String($('study-subject').value || '').trim();
+    const defaultChapter = String($('study-chapter').value || '').trim();
+    let totalMemoryCards = 0;
+
+    rawList.forEach((topic, index) => {
+      if (!topic || typeof topic !== 'object' || Array.isArray(topic)) {
+        errors.push(`Item ${index + 1}: expected a JSON object`);
+        return;
+      }
+      const subject = String(topic.subject || defaultSubject).trim();
+      const chapter = String(topic.chapter || defaultChapter).trim();
+      const title = String(topic.title || topic.topic || '').trim();
+      if (!subject || !chapter || !title) {
+        errors.push(`Item ${index + 1}: missing required field(s) (subject, chapter, title)`);
+        return;
+      }
+      const subjectKey = slugStudy(subject);
+      const chapterKey = slugStudy(chapter);
+      const topicKey = slugStudy(topic.topicId || title);
+      if (!subjectKey || !chapterKey || !topicKey) {
+        errors.push(`Item ${index + 1}: could not generate valid database key`);
+        return;
+      }
+      const clean = {
+        ...topic,
+        subject,
+        chapter,
+        title,
+        topicId: topicKey,
+        updatedAt: firebase.database.ServerValue.TIMESTAMP
+      };
+      delete clean.topic;
+      const path = `${subjectKey}/${chapterKey}/${topicKey}`;
+      const memCount = Array.isArray(clean.memoryCards) ? clean.memoryCards.length : 0;
+      totalMemoryCards += memCount;
+      updates[path] = clean;
+      items.push({ path, subject, chapter, title, memCount });
+    });
+
+    return { updates, items, errors, totalMemoryCards };
+  }
+
+  function previewStudyJson() {
+    const raw = $('study-json').value.trim();
+    if (!raw) return toast('Paste JSON or drop JSON file(s) first');
+    let parsed;
+    try { parsed = JSON.parse(raw); }
+    catch (err) {
+      $('study-error-box').style.display = 'block';
+      $('study-error-box').innerHTML = `<strong>JSON Parse Error:</strong> ${esc(err.message)}`;
+      $('study-preview-box').style.display = 'none';
+      $('btn-upload-study').disabled = true;
+      return;
+    }
+
+    const topics = extractTopicsFromJson(parsed);
+    if (!topics.length) return toast('No topic objects found in JSON');
+
+    const { updates, items, errors, totalMemoryCards } = validateAndPrepareStudyBatch(topics);
+    parsedStudyUpdates = updates;
+    parsedStudyItems = items;
+
+    $('study-stats').innerHTML = `
+      <span class="badge b-blue">${items.length} Valid Topic(s)</span>
+      <span class="badge b-approved">${totalMemoryCards} Memory Card(s)</span>
+      ${errors.length ? `<span class="badge b-blocked">${errors.length} Error(s)</span>` : ''}
+    `;
+
+    const errBox = $('study-error-box');
+    if (errors.length) {
+      errBox.style.display = 'block';
+      errBox.innerHTML = errors.map(e => `<div>• ${esc(e)}</div>`).join('');
+    } else {
+      errBox.style.display = 'none';
+      errBox.innerHTML = '';
+    }
+
+    const prevBox = $('study-preview-box');
+    if (items.length) {
+      prevBox.style.display = 'block';
+      prevBox.innerHTML = `<div style="font-size:.82rem;font-weight:800;margin-bottom:6px;color:var(--primary)">Ready to upload (${items.length} unique paths):</div>` +
+        items.slice(0, 100).map(it => `
+          <div class="auto-preview-row">
+            <div><strong>${esc(it.title)}</strong> <small style="color:var(--muted)">(${esc(it.subject)} / ${esc(it.chapter)})</small></div>
+            <span class="badge b-blue">${it.memCount} cards</span>
+          </div>`).join('') +
+        (items.length > 100 ? `<div style="font-size:.78rem;color:var(--muted);padding:6px">…and ${items.length - 100} more topic(s).</div>` : '');
+      $('btn-upload-study').disabled = false;
+      $('study-upload-status').textContent = `Validated ${items.length} topic(s). Click "Upload All Valid Cards" to save to Firebase.`;
+    } else {
+      prevBox.style.display = 'none';
+      $('btn-upload-study').disabled = true;
+    }
+  }
+
+  async function handleStudyFiles(fileList) {
+    const files = Array.from(fileList || []).filter(f => /\.json$/i.test(f.name) || f.type === 'application/json');
+    if (!files.length) return toast('Please select one or more .json files');
+    const mergedTopics = [];
+    const fileErrors = [];
+
+    for (const file of files) {
+      try {
+        const text = await file.text();
+        const parsed = JSON.parse(text);
+        mergedTopics.push(...extractTopicsFromJson(parsed));
+      } catch (err) {
+        fileErrors.push(`${file.name}: ${err.message}`);
+      }
+    }
+
+    $('study-json').value = JSON.stringify(mergedTopics, null, 2);
+    if (fileErrors.length) {
+      $('study-error-box').style.display = 'block';
+      $('study-error-box').innerHTML = fileErrors.map(e => `<div>• ${esc(e)}</div>`).join('');
+    }
+    toast(`Loaded ${mergedTopics.length} card topic(s) from ${files.length} file(s)`);
+    previewStudyJson();
+  }
+
+  $('study-file').addEventListener('change', e => handleStudyFiles(e.target.files));
+
+  const studyDrop = $('study-dropzone');
+  ['dragenter', 'dragover'].forEach(ev => studyDrop.addEventListener(ev, e => {
+    e.preventDefault(); e.stopPropagation(); studyDrop.classList.add('dragover');
+  }));
+  ['dragleave', 'drop'].forEach(ev => studyDrop.addEventListener(ev, e => {
+    e.preventDefault(); e.stopPropagation(); studyDrop.classList.remove('dragover');
+  }));
+  studyDrop.addEventListener('drop', e => {
+    if (e.dataTransfer && e.dataTransfer.files) handleStudyFiles(e.dataTransfer.files);
+  });
+
+  $('btn-load-sample-study').addEventListener('click', () => {
+    $('study-json').value = JSON.stringify(STUDY_JSON_GUIDE.topics, null, 2);
+    previewStudyJson();
+  });
 
   $('btn-download-study-guide').addEventListener('click', () => {
     const blob = new Blob([JSON.stringify(STUDY_JSON_GUIDE, null, 2)], { type: 'application/json;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'cee-medico-study-cards-json-guide.json';
+    a.download = 'cee-medico-bulk-study-cards-guide.json';
     document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
   });
 
-  $('study-file').addEventListener('change', async event => {
-    const file = event.target.files && event.target.files[0];
-    if (!file) return;
-    try { $('study-json').value = await file.text(); $('study-upload-status').textContent = `Loaded ${file.name}. Review the JSON, then click Validate & Upload.`; }
-    catch (err) { toast('Could not read file: ' + err.message); }
-  });
+  $('btn-preview-study').addEventListener('click', previewStudyJson);
 
   $('btn-clear-study').addEventListener('click', () => {
-    $('study-json').value = ''; $('study-file').value = '';
-    $('study-subject').value = ''; $('study-chapter').value = '';
+    parsedStudyUpdates = {};
+    parsedStudyItems = [];
+    $('study-json').value = '';
+    $('study-file').value = '';
+    $('study-subject').value = '';
+    $('study-chapter').value = '';
+    $('study-stats').innerHTML = '';
+    $('study-error-box').style.display = 'none';
+    $('study-preview-box').style.display = 'none';
+    $('study-progress-wrap').style.display = 'none';
+    $('study-progress-bar').style.width = '0%';
+    $('btn-upload-study').disabled = true;
     $('study-upload-status').textContent = '';
   });
 
   $('btn-upload-study').addEventListener('click', async () => {
     if (!isAuthorizedAdmin(auth.currentUser)) return toast('Admin authentication required');
-    let parsed;
-    try { parsed = JSON.parse($('study-json').value); }
-    catch (err) { return toast('Invalid JSON: ' + err.message); }
-    const topics = Array.isArray(parsed) ? parsed : [parsed];
-    if (!topics.length) return toast('JSON array is empty');
-    const updates = {};
-    const errors = [];
-    topics.forEach((topic, index) => {
-      if (!topic || typeof topic !== 'object' || Array.isArray(topic)) { errors.push(`Item ${index + 1}: expected an object`); return; }
-      const subject = String(topic.subject || $('study-subject').value || '').trim();
-      const chapter = String(topic.chapter || $('study-chapter').value || '').trim();
-      const title = String(topic.title || topic.topic || '').trim();
-      if (!subject || !chapter || !title) { errors.push(`Item ${index + 1}: subject, chapter and title are required`); return; }
-      const subjectKey = slugStudy(subject), chapterKey = slugStudy(chapter);
-      const topicKey = slugStudy(topic.topicId || title);
-      if (!subjectKey || !chapterKey || !topicKey) { errors.push(`Item ${index + 1}: could not create a valid database key`); return; }
-      const clean = { ...topic, subject, chapter, title, topicId: topicKey, updatedAt: firebase.database.ServerValue.TIMESTAMP };
-      delete clean.topic;
-      updates[`${subjectKey}/${chapterKey}/${topicKey}`] = clean;
-    });
-    if (errors.length) return toast('Validation failed: ' + errors[0] + (errors.length > 1 ? ` (+${errors.length - 1} more)` : ''));
-    if (!Object.keys(updates).length) return toast('No valid topic records found');
+    const paths = Object.keys(parsedStudyUpdates);
+    if (!paths.length) return toast('Validate & preview valid cards first');
+
+    const mode = $('study-mode').value;
+    let targetPaths = paths;
+
     $('btn-upload-study').disabled = true;
-    $('study-upload-status').textContent = `Uploading ${Object.keys(updates).length} topic(s)…`;
+    $('study-progress-wrap').style.display = 'block';
+    $('study-progress-bar').style.width = '5%';
+    $('study-upload-status').textContent = `Preparing ${paths.length} topic(s)…`;
+
     try {
-      await db.ref('study_notes').update(updates);
-      $('study-upload-status').textContent = `Success: uploaded/updated ${Object.keys(updates).length} topic(s) in study_notes.`;
-      toast(`Uploaded ${Object.keys(updates).length} study topic(s)`);
+      if (mode === 'skip_existing') {
+        const snap = await db.ref('study_notes').once('value');
+        const existing = snap.val() || {};
+        targetPaths = paths.filter(p => {
+          const [s, c, t] = p.split('/');
+          return !(existing[s] && existing[s][c] && existing[s][c][t]);
+        });
+        if (!targetPaths.length) {
+          $('study-progress-bar').style.width = '100%';
+          $('study-upload-status').textContent = 'All topics already exist. Nothing new uploaded.';
+          toast('No new topics to upload');
+          return;
+        }
+      }
+
+      const CHUNK_SIZE = 25;
+      let uploaded = 0;
+      for (let i = 0; i < targetPaths.length; i += CHUNK_SIZE) {
+        const chunk = {};
+        targetPaths.slice(i, i + CHUNK_SIZE).forEach(p => { chunk[p] = parsedStudyUpdates[p]; });
+        await db.ref('study_notes').update(chunk);
+        uploaded += Object.keys(chunk).length;
+        const pct = Math.round((uploaded / targetPaths.length) * 100);
+        $('study-progress-bar').style.width = pct + '%';
+        $('study-upload-status').textContent = `Uploading… ${uploaded} / ${targetPaths.length} topic(s) (${pct}%)`;
+      }
+
+      $('study-upload-status').textContent = `Success: uploaded ${uploaded} topic(s) to study_notes!`;
+      toast(`Bulk uploaded ${uploaded} study card topic(s)!`);
     } catch (err) {
       $('study-upload-status').textContent = 'Upload failed: ' + err.message;
       toast('Study upload error: ' + err.message);
-    } finally { $('btn-upload-study').disabled = false; }
+    } finally {
+      $('btn-upload-study').disabled = false;
+    }
   });
 
   /* ── HELPERS FOR DAILY PYQ ── */
