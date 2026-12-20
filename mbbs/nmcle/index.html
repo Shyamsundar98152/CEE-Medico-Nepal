@@ -457,7 +457,6 @@
             <strong id="menu-user-name">Student</strong>
             <small id="menu-user-email">—</small>
           </div>
-          <button type="button" class="user-menu-item" id="btn-privacy-toggle"><i class="fas fa-user-secret"></i> Toggle Leaderboard Privacy</button>
           <div style="padding:6px 10px">
             <label for="menu-course-select" style="display:block;font-size:.7rem;font-weight:800;color:var(--text-muted);text-transform:uppercase;margin-bottom:4px">Selected Course</label>
             <select id="menu-course-select" class="input" style="min-height:34px;padding:6px 8px;font-size:.8rem">
@@ -1312,6 +1311,19 @@
     return `${String(hrs).padStart(2, '0')}h ${String(mins).padStart(2, '0')}m ${String(secs).padStart(2, '0')}s`;
   }
 
+  function formatDurationMDH(ms) {
+    const totalHrs = Math.max(0, Math.floor(ms / 3600000));
+    const totalDays = Math.floor(totalHrs / 24);
+    const months = Math.floor(totalDays / 30);
+    const days = totalDays % 30;
+    const hrs = totalHrs % 24;
+    const parts = [];
+    if (months > 0) parts.push(`${months}mo`);
+    if (days > 0 || months > 0) parts.push(`${days}d`);
+    parts.push(`${String(hrs).padStart(2, '0')}h`);
+    return parts.join(' ');
+  }
+
   function updateAccountCountdown() {
     if (!currentUser || !userAccess) return;
     // Do not spam lock screen updates or modals if already locked
@@ -1341,7 +1353,7 @@
         return;
       }
       const urgent = rem <= 6 * 3600000;
-      const cdStr = formatHoursCountdown(rem);
+      const cdStr = formatDurationMDH(rem);
       const d = new Date(exp).toLocaleDateString('en-GB', { timeZone: 'Asia/Kathmandu' });
       banner.className = `access-banner show ${urgent ? 'urgent' : 'approved'}`;
       bannerText.innerHTML = `<i class="fas ${urgent ? 'fa-triangle-exclamation' : 'fa-circle-check'}"></i> Premium Access Active (${esc(userAccess.plan || 'Active')}) — Expires ${d} <span class="countdown-inline"><i class="fas fa-hourglass-half"></i> ${cdStr} left</span>`;
@@ -1350,45 +1362,51 @@
       pill.textContent = `${cdStr} left`;
       return;
     }
+  /* ── PYQ BANK (MIX / SETS ONLY AS PRACTICE QUIZZES) ── */
+  const isMixSetSubject = subj => /\b(mix|mixed|set|sets)\b/i.test(String(subj || ''));
 
-    // Demo account countdown
-    $('btn-banner-wa').style.display = 'inline-flex';
-    $('wa-float-btn').style.display = 'inline-flex';
-    const demoEnd = Number(userAccess.demoExpiresAt || ((userAccess.registeredAt || now) + ONE_DAY_MS));
-    const rem = demoEnd - now;
-    if (rem <= 0) {
-      showLock('1-Day Free Demo Ended', 'Request admin approval for monthly or fixed-date access.', userAccess, false);
-      return;
-    }
-    const urgent = rem <= 3 * 3600000;
-    const cdStr = formatHoursCountdown(rem);
-    banner.className = `access-banner show ${urgent ? 'urgent' : 'demo'}`;
-    bannerText.innerHTML = `<i class="fas fa-clock"></i> 1-Day Free Demo Active <span class="countdown-inline"><i class="fas fa-hourglass-half"></i> ${cdStr} remaining</span>`;
-    pill.className = `app-pill-end ${urgent ? 'urgent' : ''}`;
-    pill.textContent = `Demo • ${cdStr}`;
+  function renderPYQ() {
+    const sj = $('pyq-subj').value, q = ($('pyq-search').value || '').toLowerCase();
+    const list = allSets.filter(s => {
+      if (!isMixSetSubject(s.subject)) return false;
+      const subjMatch = sj === 'all' || s.subject === sj;
+      const textMatch = !q || `${s.name || ''} ${s.subject || ''}`.toLowerCase().includes(q);
+      return subjMatch && textMatch && s.questions && s.questions.length > 0;
+    });
+    const per = 15, pages = Math.max(1, Math.ceil(list.length / per));
+    pyqPage = Math.min(pyqPage, pages);
+    const slice = list.slice((pyqPage - 1) * per, pyqPage * per);
+    $('pyq-page-info').textContent = `Page ${pyqPage} / ${pages} (${list.length} PYQ Sets)`;
+    $('pyq-list').innerHTML = slice.map(s => `<article class="pyq-card" data-pyq-set="${esc(s.key)}" style="cursor:pointer">
+      <div class="pyq-card-badges">
+        <span class="badge b-purple">PYQ Quiz</span>
+        <span class="badge b-blue">${esc(s.subject)}</span>
+        <span class="badge b-green">${s.count} MCQs</span>
+      </div>
+      <div class="pyq-card-q">${esc(s.name)}</div>
+      <div style="margin-top:auto;padding-top:6px">
+        <button type="button" class="btn btn-primary btn-sm" style="width:100%"><i class="fas fa-play"></i> Practice Quiz</button>
+      </div>
+    </article>`).join('') || '<p style="color:var(--text-muted)">No Mix/Sets PYQ quizzes match your current filter.</p>';
   }
-
-  setInterval(() => {
-    const now = serverNow();
-    const el = $('nst-clock');
-    if (el) el.textContent = new Date(now).toLocaleString('en-GB', { timeZone: 'Asia/Kathmandu' }) + ' NST';
-
-    // Fixed Daily MCQ countdown to 00:00 NST (UTC+5:45 = 20700s offset)
-    const dqNext = $('dq-next');
-    if (dqNext) {
-      const s = 86400 - Math.floor((now / 1000 + 20700) % 86400);
-      dqNext.textContent = [s / 3600, (s / 60) % 60, s % 60].map(x => String(Math.floor(x)).padStart(2, '0')).join(':');
-    }
-
-    updateAccountCountdown();
-
-    if (currentUser && shownDailyDate && shownDailyDate !== nptDate()) loadDaily();
-  }, 1000);
-
-  /* ── THEME & PALETTE ── */
-  const applyTheme = t => {
-    document.documentElement.classList.toggle('dark', t === 'dark');
-    $('theme-icon').className = t === 'dark' ? 'fa-solid fa-sun' : 'fa-solid fa-moon';
+  $('pyq-list').onclick = e => {
+    const card = e.target.closest('[data-pyq-set]');
+    if (!card) return;
+    const set = allSets.find(s => s.key === card.dataset.pyqSet);
+    if (set && set.questions.length) launchQuiz(set.name, set.questions, 'practice', Math.max(15, set.count), 1, 0);
+  };
+  ['pyq-subj', 'pyq-search'].forEach(id => { $(id).oninput = () => { pyqPage = 1; renderPYQ(); }; });
+  $('pyq-prev').onclick = () => { if (pyqPage > 1) { pyqPage--; renderPYQ(); } };
+  $('pyq-next').onclick = () => { pyqPage++; renderPYQ(); };
+  $('btn-pyq-practice').onclick = () => {
+    const sj = $('pyq-subj').value;
+    const pool = flatQuestions.filter(x => {
+      if (!isMixSetSubject(x.subject)) return false;
+      if (String(x.question || '').toLowerCase().includes("what identifies 'kerion'")) return false;
+      return sj === 'all' || x.subject === sj;
+    }).sort(() => Math.random() - 0.5).slice(0, 30);
+    if (!pool.length) { toast('No Mix/Sets PYQs match filter'); return; }
+    launchQuiz('PYQ Mix/Sets Practice', pool, 'practice', 30, 1, 0);
   };
   applyTheme(lsGet('nmcle_theme') || 'light');
   $('theme-toggle').onclick = () => {
@@ -1652,25 +1670,6 @@
   $('btn-lock-signout').onclick = () => auth.signOut().catch(e => toast(authErrorMessage(e), 'error'));
   $('user-chip-btn').onclick = e => { e.stopPropagation(); $('user-menu-dropdown').classList.toggle('open'); };
   document.addEventListener('click', () => $('user-menu-dropdown').classList.remove('open'));
-
-  $('btn-privacy-toggle').onclick = async () => {
-    privacyAnon = !privacyAnon;
-    try {
-      if (currentUser) {
-        await offlineAwareWrite(`users/${currentUser.uid}/profile/anonLeaderboard`, privacyAnon, 'set');
-        await persistUserSnapshot();
-      }
-      toast(
-        privacyAnon
-          ? (navigator.onLine ? 'Leaderboard name set to Anonymous' : 'Privacy saved offline — will sync later')
-          : (navigator.onLine ? 'Leaderboard shows your first name' : 'Privacy saved offline — will sync later'),
-        'info'
-      );
-    } catch (err) {
-      privacyAnon = !privacyAnon;
-      toast('Could not update privacy setting: ' + authErrorMessage(err), 'error');
-    }
-  };
 
   $('btn-delete-account').onclick = async () => {
     if (!currentUser) return;
@@ -2634,7 +2633,7 @@
           db.ref(`users/${currentUser.uid}`).update(userBatch),
           retake ? Promise.resolve() : db.ref(`leaderboard/${resRef.key}`).set({
             uid: currentUser.uid,
-            name: privacyAnon ? 'Anonymous' : (currentUser.displayName || 'Student').split(' ')[0],
+            name: (currentUser.displayName && currentUser.displayName.trim()) || currentUser.email || 'Student',
             module: quiz.module, marks, maxMarks, submittedAt: serverNow()
           })
         ]);
@@ -2653,7 +2652,7 @@
             path: `leaderboard/${localId}`,
             data: {
               uid: currentUser.uid,
-              name: privacyAnon ? 'Anonymous' : (currentUser.displayName || 'Student').split(' ')[0],
+              name: (currentUser.displayName && currentUser.displayName.trim()) || currentUser.email || 'Student',
               module: quiz.module, marks, maxMarks, submittedAt: serverNow()
             }
           });
@@ -2808,37 +2807,25 @@
     const card = $('daily-challenge-card');
     try {
       const dailyQuiz = await ensureDaily(mod);
-      let dates = [];
-      try {
-        dates = Object.keys((await dbGet(`dailyIndex/${mod}`)) || {}).sort().reverse();
-      } catch (e) {}
       if (mod !== activeModule) return;
       const mine = examResults.filter(r => r.module === mod && r.title === `Daily PYQ ${today}`);
       const best = mine.length ? Math.max(...mine.map(r => Number(r.marks) || 0)) : null;
       const alreadyDoneToday = mine.length > 0;
-      const pastDates = dates.filter(d => d && d < today).sort().reverse();
 
       card.innerHTML = `
         <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap">
           <h2>Daily PYQ Challenge (${mod.toUpperCase()})</h2>
           <span class="daily-timer-chip"><i class="fas fa-globe-asia"></i> Synced 00:00 NST</span>
         </div>
-        <p class="daily-meta"><strong>${today}</strong> (Same set for all students) • ${dailyQuiz.questions.length} questions • ${dailyQuiz.questions.length * dailyQuiz.cfg.pos} marks • ${dailyQuiz.cfg.minutes} minutes</p>
+        <p class="daily-meta"><strong>${today}</strong> (Today’s set only — same for all students) • ${dailyQuiz.questions.length} questions • ${dailyQuiz.questions.length * dailyQuiz.cfg.pos} marks • ${dailyQuiz.cfg.minutes} minutes</p>
         <p class="daily-meta">${alreadyDoneToday
           ? `✓ Completed today (1 attempt max). Score: <strong>${best}</strong> / ${dailyQuiz.questions.length * dailyQuiz.cfg.pos}`
-          : 'Not attempted yet — <strong>1 attempt only</strong> per day'}</p>
+          : 'Not attempted yet — <strong>1 attempt only</strong> today'}</p>
         <div class="daily-controls">
           ${alreadyDoneToday
             ? `<button type="button" class="btn btn-ghost" style="background:rgba(255,255,255,0.2);color:#fff;border:1px solid rgba(255,255,255,0.35);cursor:default" id="dq-go" disabled><i class="fas fa-check-circle"></i> Attempt Used</button>
                <button type="button" class="btn btn-ghost" style="background:var(--bg-surface);color:var(--text-main)" id="dq-review-today"><i class="fas fa-clipboard-list"></i> View Result</button>`
             : `<button type="button" class="btn btn-ghost" style="background:var(--bg-surface);color:var(--text-main)" id="dq-go"><i class="fas fa-play"></i> Start Today’s Quiz</button>`}
-          <select id="dq-old" class="input" style="max-width:230px;color:var(--text-main);background:var(--bg-surface)">
-            <option value="">Previous Daily PYQs</option>
-            ${pastDates.map(d => {
-              const done = examResults.some(r => r.module === mod && r.title === `Daily PYQ ${d}`);
-              return `<option value="${esc(d)}">${esc(d)}${done ? ' ✓' : ''}</option>`;
-            }).join('')}
-          </select>
           <span class="daily-timer-chip">Next quiz in <strong id="dq-next">--:--:--</strong></span>
         </div>`;
       const goBtn = $('dq-go');
@@ -2851,10 +2838,6 @@
           else switchView('history');
         };
       }
-      $('dq-old').onchange = e => {
-        if (!e.target.value) return;
-        startDaily(e.target.value);
-      };
     } catch (e) {
       card.innerHTML = `
         <h2>Daily PYQ Challenge (${mod.toUpperCase()})</h2>
@@ -2867,8 +2850,8 @@
   async function startDaily(date) {
     const mod = activeModule;
     const today = nptDate();
-    if (!date || date > today) {
-      toast('Future daily quizzes are locked until their date (NST).', 'error');
+    if (!date || date !== today) {
+      toast('Only today’s Daily PYQ Challenge can be attempted.', 'error');
       return;
     }
     const already = examResults.some(r => r.module === mod && r.title === `Daily PYQ ${date}`);
@@ -3129,7 +3112,10 @@
     Object.values(snap.val() || {}).forEach(r => {
       if ((r.submittedAt || 0) < cutoff) return;
       if (modFilter && String(r.module || '').toUpperCase() !== modFilter) return;
-      if (!agg[r.uid]) agg[r.uid] = { name: r.name || 'Student', module: r.module || 'nmcle', marks: 0, attempts: 0 };
+      const displayName = (r.name && String(r.name).trim() && String(r.name).toLowerCase() !== 'anonymous')
+        ? r.name
+        : (r.email || 'Unknown User');
+      if (!agg[r.uid]) agg[r.uid] = { name: displayName, module: r.module || 'nmcle', marks: 0, attempts: 0 };
       agg[r.uid].marks += Number(r.marks) || 0;
       agg[r.uid].attempts++;
     });
