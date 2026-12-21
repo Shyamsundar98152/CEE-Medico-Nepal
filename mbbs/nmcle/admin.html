@@ -105,6 +105,7 @@
     .progress-bar{height:100%;width:0%;background:linear-gradient(90deg,var(--primary),var(--success));transition:width .2s ease}
     .study-list-scroll{max-height:460px;overflow-y:auto;padding-right:4px}
     .mem-card-row{background:var(--surface);border:1px solid var(--border-light);border-radius:var(--radius-sm);padding:10px;margin-bottom:8px}
+    .export-bar{background:var(--subtle);border:1px solid var(--border);border-radius:var(--radius-sm);padding:12px;margin-bottom:12px}
 
     /* Modal & Toast */
     .modal-bg{display:none;position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:2000;align-items:center;justify-content:center;padding:16px}
@@ -323,18 +324,51 @@
         <p id="study-upload-status" role="status" style="font-size:.84rem;color:var(--muted);margin-top:12px;font-weight:600"></p>
       </div>
 
-      <!-- MANAGE & EDIT UPLOADED STUDY CARDS -->
+      <!-- MANAGE, EXPORT & EDIT UPLOADED STUDY CARDS -->
       <div class="card">
         <div class="toolbar-head">
-          <h3><i class="fas fa-pen-to-square"></i> Manage Uploaded Study Cards (<span id="study-db-count">0</span>)</h3>
+          <h3><i class="fas fa-pen-to-square"></i> Manage &amp; Export Uploaded Study Cards (<span id="study-db-count">0</span>)</h3>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
-            <select id="study-db-filter-subj" class="input" style="width:160px;min-height:34px">
-              <option value="all">All Subjects</option>
-            </select>
-            <input type="text" id="study-db-search" class="input" style="width:200px;min-height:34px" placeholder="Search title or chapter…">
-            <button type="button" class="btn btn-primary btn-sm" id="btn-refresh-study-db"><i class="fas fa-sync"></i> Refresh</button>
+            <button type="button" class="btn btn-primary btn-sm" id="btn-export-study-selected"><i class="fas fa-file-export"></i> Export Selected Chapter JSON</button>
+            <button type="button" class="btn btn-light btn-sm" id="btn-export-study-filtered"><i class="fas fa-download"></i> Export Filtered JSON</button>
+            <button type="button" class="btn btn-light btn-sm" id="btn-export-study-all"><i class="fas fa-database"></i> Export All JSON</button>
+            <button type="button" class="btn btn-success btn-sm" id="btn-refresh-study-db"><i class="fas fa-sync"></i> Refresh</button>
           </div>
         </div>
+
+        <div class="export-bar">
+          <div class="grid-4" style="align-items:end">
+            <div class="form-group" style="margin-bottom:0">
+              <label for="study-db-filter-subj">Subject</label>
+              <select id="study-db-filter-subj" class="input" style="min-height:34px">
+                <option value="all">All Subjects</option>
+              </select>
+            </div>
+            <div class="form-group" style="margin-bottom:0">
+              <label for="study-db-filter-chap">Chapter</label>
+              <select id="study-db-filter-chap" class="input" style="min-height:34px">
+                <option value="all">All Chapters</option>
+              </select>
+            </div>
+            <div class="form-group" style="margin-bottom:0">
+              <label for="study-db-search">Search</label>
+              <input type="text" id="study-db-search" class="input" style="min-height:34px" placeholder="Search title, chapter, or subject…">
+            </div>
+            <div class="form-group" style="margin-bottom:0">
+              <label for="study-export-format">JSON Structure</label>
+              <select id="study-export-format" class="input" style="min-height:34px">
+                <option value="array">Topic Array (Best for Re-Import)</option>
+                <option value="wrapped">Wrapped Object ({ subject, chapter, count, topics })</option>
+                <option value="tree">Firebase Tree (study_notes path)</option>
+              </select>
+            </div>
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-top:8px">
+            <small id="study-export-summary" style="color:var(--muted);font-weight:600">Select a Subject &amp; Chapter to download that specific chapter's JSON file.</small>
+            <button type="button" class="btn btn-light btn-sm" id="btn-copy-study-export"><i class="fas fa-copy"></i> Copy Filtered JSON</button>
+          </div>
+        </div>
+
         <div class="study-list-scroll" id="study-db-list">
           <p style="color:var(--muted);font-size:.84rem">Click <strong>Refresh</strong> or open this tab to load uploaded study cards from <code>study_notes</code>.</p>
         </div>
@@ -1104,7 +1138,7 @@
       .catch(err => toast('Import error: ' + err.message));
   });
 
-  /* ── STUDY NOTES & FLASHCARDS BULK JSON UPLOAD + LIVE CARD EDITOR ── */
+  /* ── STUDY NOTES & FLASHCARDS BULK JSON UPLOAD + LIVE CARD EDITOR + EXPORT ── */
   const slugStudy = value => String(value || '').trim().toLowerCase()
     .normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
     .replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
@@ -1378,7 +1412,72 @@
     }
   });
 
-  /* ── MANAGE & EDIT UPLOADED STUDY CARDS ── */
+  /* ── MANAGE, EXPORT & EDIT UPLOADED STUDY CARDS ── */
+  function populateStudyChapterFilter() {
+    const subj = $('study-db-filter-subj').value;
+    const chapSelect = $('study-db-filter-chap');
+    const prevChap = chapSelect.value;
+    const chapters = new Set();
+
+    studyDbRecords.forEach(r => {
+      if (subj === 'all' || r.subject === subj) {
+        chapters.add(r.chapter);
+      }
+    });
+
+    chapSelect.innerHTML = '<option value="all">All Chapters</option>' +
+      Array.from(chapters).sort((a, b) => a.localeCompare(b)).map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
+    if (Array.from(chapters).includes(prevChap)) chapSelect.value = prevChap;
+    else chapSelect.value = 'all';
+  }
+
+  function getFilteredStudyRecords() {
+    const subj = $('study-db-filter-subj').value;
+    const chap = $('study-db-filter-chap').value;
+    const term = ($('study-db-search').value || '').toLowerCase();
+    return studyDbRecords.filter(r =>
+      (subj === 'all' || r.subject === subj) &&
+      (chap === 'all' || r.chapter === chap) &&
+      (!term || r.title.toLowerCase().includes(term) || r.chapter.toLowerCase().includes(term) || r.subject.toLowerCase().includes(term))
+    );
+  }
+
+  function buildStudyExportPayload(records, format = 'array', meta = {}) {
+    const topics = records.map(r => r.data);
+    if (format === 'wrapped') {
+      return {
+        exportedAt: new Date().toISOString(),
+        source: 'study_notes',
+        subject: meta.subject || 'all',
+        chapter: meta.chapter || 'all',
+        count: topics.length,
+        topics
+      };
+    }
+    if (format === 'tree') {
+      const tree = {};
+      records.forEach(r => {
+        if (!tree[r.sKey]) tree[r.sKey] = {};
+        if (!tree[r.sKey][r.cKey]) tree[r.sKey][r.cKey] = {};
+        tree[r.sKey][r.cKey][r.tKey] = r.data;
+      });
+      return tree;
+    }
+    return topics;
+  }
+
+  function downloadJsonFile(payload, filename) {
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  }
+
   function loadStudyDb() {
     const listEl = $('study-db-list');
     if (listEl) listEl.innerHTML = '<p style="color:var(--muted);font-size:.84rem">Loading uploaded study cards…</p>';
@@ -1412,9 +1511,10 @@
       const subjSelect = $('study-db-filter-subj');
       const prevVal = subjSelect.value;
       subjSelect.innerHTML = '<option value="all">All Subjects</option>' +
-        Array.from(subjects).sort().map(s => `<option value="${esc(s)}">${esc(s)}</option>`).join('');
+        Array.from(subjects).sort((a, b) => a.localeCompare(b)).map(s => `<option value="${esc(s)}">${esc(s)}</option>`).join('');
       if (Array.from(subjects).includes(prevVal)) subjSelect.value = prevVal;
 
+      populateStudyChapterFilter();
       renderStudyDbList();
     }).catch(err => {
       toast('Study cards load error: ' + err.message);
@@ -1424,15 +1524,19 @@
 
   function renderStudyDbList() {
     const subj = $('study-db-filter-subj').value;
-    const term = ($('study-db-search').value || '').toLowerCase();
-    const filtered = studyDbRecords.filter(r =>
-      (subj === 'all' || r.subject === subj) &&
-      (!term || r.title.toLowerCase().includes(term) || r.chapter.toLowerCase().includes(term) || r.subject.toLowerCase().includes(term))
-    );
+    const chap = $('study-db-filter-chap').value;
+    const filtered = getFilteredStudyRecords();
     $('study-db-count').textContent = filtered.length;
+
+    const totalCards = filtered.reduce((sum, r) => sum + r.memCount, 0);
+    const scopeLabel = subj === 'all'
+      ? 'All Subjects'
+      : (chap === 'all' ? `${subj} (All Chapters)` : `${subj} → ${chap}`);
+    $('study-export-summary').textContent = `Scope: ${scopeLabel} • ${filtered.length} topic(s), ${totalCards} flashcard(s)`;
+
     const box = $('study-db-list');
     if (!filtered.length) {
-      box.innerHTML = '<p style="color:var(--muted);font-size:.84rem">No uploaded study cards found.</p>';
+      box.innerHTML = '<p style="color:var(--muted);font-size:.84rem">No uploaded study cards match the current Subject/Chapter filter.</p>';
       return;
     }
     box.innerHTML = filtered.map(r => `
@@ -1444,7 +1548,8 @@
             <span class="badge b-demo">${r.memCount} cards</span>
             <div style="font-size:.78rem;color:var(--muted);margin-top:3px">${esc(r.chapter)} • <code>${esc(r.path)}</code></div>
           </div>
-          <div style="display:flex;gap:5px">
+          <div style="display:flex;gap:5px;flex-wrap:wrap">
+            <button type="button" class="btn btn-light btn-sm" data-study-export="${esc(r.path)}" title="Download JSON for this topic"><i class="fas fa-download"></i> JSON</button>
             <button type="button" class="btn btn-primary btn-sm" data-study-edit="${esc(r.path)}"><i class="fas fa-pen"></i> Edit</button>
             <button type="button" class="btn btn-danger btn-sm" data-study-del="${esc(r.path)}"><i class="fas fa-trash"></i></button>
           </div>
@@ -1453,8 +1558,74 @@
   }
 
   $('btn-refresh-study-db').addEventListener('click', loadStudyDb);
-  $('study-db-filter-subj').addEventListener('change', renderStudyDbList);
+  $('study-db-filter-subj').addEventListener('change', () => {
+    populateStudyChapterFilter();
+    renderStudyDbList();
+  });
+  $('study-db-filter-chap').addEventListener('change', renderStudyDbList);
   $('study-db-search').addEventListener('input', renderStudyDbList);
+
+  $('btn-export-study-selected').addEventListener('click', () => {
+    const subj = $('study-db-filter-subj').value;
+    const chap = $('study-db-filter-chap').value;
+    if (subj === 'all' || chap === 'all') {
+      return toast('Choose both a Subject and a Chapter first');
+    }
+    const records = studyDbRecords.filter(r => r.subject === subj && r.chapter === chap);
+    if (!records.length) return toast('No study cards found for that subject & chapter');
+    const format = $('study-export-format').value;
+    const payload = buildStudyExportPayload(records, format, { subject: subj, chapter: chap });
+    const filename = `study_notes_${slugStudy(subj)}_${slugStudy(chap)}.json`;
+    downloadJsonFile(payload, filename);
+    toast(`Downloaded ${records.length} topic(s) for ${chap}`);
+  });
+
+  $('btn-export-study-filtered').addEventListener('click', () => {
+    const subj = $('study-db-filter-subj').value;
+    const chap = $('study-db-filter-chap').value;
+    const records = getFilteredStudyRecords();
+    if (!records.length) return toast('No filtered study cards to export');
+    const format = $('study-export-format').value;
+    const payload = buildStudyExportPayload(records, format, { subject: subj, chapter: chap });
+    const parts = ['study_notes'];
+    if (subj !== 'all') parts.push(slugStudy(subj));
+    if (chap !== 'all') parts.push(slugStudy(chap));
+    if (subj === 'all' && chap === 'all') parts.push('filtered');
+    downloadJsonFile(payload, `${parts.join('_')}.json`);
+    toast(`Exported ${records.length} filtered topic(s)`);
+  });
+
+  $('btn-export-study-all').addEventListener('click', () => {
+    if (!studyDbRecords.length) return toast('No study cards loaded to export');
+    const format = $('study-export-format').value;
+    const payload = buildStudyExportPayload(studyDbRecords, format, { subject: 'all', chapter: 'all' });
+    downloadJsonFile(payload, `study_notes_all_${new Date().toISOString().slice(0, 10)}.json`);
+    toast(`Exported all ${studyDbRecords.length} study card topic(s)`);
+  });
+
+  $('btn-copy-study-export').addEventListener('click', () => {
+    const subj = $('study-db-filter-subj').value;
+    const chap = $('study-db-filter-chap').value;
+    const records = getFilteredStudyRecords();
+    if (!records.length) return toast('No filtered study cards to copy');
+    const payload = buildStudyExportPayload(records, $('study-export-format').value, { subject: subj, chapter: chap });
+    const jsonText = JSON.stringify(payload, null, 2);
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(jsonText).then(() => toast('Filtered JSON copied to clipboard!')).catch(() => fallbackCopyText(jsonText));
+    } else {
+      fallbackCopyText(jsonText);
+    }
+  });
+
+  function fallbackCopyText(text) {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand('copy');
+    ta.remove();
+    toast('Filtered JSON copied to clipboard!');
+  }
 
   function renderMemCardEditorRow(card = {}) {
     const div = document.createElement('div');
@@ -1541,6 +1712,14 @@
   });
 
   $('study-db-list').addEventListener('click', e => {
+    const exportBtn = e.target.closest('button[data-study-export]');
+    if (exportBtn) {
+      const rec = studyDbRecords.find(r => r.path === exportBtn.dataset.studyExport);
+      if (!rec) return;
+      downloadJsonFile(rec.data, `study_note_${slugStudy(rec.subject)}_${slugStudy(rec.chapter)}_${slugStudy(rec.title)}.json`);
+      toast(`Exported "${rec.title}"`);
+      return;
+    }
     const editBtn = e.target.closest('button[data-study-edit]');
     if (editBtn) {
       openStudyEditModal(editBtn.dataset.studyEdit);
