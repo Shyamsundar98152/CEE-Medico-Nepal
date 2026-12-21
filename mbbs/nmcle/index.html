@@ -1193,12 +1193,17 @@
   const hasPaidAccess = access => !!access && ['approved','premium','active','paid'].includes(String(access.status || '').toLowerCase());
   const ADMIN_WA_NUMBER = '9779812240229';
 
+  /* ── BANDWIDTH-SAVING CACHE TTLs (reduces Firebase RTDB download limit) ── */
+  const TTL_SYLLABUS_MS = 12 * 60 * 60 * 1000;     // 12 hours before re-checking MCQ sets
+  const TTL_USER_RECORDS_MS = 15 * 60 * 1000;      // 15 minutes before re-fetching user records
+  const TTL_STUDY_NOTES_MS = 6 * 60 * 60 * 1000;   // 6 hours for study notes
+  const TTL_LEADERBOARD_MS = 5 * 60 * 1000;        // 5 minutes for leaderboard
+
   /* ── LINKED IMAGE DETECTION & LIGHTBOX FOR STUDY CARDS ── */
   function normalizeImageUrl(rawUrl) {
     if (!rawUrl) return '';
     const u = String(rawUrl).trim();
     if (!/^https?:\/\//i.test(u)) return '';
-    // Convert Google Drive share links to direct image links
     const driveMatch = u.match(/drive\.google\.com\/file\/d\/([^\/?#]+)/i) || u.match(/drive\.google\.com\/open\?id=([^&]+)/i);
     if (driveMatch && driveMatch[1]) {
       return `https://drive.google.com/uc?export=view&id=${driveMatch[1]}`;
@@ -1228,7 +1233,6 @@
     if (text == null) return '';
     const raw = String(text);
     const imagesFound = [];
-    // 1. Detect Markdown image syntax: ![alt](url)
     let processed = raw.replace(/!\[([^\]]*)\]\((https?:\/\/[^\s)]+)\)/gi, (_, alt, url) => {
       if (isLikelyImageUrl(url) || /^https?:\/\//i.test(url)) {
         imagesFound.push({ url, cap: alt || 'Diagram' });
@@ -1236,9 +1240,7 @@
       }
       return _;
     });
-    // 2. Escape text safely
     let html = esc(processed);
-    // 3. Detect bare image URLs inside the text
     html = html.replace(/(https?:\/\/[^\s<>"')]+)/gi, (match) => {
       const clean = match.replace(/[.,;!?]+$/, '');
       if (isLikelyImageUrl(clean)) {
@@ -1381,7 +1383,7 @@
     try { toast(String(msg).slice(0, 140), 'error'); } catch {}
   });
 
-  /* ── INDEXEDDB CACHE (OFFLINE-FIRST) ── */
+  /* ── INDEXEDDB CACHE (OFFLINE-FIRST & BANDWIDTH REDUCTION) ── */
   const IDB_NAME = 'ceemedico-offline-v2';
   const IDB_VER = 2;
   const idb = () => new Promise((res, rej) => {
@@ -1436,7 +1438,7 @@
 
   async function loadUserSnapshotFromCache(uid) {
     const snap = await cacheGet('user_' + uid);
-    if (!snap) return false;
+    if (!snap) return null;
     bookmarks = snap.bookmarks || {};
     personalNotes = snap.personalNotes || {};
     revisionQuestions = snap.revisionQuestions || { wrong: {}, unattempted: {} };
@@ -1448,7 +1450,7 @@
     if (snap.userAccess) userAccess = snap.userAccess;
     const cachedCourse = normalizeCourse(snap.selectedCourse) || normalizeCourse(lsGet('ceemed_course_' + uid));
     if (cachedCourse) syncCourseUI(cachedCourse);
-    return true;
+    return snap;
   }
 
   async function enqueueSync(op) {
@@ -1848,7 +1850,7 @@
     if (name === 'wrong') renderRevision();
     if (name === 'bookmarks') renderBookmarks();
     if (name === 'analytics') renderAnalytics();
-    if (name === 'leaderboard') loadLeaderboard();
+    if (name === 'leaderboard') loadLeaderboard(false);
     if (name === 'schedule') loadSchedules();
     if (name === 'history') renderHistory();
   };
@@ -1940,7 +1942,6 @@
     const buttons = [$('btn-google-signin'), $('btn-gate-google')].filter(Boolean);
     buttons.forEach(b => { b.disabled = true; b.setAttribute('aria-busy', 'true'); });
     try {
-      // On iPad/iOS Safari, prefer LOCAL persistence with fallback to SESSION so storage errors don't block login
       try {
         await auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL);
       } catch (persistErr) {
@@ -1952,7 +1953,6 @@
       const provider = new firebase.auth.GoogleAuthProvider();
       provider.setCustomParameters({ prompt: 'select_account' });
 
-      // On iPad/iOS, always try popup first (avoids ITP redirect state loss & auth/missing-initial-state)
       try {
         await auth.signInWithPopup(provider);
       } catch (popupErr) {
@@ -2278,7 +2278,7 @@
 
       if (!ok) return;
 
-      await loadUserRecords();
+      await loadUserRecords(false);
       if (runId !== authStateVersion || (auth.currentUser && auth.currentUser.uid) !== user.uid) return;
 
       await loadSyllabusWithCache(false);
@@ -2314,14 +2314,19 @@
     }
   } catch (e) {}
 
-  /* ── USER SYNCED RECORDS ── */
-  async function loadUserRecords() {
+  /* ── USER SYNCED RECORDS (CACHE-FIRST, TTL-AWARE) ── */
+  async function loadUserRecords(force = false) {
     const uid = currentUser.uid;
-    const hadCache = await loadUserSnapshotFromCache(uid);
-    if (hadCache) renderDashboard();
+    const snap = await loadUserSnapshotFromCache(uid);
+    if (snap) renderDashboard();
 
     if (!navigator.onLine) {
-      if (hadCache) toast('Loaded offline cache — quizzes available', 'info');
+      if (snap) toast('Loaded offline cache — quizzes available', 'info');
+      return;
+    }
+
+    // Skip downloading all user records again if cached recently (saves RTDB bandwidth)
+    if (!force && snap && snap.savedAt && (Date.now() - snap.savedAt < TTL_USER_RECORDS_MS)) {
       return;
     }
 
@@ -2345,7 +2350,7 @@
       renderDashboard();
       await flushSyncQueue();
     } catch (e) {
-      if (hadCache) toast('Server unreachable — using local cache', 'info');
+      if (snap) toast('Server unreachable — using local cache', 'info');
       else throw e;
     }
   }
@@ -2371,12 +2376,15 @@
     if ($('view-cards').classList.contains('active')) renderStudyCards();
   }
 
+  /* ── SYLLABUS LOADER (STRICT CACHE-FIRST + 12h TTL TO PREVENT UNWANTED DOWNLOADS) ── */
   async function loadSyllabusWithCache(force) {
     const key = 'sets_' + activeModule;
     const cached = await cacheGet(key);
     if (cached && cached.raw && !force) {
       applySets(cached.raw);
-      if (navigator.onLine) {
+      const isStale = !cached.savedAt || (Date.now() - cached.savedAt > TTL_SYLLABUS_MS);
+      // Only re-download from Firebase if cache is older than 12 hours or user clicked Sync DB
+      if (navigator.onLine && isStale) {
         db.ref(modPath()).once('value').then(snap => {
           const raw = snap.val() || {};
           const sig = calcSig(raw);
@@ -2384,6 +2392,9 @@
             applySets(raw);
             cacheSet(key, { sig, raw, savedAt: Date.now() });
             toast('New MCQs synced!', 'success');
+          } else {
+            // Update timestamp so we don't re-check for another 12 hours
+            cacheSet(key, { sig: cached.sig, raw: cached.raw, savedAt: Date.now() });
           }
         }).catch(() => {});
       }
@@ -2418,7 +2429,7 @@
   $('btn-force-sync').onclick = async () => {
     await loadSyllabusWithCache(true);
     await flushSyncQueue();
-    if (currentUser) await loadUserRecords();
+    if (currentUser) await loadUserRecords(true);
   };
 
   function populateSubjectDropdowns() {
@@ -2988,9 +2999,11 @@
         toast('Exam saved offline — will auto-sync when online', 'info');
       }
       examResults.unshift({ id: resultId, ...result });
+      await cacheSet(`review_${resultId}`, reviewItems); // Cache review locally so opening it never re-downloads
       await persistUserSnapshot();
     } catch (err) {
       examResults.unshift({ id: localId, ...result });
+      await cacheSet(`review_${localId}`, reviewItems);
       await persistUserSnapshot();
       toast('Saved locally, sync pending: ' + (err.message || 'offline'), 'info');
     }
@@ -3007,7 +3020,7 @@
     loadDaily();
   }
 
-  /* ── FIXED DAILY PYQ CHALLENGE ── */
+  /* ── DAILY PYQ CHALLENGE (BANDWIDTH-OPTIMIZED: REUSES ALREADY LOADED flatQuestions) ── */
   const seed = s => {
     let h = 2166136261;
     for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
@@ -3024,7 +3037,7 @@
       if (cachedDaily && Array.isArray(cachedDaily.questions) && cachedDaily.questions.length) {
         window._localDailyCache = window._localDailyCache || {};
         window._localDailyCache[`${mod}_${date}`] = cachedDaily;
-        if (!navigator.onLine) return cachedDaily;
+        return cachedDaily; // Return immediately from cache without downloading dailyQuizzes or rawSets again
       }
     } catch (e) {}
 
@@ -3049,30 +3062,9 @@
     const bySub = {};
     const seen = new Set();
     const pool = [];
-    let rawSets = null;
-    try {
-      rawSets = await dbGet(DAILY_PATH[mod]);
-    } catch (e) {}
 
-    if (rawSets && typeof rawSets === 'object') {
-      Object.entries(rawSets).forEach(([sk, s]) => {
-        Object.entries((s && s.questions) || {}).forEach(([k, q]) => {
-          if (!q || !q.question || q.verified === false || !q.options || q.options[Number(q.correct)] === undefined) return;
-          const norm = q.question.trim().toLowerCase();
-          if (seen.has(norm)) return;
-          seen.add(norm);
-          pool.push({
-            id: `${mod}_${sk}_${k}`,
-            question: q.question,
-            options: q.options,
-            correct: Number(q.correct),
-            explanation: q.explanation || '',
-            subject: q.subject || (s && s.subject) || 'Other',
-            year: q.year ? String(q.year) : ''
-          });
-        });
-      });
-    } else if (flatQuestions && flatQuestions.length) {
+    // Reuse already-loaded flatQuestions in memory to avoid re-downloading the entire mcq_sets tree!
+    if (mod === activeModule && flatQuestions && flatQuestions.length) {
       flatQuestions.forEach(q => {
         if (!q || !q.question || !q.options || q.options[Number(q.correct)] === undefined) return;
         const norm = q.question.trim().toLowerCase();
@@ -3088,6 +3080,29 @@
           year: q.year ? String(q.year) : ''
         });
       });
+    } else {
+      // Check IndexedDB cache for the target module before hitting Firebase
+      const cachedSets = await cacheGet('sets_' + mod);
+      const rawSets = (cachedSets && cachedSets.raw) ? cachedSets.raw : (navigator.onLine ? await dbGet(DAILY_PATH[mod]).catch(() => null) : null);
+      if (rawSets && typeof rawSets === 'object') {
+        Object.entries(rawSets).forEach(([sk, s]) => {
+          Object.entries((s && s.questions) || {}).forEach(([k, q]) => {
+            if (!q || !q.question || q.verified === false || !q.options || q.options[Number(q.correct)] === undefined) return;
+            const norm = q.question.trim().toLowerCase();
+            if (seen.has(norm)) return;
+            seen.add(norm);
+            pool.push({
+              id: `${mod}_${sk}_${k}`,
+              question: q.question,
+              options: q.options,
+              correct: Number(q.correct),
+              explanation: q.explanation || '',
+              subject: q.subject || (s && s.subject) || 'Other',
+              year: q.year ? String(q.year) : ''
+            });
+          });
+        });
+      }
     }
 
     if (!pool.length) {
@@ -3189,18 +3204,15 @@
       if (idx >= 0) openAttemptReview(idx);
       return;
     }
-    let d = null;
-    try {
-      d = await dbGet(`dailyQuizzes/${mod}/${date}`);
-    } catch (e) {}
-    if (!d && window._localDailyCache) {
-      d = window._localDailyCache[`${mod}_${date}`];
-    }
-    if ((!d || !Array.isArray(d.questions) || !d.questions.length) && date === today) {
+    let d = (window._localDailyCache && window._localDailyCache[`${mod}_${date}`]) || null;
+    if (!d) {
       try {
         const cached = await cacheGet(`daily_${mod}_${date}`);
         if (cached && Array.isArray(cached.questions) && cached.questions.length) d = cached;
       } catch (e) {}
+    }
+    if (!d) {
+      try { d = await dbGet(`dailyQuizzes/${mod}/${date}`); } catch (e) {}
     }
     if (!d || !Array.isArray(d.questions) || !d.questions.length) {
       toast(date === today ? 'Daily quiz not ready yet. Try Sync DB or wait for admin publish.' : 'This past daily quiz was not published / cached.', 'error');
@@ -3275,11 +3287,24 @@
       }).join('') || `<p style="color:var(--text-muted)">No ${modLabel} score history yet.</p>`}`;
   }
 
-  /* ── FIREBASE STUDY NOTES & FLASHCARDS ── */
+  /* ── FIREBASE STUDY NOTES & FLASHCARDS (CACHED IN INDEXEDDB FOR 6h) ── */
   async function loadFirebaseStudyCards(force) {
     const status = $('study-load-status');
     if (!currentUser) { status.textContent = 'Please sign in to access study notes.'; return; }
     if (studyTopicsLoaded && !force) { renderStudyCards(); return; }
+
+    const cacheKey = 'study_notes_v1';
+    if (!force) {
+      const cached = await cacheGet(cacheKey);
+      if (cached && Array.isArray(cached.topics) && (Date.now() - (cached.savedAt || 0) < TTL_STUDY_NOTES_MS)) {
+        firebaseStudyTopics = cached.topics;
+        studyTopicsLoaded = true;
+        status.textContent = `${firebaseStudyTopics.length} topic(s) loaded from local cache.`;
+        renderStudyCards();
+        return;
+      }
+    }
+
     status.textContent = 'Loading study topics from Firebase…';
     try {
       const snap = await db.ref('study_notes').once('value');
@@ -3299,9 +3324,18 @@
       });
       firebaseStudyTopics = topics.sort((a,b) => `${a.subject}/${a.chapter}/${a.title}`.localeCompare(`${b.subject}/${b.chapter}/${b.title}`));
       studyTopicsLoaded = true;
+      await cacheSet(cacheKey, { topics: firebaseStudyTopics, savedAt: Date.now() });
       status.textContent = `${firebaseStudyTopics.length} topic(s) loaded from Firebase.`;
       renderStudyCards();
     } catch (err) {
+      const cached = await cacheGet(cacheKey);
+      if (cached && Array.isArray(cached.topics)) {
+        firebaseStudyTopics = cached.topics;
+        studyTopicsLoaded = true;
+        status.textContent = `${firebaseStudyTopics.length} topic(s) loaded from offline cache.`;
+        renderStudyCards();
+        return;
+      }
       status.textContent = `Could not load study notes: ${err.message}. Check sign-in and study_notes read rules.`;
       $('cards-list').innerHTML = '<p style="color:var(--danger);font-size:.85rem">Unable to load the study library. Please try Refresh.</p>';
     }
@@ -3397,9 +3431,6 @@
     $('study-load-status').textContent = `${filtered.length} of ${firebaseStudyTopics.length} topic(s) shown.`;
   }
 
-  // Flexible media renderer shared by every subject/chapter/topic.
-  // Supports legacy image strings and rich objects with description, caption,
-  // attribution, license, source, and placement metadata.
   function studyMediaItems(node) {
     if (!node) return [];
     return Array.isArray(node) ? node : (typeof node === 'object' ? Object.values(node) : [node]);
@@ -3426,12 +3457,6 @@
     return figures.length ? `<div class="study-media-grid">${figures.join('')}</div>` : '';
   }
 
-  function renderStudyMediaBlock(media, headingLabel) {
-    const figures = studyMediaItems(media).map(item => renderStudyMediaItem(item, headingLabel || 'Linked diagram')).filter(Boolean);
-    if (!figures.length) return '';
-    return `<div class="study-section-box study-sec-quick"><h4><i class="fas fa-images"></i> ${esc(headingLabel || 'Diagrams & Linked Images')} (${figures.length})</h4><div class="study-media-grid">${figures.join('')}</div></div>`;
-  }
-
   function renderStudyTopicDetail(t) {
     const arr = v => Array.isArray(v) ? v : [];
     const allMedia = studyMediaItems(t.media);
@@ -3446,7 +3471,6 @@
         const pos = String(place.position || place.at || (target ? 'afterSection' : 'afterTitle')).toLowerCase();
         const targetMatches = !target || sectionKey(target) === sectionKey(sectionHeading);
         const positionMatches = pos === String(position).toLowerCase();
-        // afterSection is the default placement when a section target is provided.
         return targetMatches && (positionMatches || (target && position === 'afterSection'));
       }).sort((a, b) => Number(placementOf(a).order || 0) - Number(placementOf(b).order || 0));
       const html = matches.map(item => {
@@ -3580,12 +3604,13 @@
         if (note) {
           personalNotes[b.id] = { id: b.id, note, question: b.question, subject: b.subject, updatedAt: Date.now() };
           await offlineAwareWrite(`users/${currentUser.uid}/personalNotes/${b.id}`, personalNotes[b.id], 'set');
+          toast(navigator.onLine ? 'Note updated' : 'Note updated offline — will sync', 'success');
         } else {
           delete personalNotes[b.id];
           await offlineAwareWrite(`users/${currentUser.uid}/personalNotes/${b.id}`, null, 'remove');
+          toast(navigator.onLine ? 'Note deleted' : 'Note deleted offline — will sync');
         }
         await persistUserSnapshot();
-        toast(navigator.onLine ? 'Note synced' : 'Note saved offline — will sync', 'success');
       };
       card.appendChild(ta);
       container.appendChild(card);
@@ -3598,162 +3623,210 @@
     delete bookmarks[id];
     await offlineAwareWrite(`users/${currentUser.uid}/bookmarks/${id}`, null, 'remove');
     await persistUserSnapshot();
+    toast(navigator.onLine ? 'Bookmark removed' : 'Bookmark removed offline — will sync');
     renderBookmarks();
     renderPracticeIndex();
   };
 
-  /* ── LEADERBOARD + DAILY RANKING & SAME-DAY ANALYSIS ── */
-  async function loadLeaderboard() {
-    const todayStr = nptDate();
-    const modFilter = $('lb-module').value.toUpperCase();
-    if ($('daily-lb-date')) $('daily-lb-date').textContent = todayStr;
-    if ($('daily-lb-mod-badge')) $('daily-lb-mod-badge').textContent = modFilter || 'All Modules';
+  /* ── LEADERBOARD (LIMITED TO LAST 500 ENTRIES + 5-MIN CACHE TO SAVE BANDWIDTH) ── */
+  const toNstDay = ts => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kathmandu' }).format(new Date(ts));
+  const toNstMonth = ts => toNstDay(ts).slice(0, 7);
 
-    const myTodayExams = examResults.filter(r => nptDate(r.submittedAt || 0) === todayStr && (!modFilter || String(r.module || '').toUpperCase() === modFilter));
-    const myTodayMarks = +myTodayExams.reduce((s, r) => s + (Number(r.marks) || 0), 0).toFixed(2);
-    const myTodayTotal = myTodayExams.reduce((s, r) => s + (Number(r.total) || 0), 0);
-    const myTodayCorr = myTodayExams.reduce((s, r) => s + (Number(r.correct) || 0), 0);
-    const myTodayAcc = myTodayTotal ? Math.round((myTodayCorr / myTodayTotal) * 100) : 0;
+  async function fetchLeaderboardRowsCached(force = false) {
+    const cacheKey = 'lb_recent_500';
+    if (!force) {
+      const cached = await cacheGet(cacheKey);
+      if (cached && Array.isArray(cached.rows) && (Date.now() - (cached.savedAt || 0) < TTL_LEADERBOARD_MS)) {
+        return cached.rows;
+      }
+    }
+    if (!navigator.onLine) {
+      const cached = await cacheGet(cacheKey);
+      return (cached && cached.rows) || [];
+    }
+    // Use limitToLast(500) instead of downloading the entire leaderboard history!
+    const snap = await db.ref('leaderboard').orderByChild('submittedAt').limitToLast(500).once('value');
+    const rows = Object.values(snap.val() || {});
+    await cacheSet(cacheKey, { rows, savedAt: Date.now() });
+    return rows;
+  }
 
-    if ($('daily-my-marks')) $('daily-my-marks').textContent = myTodayMarks;
-    if ($('daily-my-acc')) $('daily-my-acc').textContent = myTodayAcc + '%';
+  async function loadLeaderboard(force = false) {
+    const period = $('lb-period').value;
+    const mod = $('lb-module').value.toLowerCase();
+    const now = serverNow();
+    const todayStr = toNstDay(now);
+    const monthStr = toNstMonth(now);
+    $('daily-lb-date').textContent = todayStr;
+    $('daily-lb-mod-badge').textContent = mod ? mod.toUpperCase() : 'All Modules';
 
     try {
-      const raw = (await db.ref('leaderboard').once('value')).val() || {};
-      const allEntries = Object.values(raw);
-      const period = $('lb-period').value;
-      const now = serverNow();
+      const allRows = await fetchLeaderboardRowsCached(force);
+      const rankRows = sourceRows => {
+        const agg = {};
+        sourceRows.forEach(r => {
+          if (!r || !r.uid) return;
+          if (mod && String(r.module || '').toLowerCase() !== mod) return;
+          if (!agg[r.uid]) agg[r.uid] = { uid: r.uid, name: r.name || 'Student', module: r.module || 'nmcle', marks: 0, maxMarks: 0, attempts: 0 };
+          if (r.name && agg[r.uid].name === 'Student') agg[r.uid].name = r.name;
+          agg[r.uid].marks += Number(r.marks) || 0;
+          agg[r.uid].maxMarks += Number(r.maxMarks) || 0;
+          agg[r.uid].attempts++;
+        });
+        return Object.values(agg).sort((a, b) => b.marks - a.marks);
+      };
 
-      const dailyAgg = {};
-      allEntries.forEach(r => {
-        if (!r || !r.uid) return;
-        if (nptDate(r.submittedAt || 0) !== todayStr) return;
-        if (modFilter && String(r.module || '').toUpperCase() !== modFilter) return;
-        const k = r.uid;
-        if (!dailyAgg[k]) dailyAgg[k] = { uid: r.uid, name: r.name || 'Student', module: r.module || 'nmcle', marks: 0, attempts: 0 };
-        dailyAgg[k].marks += Number(r.marks) || 0;
-        dailyAgg[k].attempts++;
-        if (r.name) dailyAgg[k].name = r.name;
-      });
-      const dailyRows = Object.values(dailyAgg).sort((a, b) => b.marks - a.marks);
-      const myIdx = currentUser ? dailyRows.findIndex(r => r.uid === currentUser.uid) : -1;
-      const topScore = dailyRows.length ? +dailyRows[0].marks.toFixed(2) : 0;
-      const avgScore = dailyRows.length ? +(dailyRows.reduce((s, r) => s + r.marks, 0) / dailyRows.length).toFixed(2) : 0;
+      const dailySource = allRows.filter(r => r && r.submittedAt && toNstDay(r.submittedAt) === todayStr);
+      const dailyList = rankRows(dailySource);
+      const myUid = currentUser ? currentUser.uid : null;
+      const myDailyIdx = myUid ? dailyList.findIndex(u => u.uid === myUid) : -1;
+      const myDailyEntry = myDailyIdx >= 0 ? dailyList[myDailyIdx] : null;
+      const myDailyExams = examResults.filter(r => r.submittedAt && toNstDay(r.submittedAt) === todayStr && (!mod || String(r.module || '').toLowerCase() === mod));
+      const myTodayAcc = myDailyExams.length ? Math.round(myDailyExams.reduce((s, r) => s + (Number(r.accuracy) || 0), 0) / myDailyExams.length) : 0;
+      const topScore = dailyList.length ? +dailyList[0].marks.toFixed(1) : 0;
+      const avgScore = dailyList.length ? +(dailyList.reduce((s, u) => s + u.marks, 0) / dailyList.length).toFixed(1) : 0;
 
-      if ($('daily-my-rank')) $('daily-my-rank').textContent = myIdx >= 0 ? `#${myIdx + 1} / ${dailyRows.length}` : (dailyRows.length ? `Unranked (${dailyRows.length})` : '—');
-      if ($('daily-top-avg')) $('daily-top-avg').textContent = `${topScore} / ${avgScore}`;
-      if ($('daily-analysis-note')) {
-        if (!dailyRows.length) {
-          $('daily-analysis-note').textContent = 'No students have completed a quiz today yet. Attempt today’s Daily PYQ or a Mock Exam to take Rank #1!';
-        } else if (myIdx >= 0) {
-          const pct = Math.round(((dailyRows.length - myIdx) / dailyRows.length) * 100);
-          const gap = +(topScore - dailyRows[myIdx].marks).toFixed(2);
-          $('daily-analysis-note').innerHTML = `Today you are ranked <strong>#${myIdx + 1} out of ${dailyRows.length}</strong> active student(s) (<strong>${pct}th percentile</strong>). ${gap > 0 ? `You are <strong>${gap} marks</strong> behind today’s #1 score (${topScore}).` : '<strong>You are leading today’s board!</strong>'}`;
-        } else {
-          $('daily-analysis-note').innerHTML = `<strong>${dailyRows.length}</strong> student(s) have ranked today with an average of <strong>${avgScore}</strong> marks. Complete any quiz today to appear on today’s live ranking!`;
-        }
-      }
-      if ($('daily-lb-tbody')) {
-        $('daily-lb-tbody').innerHTML = dailyRows.slice(0, 50).map((r, i) => {
-          const isMe = currentUser && r.uid === currentUser.uid;
-          const pct = Math.round(((dailyRows.length - i) / dailyRows.length) * 100);
-          return `<tr class="${isMe ? 'lb-me-row' : ''}"><td><strong>#${i + 1}</strong></td><td>${esc(r.name)}${isMe ? ' <span class="badge b-blue">You</span>' : ''}</td><td><span class="badge b-blue">${esc(String(r.module).toUpperCase())}</span></td><td><strong>${r.marks.toFixed(2)}</strong></td><td>${r.attempts}</td><td>${pct}th</td></tr>`;
-        }).join('') || '<tr><td colspan="6" style="text-align:center;color:var(--text-muted)">No attempts recorded today yet.</td></tr>';
+      $('daily-my-rank').textContent = myDailyIdx >= 0 ? `#${myDailyIdx + 1} / ${dailyList.length}` : '—';
+      $('daily-my-marks').textContent = myDailyEntry ? +myDailyEntry.marks.toFixed(2) : '0';
+      $('daily-my-acc').textContent = `${myTodayAcc}%`;
+      $('daily-top-avg').textContent = `${topScore} / ${avgScore}`;
+
+      if (myDailyEntry) {
+        const gap = Math.max(0, +(topScore - myDailyEntry.marks).toFixed(2));
+        const pct = Math.round(((dailyList.length - myDailyIdx) / dailyList.length) * 100);
+        $('daily-analysis-note').innerHTML = `<strong>Today’s Analysis:</strong> You ranked <strong>#${myDailyIdx + 1}</strong> out of <strong>${dailyList.length}</strong> students today (${pct}th percentile) across <strong>${myDailyEntry.attempts}</strong> attempt(s). ${gap === 0 ? '🏆 You are currently #1 on today’s leaderboard!' : `You are <strong>${gap}</strong> marks behind today’s #1 score (${topScore}).`}`;
+      } else {
+        $('daily-analysis-note').innerHTML = `<strong>Today’s Analysis:</strong> You have not submitted any test yet today (${todayStr} NST). Complete a Daily PYQ or Mock Exam to appear in today’s live ranking!`;
       }
 
-      const agg = {};
-      allEntries.forEach(r => {
-        if (!r || !r.uid) return;
-        if (modFilter && String(r.module || '').toUpperCase() !== modFilter) return;
-        const ts = r.submittedAt || 0;
-        if (period === 'daily' && nptDate(ts) !== todayStr) return;
-        if (period === 'weekly' && now - ts > 7 * ONE_DAY_MS) return;
-        if (period === 'monthly' && now - ts > 30 * ONE_DAY_MS) return;
-        const k = r.uid;
-        if (!agg[k]) agg[k] = { uid: r.uid, name: r.name || 'Student', module: r.module || 'nmcle', marks: 0, attempts: 0 };
-        agg[k].marks += Number(r.marks) || 0; agg[k].attempts++;
-        if (r.name) agg[k].name = r.name;
+      $('daily-lb-tbody').innerHTML = dailyList.slice(0, 50).map((u, i) => {
+        const isMe = myUid && u.uid === myUid;
+        const pct = Math.round(((dailyList.length - i) / dailyList.length) * 100);
+        const modText = String(u.module || 'nmcle').toUpperCase();
+        return `<tr class="${isMe ? 'lb-me-row' : ''}"><td><strong>#${i + 1}</strong></td><td>${esc(u.name || 'Student')}${isMe ? ' <span class="badge b-blue">You</span>' : ''}</td><td><span class="badge b-blue">${esc(modText)}</span></td><td>${+u.marks.toFixed(2)}</td><td>${u.attempts}</td><td>${pct}%ile</td></tr>`;
+      }).join('') || '<tr><td colspan="6" style="text-align:center;color:var(--text-muted)">No attempts recorded yet today. Be the first!</td></tr>';
+
+      const mainSource = allRows.filter(r => {
+        if (!r || !r.submittedAt) return false;
+        if (period === 'daily' && toNstDay(r.submittedAt) !== todayStr) return false;
+        if (period === 'weekly' && now - r.submittedAt > 7 * ONE_DAY_MS) return false;
+        if (period === 'monthly' && toNstMonth(r.submittedAt) !== monthStr) return false;
+        return true;
       });
-      const rows = Object.values(agg).sort((a, b) => b.marks - a.marks);
-      $('lb-tbody').innerHTML = rows.slice(0, 50).map((r, i) => {
-        const isMe = currentUser && r.uid === currentUser.uid;
-        const pct = Math.round(((rows.length - i) / rows.length) * 100);
-        return `<tr class="${isMe ? 'lb-me-row' : ''}"><td><strong>#${i + 1}</strong></td><td>${esc(r.name)}${isMe ? ' <span class="badge b-blue">You</span>' : ''}</td><td><span class="badge b-blue">${esc(String(r.module).toUpperCase())}</span></td><td><strong>${r.marks.toFixed(2)}</strong></td><td>${r.attempts}</td><td>${pct}th</td></tr>`;
-      }).join('') || '<tr><td colspan="6" style="text-align:center;color:var(--text-muted)">No leaderboard entries for this filter yet.</td></tr>';
+      const list = rankRows(mainSource);
+      $('lb-tbody').innerHTML = list.slice(0, 50).map((u, i) => {
+        const isMe = myUid && u.uid === myUid;
+        const pct = Math.round(((list.length - i) / list.length) * 100);
+        const modText = String(u.module || 'nmcle').toUpperCase();
+        return `<tr class="${isMe ? 'lb-me-row' : ''}"><td><strong>#${i + 1}</strong></td><td>${esc(u.name || 'Student')}${isMe ? ' <span class="badge b-blue">You</span>' : ''}</td><td><span class="badge b-blue">${esc(modText)}</span></td><td>${+u.marks.toFixed(2)}</td><td>${u.attempts}</td><td>${pct}%ile</td></tr>`;
+      }).join('') || '<tr><td colspan="6" style="text-align:center;color:var(--text-muted)">No entries yet for this filter.</td></tr>';
     } catch (e) {
-      $('lb-tbody').innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--danger)">Failed to load leaderboard.</td></tr>';
-      if ($('daily-lb-tbody')) $('daily-lb-tbody').innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--danger)">Failed to load today’s ranking.</td></tr>';
+      $('daily-lb-tbody').innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--text-muted)">Unable to load today’s rankings right now.</td></tr>';
+      $('lb-tbody').innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--text-muted)">Unable to load leaderboard right now.</td></tr>';
     }
   }
-  $('lb-period').onchange = $('lb-module').onchange = loadLeaderboard;
+  $('lb-period').onchange = $('lb-module').onchange = () => loadLeaderboard(false);
 
   async function loadSchedules() {
-    try {
-      const raw = (await db.ref('scheduledTests').once('value')).val() || {};
-      const list = Object.entries(raw).map(([id, v]) => ({ id, ...v })).sort((a, b) => (a.startAt || 0) - (b.startAt || 0));
-      const now = serverNow();
-      const format = t => new Date(t).toLocaleString('en-GB', { timeZone: 'Asia/Kathmandu' }) + ' NST';
-      $('schedule-list').innerHTML = list.map(s => {
-        const isLive = now >= (s.startAt || 0) && now <= (s.endAt || 0);
-        const state = isLive ? '<span class="badge b-green">LIVE NOW</span>' : now < s.startAt ? '<span class="badge b-amber">UPCOMING</span>' : '<span class="badge b-red">ENDED</span>';
-        const used = examResults.some(r => r.scheduleId === s.id);
-        return `<div style="padding:14px;border:1px solid var(--border);border-radius:var(--radius);margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
-          <div>${state} <strong style="margin-left:6px">${esc(s.title)}</strong><br><small style="color:var(--text-muted)">${esc((s.module || '').toUpperCase())} • ${format(s.startAt)} → ${format(s.endAt)} • ${s.duration || 45} min</small></div>
-          ${used ? '<span class="badge b-purple">Attempted</span>' : isLive ? `<button type="button" class="btn btn-primary btn-sm" data-sched-id="${esc(s.id)}">Start Test</button>` : ''}
-        </div>`;
-      }).join('') || '<p style="color:var(--text-muted)">No scheduled tests right now.</p>';
-      window._schedCache = raw;
-    } catch (e) { $('schedule-list').innerHTML = '<p style="color:var(--danger)">Failed to load schedules.</p>'; }
+    $('nst-clock').textContent = new Date(serverNow()).toLocaleString('en-GB', { timeZone: 'Asia/Kathmandu' }) + ' NST';
+    const snap = await db.ref('scheduledTests').once('value');
+    const now = serverNow();
+    const list = Object.entries(snap.val() || {}).map(([id, v]) => ({ id, ...v })).sort((a, b) => (a.startAt || 0) - (b.startAt || 0));
+    $('schedule-list').innerHTML = list.map(t => {
+      const done = examResults.some(r => r.scheduleId === t.id);
+      const state = now < t.startAt ? 'Upcoming' : (t.endAt && now > t.endAt) ? 'Closed' : 'Live Now';
+      const badge = state === 'Live Now' ? 'b-green' : state === 'Upcoming' ? 'b-amber' : 'b-red';
+      return `<div style="padding:14px;border:1px solid var(--border);border-radius:var(--radius);margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+        <div>
+          <span class="badge ${badge}">${state}</span> <span class="badge b-blue">${esc((t.module || 'nmcle').toUpperCase())}</span>
+          <h4 style="margin-top:4px">${esc(t.title)}</h4>
+          <small style="color:var(--text-muted)">Start: ${new Date(t.startAt).toLocaleString('en-GB', { timeZone: 'Asia/Kathmandu' })} NST • ${t.durationMins || 60} mins</small>
+        </div>
+        ${done ? '<span class="badge b-green">Attempted</span>' : state === 'Live Now' ? `<button type="button" class="btn btn-primary btn-sm" onclick="startScheduled('${esc(t.id)}')">Start Test</button>` : ''}
+      </div>`;
+    }).join('') || '<p style="color:var(--text-muted)">No scheduled tests published by Admin yet.</p>';
   }
-  $('schedule-list').onclick = e => {
-    const btn = e.target.closest('[data-sched-id]');
-    if (!btn) return;
-    const s = (window._schedCache || {})[btn.dataset.schedId];
-    if (!s) return;
-    const pool = flatQuestions.filter(q => !s.subject || s.subject === 'All' || q.subject === s.subject).sort(() => Math.random() - 0.5).slice(0, s.count || 50);
-    if (!pool.length) { toast('No matching MCQs found', 'error'); return; }
-    launchQuiz(s.title, pool, 'exam', s.duration || 45, s.pos || 1, s.neg || 0, null, btn.dataset.schedId);
+  window.startScheduled = async id => {
+    const t = (await db.ref(`scheduledTests/${id}`).once('value')).val();
+    if (!t) return;
+    if (examResults.some(r => r.scheduleId === id)) { toast('You already attempted this scheduled test.'); return; }
+    const pool = flatQuestions.filter(q => !t.subject || t.subject === 'All' || q.subject === t.subject).slice().sort(() => Math.random() - 0.5).slice(0, t.totalQuestions || 50);
+    if (!pool.length) { toast('No questions available for this test', 'error'); return; }
+    launchQuiz(t.title, pool, 'exam', t.durationMins || 60, t.pos || 1, t.neg || 0, null, id);
   };
 
   function renderHistory() {
     const modResults = courseExamResults();
     const modLabel = activeModule === 'nursing' ? 'NURSING' : activeModule.toUpperCase();
     if ($('hist-course-lbl')) $('hist-course-lbl').textContent = modLabel;
-    $('hist-tbody').innerHTML = modResults.map(r => `<tr>
-      <td>${new Date(r.submittedAt).toLocaleString('en-GB')}</td>
-      <td><strong>${esc(r.title)}</strong></td>
-      <td><strong>${r.marks}/${r.maxMarks}</strong></td>
-      <td>${r.correct}/${r.wrong}/${r.skipped}</td>
-      <td><span class="badge b-blue">${r.accuracy}%</span></td>
-      <td><button type="button" class="btn btn-ghost btn-sm" data-rev-id="${esc(r.id)}">Review</button></td>
-    </tr>`).join('') || `<tr><td colspan="6" style="text-align:center;color:var(--text-muted)">No ${modLabel} examination history yet.</td></tr>`;
+    $('hist-tbody').innerHTML = modResults.map(r => {
+      const globalIdx = examResults.indexOf(r);
+      return `<tr>
+        <td>${new Date(r.submittedAt).toLocaleDateString('en-GB')}</td>
+        <td><strong>${esc(r.title)}</strong></td>
+        <td>${r.marks}/${r.maxMarks}</td>
+        <td>${r.correct}/${r.wrong}/${r.skipped}</td>
+        <td>${r.accuracy}%</td>
+        <td><button type="button" class="btn btn-ghost btn-sm" data-rev-idx="${globalIdx}">Review</button></td>
+      </tr>`;
+    }).join('') || `<tr><td colspan="6" style="text-align:center;color:var(--text-muted)">No ${modLabel} examination history yet.</td></tr>`;
   }
   $('hist-tbody').onclick = e => {
-    const btn = e.target.closest('[data-rev-id]');
-    if (!btn) return;
-    openAttemptReviewById(btn.dataset.revId);
+    const b = e.target.closest('[data-rev-idx]');
+    if (b) openAttemptReview(Number(b.dataset.revIdx));
   };
 
-  window.openAttemptReview = async i => {
-    const r = examResults[i];
-    if (r) openAttemptReviewById(r.id);
-  };
-
-  window.openAttemptReviewById = async id => {
-    const r = examResults.find(x => x.id === id);
+  async function openAttemptReview(idx) {
+    const r = examResults[idx];
     if (!r) return;
-    let items = [];
-    try { items = (await db.ref(`users/${currentUser.uid}/reviews/${r.id}`).once('value')).val() || []; } catch {}
+    let items = null;
+    // Check IndexedDB cache first so opening past reviews doesn't re-download from Firebase
+    try { items = await cacheGet(`review_${r.id}`); } catch (e) {}
+    if (!items && r.id && !String(r.id).startsWith('local_') && navigator.onLine) {
+      try {
+        items = (await db.ref(`users/${currentUser.uid}/reviews/${r.id}`).once('value')).val() || [];
+        if (items.length) await cacheSet(`review_${r.id}`, items);
+      } catch (e) {}
+    }
+    items = items || [];
     $('attempt-review-content').innerHTML = `
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:14px">
-        <h3 class="card-title" style="margin:0">${esc(r.title)} — ${r.marks}/${r.maxMarks} (${r.accuracy}%)</h3>
-        <button type="button" class="btn btn-ghost btn-sm" onclick="$('attempt-review-drawer').classList.remove('open')">Close</button>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px">
+        <div>
+          <h3 style="margin:0">${esc(r.title)}</h3>
+          <small style="color:var(--text-muted)">${r.marks}/${r.maxMarks} • ${r.accuracy}% Accuracy • ${new Date(r.submittedAt).toLocaleString('en-GB', { timeZone: 'Asia/Kathmandu' })} NST</small>
+        </div>
+        <button type="button" class="btn btn-ghost btn-sm" id="btn-close-review">Close</button>
       </div>
-      ${items.length ? items.map((item, idx) => renderReviewItemHTML(item, idx)).join('') : '<p style="color:var(--text-muted)">Detailed review not saved for this older attempt.</p>'}`;
+      ${items.length ? items.map((x, i) => renderReviewItemHTML(x, i)).join('') : '<p style="color:var(--text-muted)">No detailed review stored for this attempt.</p>'}`;
+    $('btn-close-review').onclick = () => $('attempt-review-drawer').classList.remove('open');
     $('attempt-review-drawer').classList.add('open');
-  };
+  }
 
-  /* ── INSTALL APP / CREATE SHORTCUT (PWA) ── */
+  /* ── OFFLINE INDICATOR, SERVICE WORKER & APP INSTALL ── */
+  const setOfflineUI = () => {
+    const chip = $('offline-chip');
+    if (chip) {
+      chip.classList.toggle('show', !navigator.onLine);
+      chip.classList.toggle('show-mobile', !navigator.onLine);
+    }
+  };
+  window.addEventListener('online', () => {
+    setOfflineUI();
+    toast('Back online — syncing offline progress…', 'success');
+    flushSyncQueue().then(() => {
+      if (currentUser) loadUserRecords(true).catch(() => {});
+    }).catch(() => {});
+  });
+  window.addEventListener('offline', () => {
+    setOfflineUI();
+    toast('Offline mode — cached MCQs & quizzes remain available', 'info');
+  });
+  setOfflineUI();
+
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  }
+
   let deferredInstallPrompt = null;
   window.addEventListener('beforeinstallprompt', e => {
     e.preventDefault();
@@ -3767,44 +3840,13 @@
     if (deferredInstallPrompt) {
       deferredInstallPrompt.prompt();
       const { outcome } = await deferredInstallPrompt.userChoice;
-      if (outcome === 'accepted') toast('Installing CEE Medico Nepal…', 'success');
       deferredInstallPrompt = null;
-    } else {
-      $('install-modal').classList.add('open');
+      if (outcome === 'accepted') toast('Installing CEE Medico Nepal…', 'success');
+      return;
     }
+    $('install-modal').classList.add('open');
   };
   $('install-modal').onclick = e => { if (e.target === $('install-modal')) $('install-modal').classList.remove('open'); };
-
-  /* ── OFFLINE / ONLINE STATUS INDICATOR & AUTO SYNC ── */
-  function updateOnlineUI() {
-    const off = !navigator.onLine;
-    const chip = $('offline-chip');
-    if (chip) chip.classList.toggle('show', off);
-    if (!off && currentUser) {
-      flushSyncQueue().catch(() => {});
-      loadSyllabusWithCache(false).catch(() => {});
-    }
-  }
-  window.addEventListener('online', () => {
-    updateOnlineUI();
-    toast('Back online — syncing saved changes…', 'success');
-  });
-  window.addEventListener('offline', () => {
-    updateOnlineUI();
-    toast('You are offline — cached MCQs & quizzes remain available.', 'info');
-  });
-  updateOnlineUI();
-
-  /* ── SERVICE WORKER REGISTRATION ── */
-  if ('serviceWorker' in navigator) {
-    window.addEventListener('load', () => {
-      navigator.serviceWorker.register('/sw.js').then(reg => {
-        if (reg && reg.update) reg.update().catch(() => {});
-      }).catch(() => {
-        navigator.serviceWorker.register('sw.js').catch(() => {});
-      });
-    });
-  }
 </script>
 </body>
 </html>
