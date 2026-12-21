@@ -98,16 +98,20 @@
     .file-drop{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px;border:1.5px dashed var(--border);border-radius:var(--radius-sm);background:var(--subtle);margin-bottom:12px}
     .file-drop.dragover{background:var(--primary-soft);border-color:var(--primary)}
 
-    /* Study Cards Bulk Upload */
+    /* Study Cards Bulk Upload & Editor */
     .study-stats{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
     .study-error-box{margin-top:10px;padding:10px 12px;border-radius:var(--radius-sm);background:var(--danger-bg);color:var(--danger);font-size:.8rem;max-height:140px;overflow-y:auto;display:none}
     .progress-wrap{width:100%;height:8px;background:var(--border-light);border-radius:99px;overflow:hidden;margin-top:10px;display:none}
     .progress-bar{height:100%;width:0%;background:linear-gradient(90deg,var(--primary),var(--success));transition:width .2s ease}
+    .study-list-scroll{max-height:460px;overflow-y:auto;padding-right:4px}
+    .mem-card-row{background:var(--surface);border:1px solid var(--border-light);border-radius:var(--radius-sm);padding:10px;margin-bottom:8px}
 
     /* Modal & Toast */
     .modal-bg{display:none;position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:2000;align-items:center;justify-content:center;padding:16px}
     .modal-bg.open{display:flex}
     .modal{background:var(--surface);border-radius:var(--radius);width:100%;max-width:440px;padding:22px;box-shadow:0 20px 40px rgba(0,0,0,0.2)}
+    .modal-lg{max-width:780px;max-height:90vh;display:flex;flex-direction:column}
+    .modal-body-scroll{overflow-y:auto;padding-right:4px;margin:10px 0}
     .toast{position:fixed;bottom:20px;right:20px;background:#0f172a;color:#fff;padding:11px 18px;border-radius:var(--radius-sm);font-size:.84rem;font-weight:700;z-index:3000;opacity:0;transform:translateY(20px);transition:.2s;pointer-events:none}
     .toast.show{opacity:1;transform:translateY(0)}
     footer{text-align:center;padding:14px;font-size:.78rem;color:var(--muted);border-top:1px solid var(--border);background:var(--surface);margin-top:auto}
@@ -266,7 +270,7 @@
       </div>
     </div>
 
-    <!-- STUDY NOTES & FLASHCARDS BULK JSON IMPORT -->
+    <!-- STUDY NOTES & FLASHCARDS BULK JSON IMPORT + LIVE EDITOR -->
     <div class="nav-panel" id="panel-study">
       <div class="card">
         <div class="toolbar-head">
@@ -317,6 +321,23 @@
         <div class="study-error-box" id="study-error-box"></div>
         <div class="auto-preview-box" id="study-preview-box" style="display:none"></div>
         <p id="study-upload-status" role="status" style="font-size:.84rem;color:var(--muted);margin-top:12px;font-weight:600"></p>
+      </div>
+
+      <!-- MANAGE & EDIT UPLOADED STUDY CARDS -->
+      <div class="card">
+        <div class="toolbar-head">
+          <h3><i class="fas fa-pen-to-square"></i> Manage Uploaded Study Cards (<span id="study-db-count">0</span>)</h3>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <select id="study-db-filter-subj" class="input" style="width:160px;min-height:34px">
+              <option value="all">All Subjects</option>
+            </select>
+            <input type="text" id="study-db-search" class="input" style="width:200px;min-height:34px" placeholder="Search title or chapter…">
+            <button type="button" class="btn btn-primary btn-sm" id="btn-refresh-study-db"><i class="fas fa-sync"></i> Refresh</button>
+          </div>
+        </div>
+        <div class="study-list-scroll" id="study-db-list">
+          <p style="color:var(--muted);font-size:.84rem">Click <strong>Refresh</strong> or open this tab to load uploaded study cards from <code>study_notes</code>.</p>
+        </div>
       </div>
 
       <div class="card">
@@ -597,6 +618,52 @@
   </div>
 </div>
 
+<!-- STUDY CARD EDIT MODAL (FOR UPLOADED DATA) -->
+<div class="modal-bg" id="study-edit-modal">
+  <div class="modal modal-lg">
+    <div class="toolbar-head" style="margin-bottom:6px">
+      <h3 style="margin:0"><i class="fas fa-pen-to-square"></i> Edit Uploaded Study Card</h3>
+      <button type="button" class="btn btn-light btn-sm" id="btn-close-study-edit"><i class="fas fa-times"></i></button>
+    </div>
+    <small id="edit-study-path-lbl" style="color:var(--muted);font-size:.76rem;display:block;margin-bottom:8px"></small>
+    <div class="modal-body-scroll">
+      <div class="grid-3">
+        <div class="form-group"><label for="edit-st-subject">Subject</label><input type="text" id="edit-st-subject" class="input"></div>
+        <div class="form-group"><label for="edit-st-chapter">Chapter</label><input type="text" id="edit-st-chapter" class="input"></div>
+        <div class="form-group"><label for="edit-st-title">Topic Title</label><input type="text" id="edit-st-title" class="input"></div>
+      </div>
+
+      <div class="form-group">
+        <label for="edit-st-objectives">Learning Objectives (one per line)</label>
+        <textarea id="edit-st-objectives" class="input" rows="2"></textarea>
+      </div>
+      <div class="form-group">
+        <label for="edit-st-revision">Quick Revision Points (one per line)</label>
+        <textarea id="edit-st-revision" class="input" rows="2"></textarea>
+      </div>
+      <div class="form-group">
+        <label for="edit-st-pearls">Clinical Pearls (one per line)</label>
+        <textarea id="edit-st-pearls" class="input" rows="2"></textarea>
+      </div>
+
+      <div style="display:flex;justify-content:space-between;align-items:center;margin:10px 0 6px">
+        <strong style="font-size:.86rem"><i class="fas fa-clone"></i> Memory Cards</strong>
+        <button type="button" class="btn btn-primary btn-sm" id="btn-add-mem-card"><i class="fas fa-plus"></i> Add Card</button>
+      </div>
+      <div id="edit-st-memcards"></div>
+
+      <div class="form-group" style="margin-top:10px">
+        <label for="edit-st-raw-json">Advanced: Full Raw JSON (optional edit for noteSections / selfTest / media)</label>
+        <textarea id="edit-st-raw-json" class="input" rows="5" style="font-family:monospace;font-size:.78rem"></textarea>
+      </div>
+    </div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;border-top:1px solid var(--border-light);padding-top:10px">
+      <button type="button" class="btn btn-light" id="btn-cancel-study-edit">Cancel</button>
+      <button type="button" class="btn btn-success" id="btn-save-study-edit"><i class="fas fa-save"></i> Save Changes</button>
+    </div>
+  </div>
+</div>
+
 <footer>&copy; 2026 CEE Medico Nepal — Admin Manager</footer>
 <div class="toast" id="toast"></div>
 
@@ -673,6 +740,7 @@
       loadLeaderboard();
       loadSchedulesAdmin();
       loadScheduleSets();
+      loadStudyDb();
     }).catch(err => toast('Auth token error: ' + err.message));
   }
 
@@ -1036,13 +1104,16 @@
       .catch(err => toast('Import error: ' + err.message));
   });
 
-  /* ── STUDY NOTES & FLASHCARDS BULK JSON UPLOAD ── */
+  /* ── STUDY NOTES & FLASHCARDS BULK JSON UPLOAD + LIVE CARD EDITOR ── */
   const slugStudy = value => String(value || '').trim().toLowerCase()
     .normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
     .replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
 
   let parsedStudyUpdates = {};
   let parsedStudyItems = [];
+  let studyDbRecords = [];
+  let editingStudyPath = null;
+  let editingStudyOriginal = null;
 
   const STUDY_JSON_GUIDE = {
     "_guide": {
@@ -1298,11 +1369,191 @@
 
       $('study-upload-status').textContent = `Success: uploaded ${uploaded} topic(s) to study_notes!`;
       toast(`Bulk uploaded ${uploaded} study card topic(s)!`);
+      loadStudyDb();
     } catch (err) {
       $('study-upload-status').textContent = 'Upload failed: ' + err.message;
       toast('Study upload error: ' + err.message);
     } finally {
       $('btn-upload-study').disabled = false;
+    }
+  });
+
+  /* ── MANAGE & EDIT UPLOADED STUDY CARDS ── */
+  function loadStudyDb() {
+    const listEl = $('study-db-list');
+    if (listEl) listEl.innerHTML = '<p style="color:var(--muted);font-size:.84rem">Loading uploaded study cards…</p>';
+    db.ref('study_notes').once('value').then(snap => {
+      const data = snap.val() || {};
+      const records = [];
+      const subjects = new Set();
+
+      Object.entries(data).forEach(([sKey, chapters]) => {
+        if (!chapters || typeof chapters !== 'object') return;
+        Object.entries(chapters).forEach(([cKey, topics]) => {
+          if (!topics || typeof topics !== 'object') return;
+          Object.entries(topics).forEach(([tKey, topic]) => {
+            if (!topic || typeof topic !== 'object') return;
+            const subject = topic.subject || sKey;
+            subjects.add(subject);
+            records.push({
+              path: `${sKey}/${cKey}/${tKey}`,
+              sKey, cKey, tKey,
+              subject,
+              chapter: topic.chapter || cKey,
+              title: topic.title || tKey,
+              memCount: Array.isArray(topic.memoryCards) ? topic.memoryCards.length : 0,
+              data: topic
+            });
+          });
+        });
+      });
+
+      studyDbRecords = records.sort((a, b) => a.subject.localeCompare(b.subject) || a.chapter.localeCompare(b.chapter) || a.title.localeCompare(b.title));
+      const subjSelect = $('study-db-filter-subj');
+      const prevVal = subjSelect.value;
+      subjSelect.innerHTML = '<option value="all">All Subjects</option>' +
+        Array.from(subjects).sort().map(s => `<option value="${esc(s)}">${esc(s)}</option>`).join('');
+      if (Array.from(subjects).includes(prevVal)) subjSelect.value = prevVal;
+
+      renderStudyDbList();
+    }).catch(err => {
+      toast('Study cards load error: ' + err.message);
+      if (listEl) listEl.innerHTML = `<p style="color:var(--danger);font-size:.84rem">Error: ${esc(err.message)}</p>`;
+    });
+  }
+
+  function renderStudyDbList() {
+    const subj = $('study-db-filter-subj').value;
+    const term = ($('study-db-search').value || '').toLowerCase();
+    const filtered = studyDbRecords.filter(r =>
+      (subj === 'all' || r.subject === subj) &&
+      (!term || r.title.toLowerCase().includes(term) || r.chapter.toLowerCase().includes(term) || r.subject.toLowerCase().includes(term))
+    );
+    $('study-db-count').textContent = filtered.length;
+    const box = $('study-db-list');
+    if (!filtered.length) {
+      box.innerHTML = '<p style="color:var(--muted);font-size:.84rem">No uploaded study cards found.</p>';
+      return;
+    }
+    box.innerHTML = filtered.map(r => `
+      <div class="q-item">
+        <div class="q-item-head">
+          <div style="flex:1">
+            <strong>${esc(r.title)}</strong>
+            <span class="badge b-blue">${esc(r.subject)}</span>
+            <span class="badge b-demo">${r.memCount} cards</span>
+            <div style="font-size:.78rem;color:var(--muted);margin-top:3px">${esc(r.chapter)} • <code>${esc(r.path)}</code></div>
+          </div>
+          <div style="display:flex;gap:5px">
+            <button type="button" class="btn btn-primary btn-sm" data-study-edit="${esc(r.path)}"><i class="fas fa-pen"></i> Edit</button>
+            <button type="button" class="btn btn-danger btn-sm" data-study-del="${esc(r.path)}"><i class="fas fa-trash"></i></button>
+          </div>
+        </div>
+      </div>`).join('');
+  }
+
+  $('btn-refresh-study-db').addEventListener('click', loadStudyDb);
+  $('study-db-filter-subj').addEventListener('change', renderStudyDbList);
+  $('study-db-search').addEventListener('input', renderStudyDbList);
+
+  function renderMemCardEditorRow(card = {}) {
+    const div = document.createElement('div');
+    div.className = 'mem-card-row';
+    div.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+        <small style="font-weight:700;color:var(--muted)">Flashcard</small>
+        <button type="button" class="btn btn-danger btn-sm" data-remove-memcard="1"><i class="fas fa-times"></i></button>
+      </div>
+      <div class="grid-2">
+        <div class="form-group" style="margin-bottom:6px"><label>Front (Question)</label><input type="text" class="input mem-front" value="${esc(card.front || '')}"></div>
+        <div class="form-group" style="margin-bottom:6px"><label>Back (Answer)</label><input type="text" class="input mem-back" value="${esc(card.back || '')}"></div>
+      </div>
+      <div class="form-group" style="margin-bottom:0"><label>Explanation (Optional)</label><input type="text" class="input mem-exp" value="${esc(card.explanation || '')}"></div>
+    `;
+    div.querySelector('[data-remove-memcard]').addEventListener('click', () => div.remove());
+    return div;
+  }
+
+  function openStudyEditModal(path) {
+    const rec = studyDbRecords.find(r => r.path === path);
+    if (!rec) return;
+    editingStudyPath = rec.path;
+    editingStudyOriginal = JSON.parse(JSON.stringify(rec.data || {}));
+
+    $('edit-study-path-lbl').textContent = `Path: study_notes/${rec.path}`;
+    $('edit-st-subject').value = rec.data.subject || rec.subject;
+    $('edit-st-chapter').value = rec.data.chapter || rec.chapter;
+    $('edit-st-title').value = rec.data.title || rec.title;
+    $('edit-st-objectives').value = Array.isArray(rec.data.learningObjectives) ? rec.data.learningObjectives.join('\n') : '';
+    $('edit-st-revision').value = Array.isArray(rec.data.quickRevision) ? rec.data.quickRevision.join('\n') : '';
+    $('edit-st-pearls').value = Array.isArray(rec.data.clinicalPearls) ? rec.data.clinicalPearls.join('\n') : '';
+
+    const memWrap = $('edit-st-memcards');
+    memWrap.innerHTML = '';
+    const cards = Array.isArray(rec.data.memoryCards) ? rec.data.memoryCards : [];
+    cards.forEach(c => memWrap.appendChild(renderMemCardEditorRow(c)));
+
+    $('edit-st-raw-json').value = JSON.stringify(rec.data, null, 2);
+    $('study-edit-modal').classList.add('open');
+  }
+
+  $('btn-add-mem-card').addEventListener('click', () => {
+    $('edit-st-memcards').appendChild(renderMemCardEditorRow({ front: '', back: '', explanation: '' }));
+  });
+
+  const closeStudyEditModal = () => { $('study-edit-modal').classList.remove('open'); editingStudyPath = null; editingStudyOriginal = null; };
+  $('btn-close-study-edit').addEventListener('click', closeStudyEditModal);
+  $('btn-cancel-study-edit').addEventListener('click', closeStudyEditModal);
+
+  $('btn-save-study-edit').addEventListener('click', () => {
+    if (!editingStudyPath) return;
+    const subject = $('edit-st-subject').value.trim();
+    const chapter = $('edit-st-chapter').value.trim();
+    const title = $('edit-st-title').value.trim();
+    if (!subject || !chapter || !title) return toast('Subject, Chapter, and Title are required');
+
+    const toLines = id => $(id).value.split('\n').map(s => s.trim()).filter(Boolean);
+    const memoryCards = Array.from($('edit-st-memcards').querySelectorAll('.mem-card-row')).map(row => ({
+      front: row.querySelector('.mem-front').value.trim(),
+      back: row.querySelector('.mem-back').value.trim(),
+      explanation: row.querySelector('.mem-exp').value.trim()
+    })).filter(c => c.front || c.back);
+
+    const updated = {
+      ...(editingStudyOriginal || {}),
+      subject,
+      chapter,
+      title,
+      learningObjectives: toLines('edit-st-objectives'),
+      quickRevision: toLines('edit-st-revision'),
+      clinicalPearls: toLines('edit-st-pearls'),
+      memoryCards,
+      updatedAt: firebase.database.ServerValue.TIMESTAMP
+    };
+
+    db.ref(`study_notes/${editingStudyPath}`).set(updated)
+      .then(() => {
+        toast('Study card updated!');
+        closeStudyEditModal();
+        loadStudyDb();
+      })
+      .catch(err => toast('Update error: ' + err.message));
+  });
+
+  $('study-db-list').addEventListener('click', e => {
+    const editBtn = e.target.closest('button[data-study-edit]');
+    if (editBtn) {
+      openStudyEditModal(editBtn.dataset.studyEdit);
+      return;
+    }
+    const delBtn = e.target.closest('button[data-study-del]');
+    if (delBtn) {
+      const p = delBtn.dataset.studyDel;
+      askConfirm('Delete Study Card', `Delete study_notes/${p}?`, () => {
+        db.ref(`study_notes/${p}`).remove()
+          .then(() => { toast('Study card deleted'); loadStudyDb(); })
+          .catch(err => toast('Error: ' + err.message));
+      });
     }
   });
 
