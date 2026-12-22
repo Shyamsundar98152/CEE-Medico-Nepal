@@ -3653,17 +3653,114 @@
     const listBox = (items, title, cls, icon) => items && items.length
       ? `<section class="study-section-box ${cls}"><h4><i class="fas ${icon}"></i> ${esc(title)}</h4><ul class="study-points-list">${items.map(i => `<li><span>${renderTextWithLinkedImages(i)}</span></li>`).join('')}</ul></section>`
       : '';
-    const topMedia = renderStudyMedia(t.images || t.imageUrls || t.diagrams, 'Topic Diagrams & Images', true);
-    const generalMedia = renderStudyMedia(t.media, 'Visual References & Diagrams', true);
-    const notes = (t.noteSections || []).map((n, idx) => {
-      const secMedia = renderStudyMedia(n.images || n.media, '', true);
+
+    // Collect top-level media items and place them according to their JSON/Firebase location metadata
+    const allTopMedia = [
+      ...studyMediaItems(t.images),
+      ...studyMediaItems(t.imageUrls),
+      ...studyMediaItems(t.diagrams),
+      ...studyMediaItems(t.media)
+    ];
+
+    const placedBuckets = {
+      top: [],
+      objectives: [],
+      quickRevision: [],
+      notes: {},
+      tables: {},
+      pearls: [],
+      mnemonics: [],
+      cards: [],
+      selfTest: [],
+      bottom: []
+    };
+
+    const noteList = Array.isArray(t.noteSections) ? t.noteSections : [];
+    const tableList = Array.isArray(t.tables) ? t.tables : [];
+
+    allTopMedia.forEach(m => {
+      if (!m) return;
+      if (typeof m === 'string') {
+        placedBuckets.bottom.push(m);
+        return;
+      }
+      const pos = String(m.position || m.placement || m.location || m.target || m.after || '').trim().toLowerCase();
+      const secRef = m.section !== undefined ? m.section : (m.noteSection !== undefined ? m.noteSection : (m.afterSection !== undefined ? m.afterSection : null));
+
+      if (secRef !== null && secRef !== undefined && secRef !== '') {
+        if (typeof secRef === 'number' && noteList[secRef]) {
+          (placedBuckets.notes[secRef] = placedBuckets.notes[secRef] || []).push(m);
+          return;
+        }
+        const refStr = String(secRef).trim().toLowerCase();
+        const foundIdx = noteList.findIndex((n, i) =>
+          String(i) === refStr ||
+          (n.id && String(n.id).toLowerCase() === refStr) ||
+          (n.heading && n.heading.toLowerCase().includes(refStr)) ||
+          (n.title && n.title.toLowerCase().includes(refStr))
+        );
+        if (foundIdx >= 0) {
+          (placedBuckets.notes[foundIdx] = placedBuckets.notes[foundIdx] || []).push(m);
+          return;
+        }
+      }
+
+      if (pos === 'top' || pos === 'header' || pos === 'intro' || pos === 'before_notes' || pos === 'before notes') {
+        placedBuckets.top.push(m);
+      } else if (pos.includes('objective')) {
+        placedBuckets.objectives.push(m);
+      } else if (pos.includes('quick') || pos.includes('revision')) {
+        placedBuckets.quickRevision.push(m);
+      } else if (pos.includes('pearl')) {
+        placedBuckets.pearls.push(m);
+      } else if (pos.includes('mnemonic')) {
+        placedBuckets.mnemonics.push(m);
+      } else if (pos.includes('card') || pos.includes('flashcard')) {
+        placedBuckets.cards.push(m);
+      } else if (pos.includes('test') || pos.includes('quiz')) {
+        placedBuckets.selfTest.push(m);
+      } else if (pos.startsWith('table')) {
+        const tIdx = parseInt(pos.replace(/\D/g, ''), 10);
+        if (!isNaN(tIdx) && tableList[tIdx]) {
+          (placedBuckets.tables[tIdx] = placedBuckets.tables[tIdx] || []).push(m);
+        } else {
+          placedBuckets.bottom.push(m);
+        }
+      } else {
+        placedBuckets.bottom.push(m);
+      }
+    });
+
+    const topMedia = renderStudyMedia(placedBuckets.top, '', true);
+    const objMedia = renderStudyMedia(placedBuckets.objectives, '', true);
+    const quickMedia = renderStudyMedia(placedBuckets.quickRevision, '', true);
+    const pearlMedia = renderStudyMedia(placedBuckets.pearls, '', true);
+    const mnemonicMedia = renderStudyMedia(placedBuckets.mnemonics, '', true);
+    const cardsMedia = renderStudyMedia(placedBuckets.cards, '', true);
+    const selfTestMedia = renderStudyMedia(placedBuckets.selfTest, '', true);
+    const bottomMedia = renderStudyMedia(placedBuckets.bottom, 'Visual References & Diagrams', true);
+
+    const notes = noteList.map((n, idx) => {
+      const inlineMedia = [
+        ...studyMediaItems(n.images),
+        ...studyMediaItems(n.media),
+        ...(placedBuckets.notes[idx] || [])
+      ];
+      const secMedia = renderStudyMedia(inlineMedia, '', true);
       const secImg = n.image || n.imageUrl ? buildImageFigureHTML(n.image || n.imageUrl, n.heading || 'Diagram') : '';
       const heading = n.heading || n.title || `Note Section ${idx + 1}`;
       const content = n.content || n.text || '';
       const points = Array.isArray(n.points) ? n.points : [];
       return `<section class="study-section-box study-sec-note"><h4><i class="fas fa-file-medical"></i> ${esc(heading)}</h4>${content ? `<p class="study-note-content">${renderTextWithLinkedImages(content)}</p>` : ''}${points.length ? `<ul class="study-points-list">${points.map(p => `<li><span>${renderTextWithLinkedImages(p)}</span></li>`).join('')}</ul>` : ''}${secImg}${secMedia}</section>`;
     }).join('');
-    const tables = (t.tables || []).map(tb => `<section class="study-section-box study-sec-quick"><h4><i class="fas fa-table"></i> ${esc(tb.title || 'Comparison Table')}</h4><div class="table-wrap"><table><thead><tr>${(tb.headers || []).map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${(tb.rows || []).map(r => `<tr>${r.map(c => `<td>${renderTextWithLinkedImages(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>${renderStudyMedia(tb.media || tb.images, '', true)}</section>`).join('');
+    const tables = tableList.map((tb, idx) => {
+      const tbMedia = [
+        ...studyMediaItems(tb.media),
+        ...studyMediaItems(tb.images),
+        ...(placedBuckets.tables[idx] || [])
+      ];
+      return `<section class="study-section-box study-sec-quick"><h4><i class="fas fa-table"></i> ${esc(tb.title || 'Comparison Table')}</h4><div class="table-wrap"><table><thead><tr>${(tb.headers || []).map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${(tb.rows || []).map(r => `<tr>${r.map(c => `<td>${renderTextWithLinkedImages(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>${renderStudyMedia(tbMedia, '', true)}</section>`;
+    }).join('');
     const cards = (t.memoryCards || []).map((c,i) => {
       const cardMedia = renderStudyMedia(c.images || c.media, '', true);
       const cardImg = c.image || c.imageUrl ? buildImageFigureHTML(c.image || c.imageUrl, `Card ${i + 1}`) : '';
@@ -3683,15 +3780,19 @@
         <h2 style="font-family:var(--font-serif);font-size:1.5rem;line-height:1.3;margin:0">${esc(t.title)}</h2>
       </div>
       ${topMedia}
-      ${generalMedia}
       ${listBox(t.learningObjectives, 'Learning Objectives', 'study-sec-obj', 'fa-bullseye')}
+      ${objMedia}
       ${listBox(t.quickRevision, 'Quick Revision', 'study-sec-quick', 'fa-bolt')}
+      ${quickMedia}
       ${notes}
       ${tables}
       ${listBox(t.clinicalPearls, 'Clinical Pearls', 'study-sec-pearl', 'fa-lightbulb')}
+      ${pearlMedia}
       ${listBox(t.mnemonics, 'Mnemonics', 'study-sec-mnemonic', 'fa-brain')}
-      ${cards ? `<section style="margin-top:18px"><h4 style="font-size:.96rem;font-weight:800;margin-bottom:8px;display:flex;align-items:center;gap:7px;color:var(--purple)"><i class="fas fa-clone"></i> Memory Cards <span class="badge b-purple">${(t.memoryCards || []).length}</span></h4>${cards}</section>` : ''}
-      ${tests ? `<section style="margin-top:18px"><h4 style="font-size:.96rem;font-weight:800;margin-bottom:8px;display:flex;align-items:center;gap:7px;color:#db2777"><i class="fas fa-clipboard-check"></i> Self-Test <span class="badge b-amber">${(t.selfTest || []).length}</span></h4>${tests}</section>` : ''}
+      ${mnemonicMedia}
+      ${cards ? `<section style="margin-top:18px"><h4 style="font-size:.96rem;font-weight:800;margin-bottom:8px;display:flex;align-items:center;gap:7px;color:var(--purple)"><i class="fas fa-clone"></i> Memory Cards <span class="badge b-purple">${(t.memoryCards || []).length}</span></h4>${cards}${cardsMedia}</section>` : cardsMedia}
+      ${tests ? `<section style="margin-top:18px"><h4 style="font-size:.96rem;font-weight:800;margin-bottom:8px;display:flex;align-items:center;gap:7px;color:#db2777"><i class="fas fa-clipboard-check"></i> Self-Test <span class="badge b-amber">${(t.selfTest || []).length}</span></h4>${tests}${selfTestMedia}</section>` : selfTestMedia}
+      ${bottomMedia}
       <div style="margin-top:24px;padding-top:14px;border-top:1px solid var(--border-subtle);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
         <button type="button" class="btn btn-primary" onclick="closeStudyCardView()"><i class="fas fa-arrow-left"></i> Back to Study Cards</button>
         <button type="button" class="btn btn-ghost btn-sm" onclick="window.scrollTo({top:0,behavior:'smooth'})"><i class="fas fa-arrow-up"></i> Top</button>
