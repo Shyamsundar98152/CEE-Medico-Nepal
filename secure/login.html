@@ -47,6 +47,8 @@ gtag('config','G-EEKWY5Y4G3');
 <script>
 (function(){
   try{
+    // Always add chk class initially if a hint exists, or check quickly
+    // so logged-in users never see a flash of the login form or ad.
     if(localStorage.getItem('cm_auth')==='1'||sessionStorage.getItem('cm_auth')==='1'){
       document.documentElement.classList.add('chk');
       // safety: never leave the page hidden if auth hangs
@@ -1379,11 +1381,10 @@ pw.addEventListener('blur',()=>{
 /* ========================================
    PROMOTIONAL ADVERTISEMENT SYSTEM
 
-   Frequency: EVERY PAGE LOAD (Immediate)
+   Frequency: EVERY PAGE LOAD (for guests)
    Auto close: 5 seconds if not interacted with
    Pause when user hovers/taps/focuses to view
-   Skipped while an existing session is being
-   checked; shown only once confirmed as guest
+   Never shown until Firebase confirms guest
 ======================================== */
 
 (function initImmediateAd(){
@@ -1463,19 +1464,11 @@ pw.addEventListener('blur',()=>{
     }
   },{once:true});
 
-  const start=()=>{
-    if(document.documentElement.classList.contains('chk')){
-      // existing session being verified: wait until confirmed guest
-      window.addEventListener('cm:guest',openAd,{once:true});
-    }else{
-      openAd();
-    }
-  };
-
-  if(document.readyState==='loading'){
-    document.addEventListener('DOMContentLoaded',start,{once:true});
+  // Always wait for Firebase to confirm the visitor is a guest before showing the ad
+  if(window.__cmGuest){
+    openAd();
   }else{
-    start();
+    window.addEventListener('cm:guest',openAd,{once:true});
   }
 
 })();
@@ -1500,6 +1493,7 @@ import {
 
 import {
   getAuth,
+  onAuthStateChanged,
   signInWithEmailAndPassword,
   GoogleAuthProvider,
   signInWithPopup,
@@ -1638,22 +1632,27 @@ let fails=0;
 let redirecting=false;
 let busy=false;
 
-/* AUTO-LOGIN: already signed in on this device → go straight to dashboard */
+/* AUTO-LOGIN: already signed in on this device → redirect immediately */
 
-(async()=>{
+const unsubAutoLogin=onAuthStateChanged(auth,user=>{
+  // Only run this initial check once; manual logins are handled by form/Google handlers
+  unsubAutoLogin();
+
+  if(user && !busy && !redirecting){
+    redirecting=true;
+    location.replace(DASHBOARD);
+    return;
+  }
+
+  // Confirmed guest: clear hint, reveal login page, allow ad to show
   try{
-    await auth.authStateReady();          // waits for the stored session to load
-    if(auth.currentUser && !busy){
-      redirecting=true;
-      location.replace(DASHBOARD);        // replace → Back button won't loop
-      return;
-    }
-  }catch(e){}
-  // guest: clear hint, reveal login page
-  try{localStorage.removeItem('cm_auth');sessionStorage.removeItem('cm_auth')}catch{}
+    localStorage.removeItem('cm_auth');
+    sessionStorage.removeItem('cm_auth');
+  }catch{}
   document.documentElement.classList.remove('chk');
+  window.__cmGuest=true;
   window.dispatchEvent(new Event('cm:guest'));
-})();
+});
 
 const lockLeft=()=>{
 
