@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Users Admin Panel — CEE Medico Nepal</title>
+  <meta name="robots" content="noindex, nofollow">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+
+  <style>
+    :root {
+      --primary:#0284c7; --primary-hover:#0369a1; --primary-soft:#e0f2fe;
+      --bg:#f0f9ff; --surface:#ffffff; --subtle:#f8fafc;
+      --text:#0f172a; --muted:#64748b; --border:#bae6fd; --border-light:#e2e8f0;
+      --success:#16a34a; --success-bg:#dcfce7;
+      --danger:#dc2626; --danger-bg:#fee2e2;
+      --warning:#d97706; --warning-bg:#fef3c7;
+      --radius:12px; --radius-sm:8px;
+      --shadow:0 4px 16px rgba(2,132,199,0.08);
+    }
+    *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+    body{font-family:'Plus Jakarta Sans',-apple-system,BlinkMacSystemFont,sans-serif;background:var(--bg);color:var(--text);line-height:1.5;min-height:100vh;display:flex;flex-direction:column}
+    .container{width:95%;max-width:1380px;margin:0 auto}
+
+    /* Header */
+    header{background:var(--surface);border-bottom:1px solid var(--border);position:sticky;top:0;z-index:1000;padding:12px 0;box-shadow:var(--shadow)}
+    header .container{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+    .brand{display:flex;align-items:center;gap:10px}
+    .brand-icon{width:38px;height:38px;border-radius:10px;background:linear-gradient(135deg,#0284c7,#0c4a6e);color:#fff;display:flex;align-items:center;justify-content:center;font-size:1.1rem}
+    .brand h1{font-size:1.05rem;font-weight:800;line-height:1.1}
+    .brand small{color:var(--muted);font-size:.72rem;font-weight:700;text-transform:uppercase}
+    .header-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+
+    /* Login Wall */
+    #login-wall{min-height:calc(100vh - 120px);display:flex;align-items:center;justify-content:center;padding:24px 0}
+    .login-card{background:var(--surface);border:1.5px solid var(--border);border-radius:18px;padding:32px;width:100%;max-width:420px;box-shadow:var(--shadow);text-align:center}
+    .login-card h2{font-size:1.35rem;font-weight:800;margin-bottom:6px}
+    .login-card p{color:var(--muted);font-size:.86rem;margin-bottom:20px}
+
+    /* Main Panel */
+    #admin-panel{display:none;padding:20px 0 60px;flex:1}
+
+    /* Cards & Layout */
+    .card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:20px;margin-bottom:18px;box-shadow:var(--shadow)}
+    .card h3{font-size:1.02rem;font-weight:800;display:flex;align-items:center;gap:8px}
+    .toolbar-head{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px}
+    .filter-bar{display:flex;gap:8px;flex-wrap:wrap;width:100%}
+
+    /* Controls */
+    .input,select{width:100%;padding:8px 10px;border:1.5px solid var(--border);border-radius:var(--radius-sm);background:var(--surface);color:var(--text);font-family:inherit;font-size:.84rem;min-height:36px}
+    .input:focus,select:focus{outline:none;border-color:var(--primary)}
+    .btn{display:inline-flex;align-items:center;justify-content:center;gap:5px;padding:8px 12px;border-radius:var(--radius-sm);border:none;font-size:.8rem;font-weight:700;cursor:pointer;text-decoration:none;min-height:36px;transition:.15s;white-space:nowrap}
+    .btn-sm{padding:5px 8px;font-size:.73rem;min-height:30px}
+    .btn-primary{background:var(--primary);color:#fff}
+    .btn-primary:hover{background:var(--primary-hover)}
+    .btn-success{background:var(--success);color:#fff}
+    .btn-success:hover{opacity:.92}
+    .btn-danger{background:var(--danger);color:#fff}
+    .btn-warning{background:var(--warning);color:#fff}
+    .btn-light{background:var(--subtle);color:var(--text);border:1px solid var(--border)}
+    .btn-wa{background:#25d366;color:#fff}
+    .btn-wa:hover{background:#1ebe5d}
+
+    /* Badges & Tables */
+    .badge{display:inline-block;padding:3px 9px;border-radius:99px;font-size:.68rem;font-weight:800;text-transform:uppercase}
+    .b-demo{background:var(--warning-bg);color:var(--warning)}
+    .b-approved{background:var(--success-bg);color:var(--success)}
+    .b-blocked{background:var(--danger-bg);color:var(--danger)}
+    .table-wrap{overflow-x:auto}
+    table{width:100%;border-collapse:collapse;font-size:.83rem;min-width:960px}
+    th,td{padding:10px 8px;text-align:left;border-bottom:1px solid var(--border-light);vertical-align:middle}
+    th{background:var(--subtle);font-size:.72rem;text-transform:uppercase;color:var(--muted)}
+
+    .sub-group{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:5px}
+    .demo-ext-group{display:flex;gap:4px;align-items:center}
+
+    /* Modal & Toast */
+    .modal-bg{display:none;position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:2000;align-items:center;justify-content:center;padding:16px}
+    .modal-bg.open{display:flex}
+    .modal{background:var(--surface);border-radius:var(--radius);width:100%;max-width:440px;padding:22px;box-shadow:0 20px 40px rgba(0,0,0,0.2)}
+    .toast{position:fixed;bottom:20px;right:20px;background:#0f172a;color:#fff;padding:11px 18px;border-radius:var(--radius-sm);font-size:.84rem;font-weight:700;z-index:3000;opacity:0;transform:translateY(20px);transition:.2s;pointer-events:none}
+    .toast.show{opacity:1;transform:translateY(0)}
+    footer{text-align:center;padding:14px;font-size:.78rem;color:var(--muted);border-top:1px solid var(--border);background:var(--surface);margin-top:auto}
+
+    @media(max-width:768px){
+      .card{padding:14px}
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="container">
+    <div class="brand">
+      <div class="brand-icon"><i class="fa-solid fa-user-shield"></i></div>
+      <div>
+        <h1>CEE Medico Nepal — Users Control</h1>
+        <small>Subscriptions &amp; Demo Access Manager</small>
+      </div>
+    </div>
+    <div class="header-actions">
+      <button type="button" class="btn btn-danger btn-sm" id="btn-logout" style="display:none"><i class="fas fa-sign-out-alt"></i> Logout</button>
+    </div>
+  </div>
+</header>
+
+<main class="container">
+  <!-- LOGIN WALL -->
+  <section id="login-wall">
+    <div class="login-card">
+      <div class="brand-icon" style="margin:0 auto 14px;width:54px;height:54px;font-size:1.5rem"><i class="fas fa-lock"></i></div>
+      <h2>Admin Sign In</h2>
+      <p>Sign in with your verified Google Admin account (<code>avik96045@gmail.com</code>) to manage registered users, subscriptions, and demo extensions.</p>
+      <button type="button" class="btn btn-primary" id="btn-adm-google" style="width:100%;margin-bottom:12px">
+        <i class="fab fa-google"></i> Sign in with Google
+      </button>
+      <small id="login-status" style="display:block;color:var(--danger);margin-top:10px;font-weight:600"></small>
+    </div>
+  </section>
+
+  <!-- USERS ADMIN PANEL -->
+  <section id="admin-panel">
+    <div class="card">
+      <div class="toolbar-head">
+        <h3><i class="fas fa-users"></i> Registered Students (<span id="user-count">0</span>)</h3>
+        <div class="filter-bar" style="max-width:580px">
+          <select id="user-filter" class="input" style="flex:0 0 125px">
+            <option value="all">All Status</option>
+            <option value="demo">Demo</option>
+            <option value="approved">Approved</option>
+            <option value="blocked">Blocked</option>
+          </select>
+          <input type="text" id="user-search" class="input" style="flex:1;min-width:160px" placeholder="Search name, email, or UID…">
+          <button type="button" class="btn btn-light btn-sm" id="btn-export-users"><i class="fas fa-file-csv"></i> CSV</button>
+          <button type="button" class="btn btn-light btn-sm" id="btn-refresh-users"><i class="fas fa-sync"></i> Refresh</button>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Student</th>
+              <th>Status</th>
+              <th>Plan / Expiry</th>
+              <th>Activate Subscription &amp; Manual Date</th>
+              <th>Extend Demo</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="users-tbody">
+            <tr><td colspan="6" style="text-align:center;color:var(--muted)">Loading users…</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- CONFIRM MODAL -->
+<div class="modal-bg" id="confirm-modal">
+  <div class="modal">
+    <h3 id="confirm-title" style="margin-bottom:8px">Confirm</h3>
+    <p id="confirm-msg" style="color:var(--muted);font-size:.88rem;margin-bottom:18px"></p>
+    <div style="display:flex;gap:8px;justify-content:flex-end">
+      <button type="button" class="btn btn-light" onclick="$('confirm-modal').classList.remove('open')">Cancel</button>
+      <button type="button" class="btn btn-danger" id="confirm-yes">Confirm</button>
+    </div>
+  </div>
+</div>
+
+<footer>&copy; 2026 CEE Medico Nepal — Users Data Control</footer>
+<div class="toast" id="toast"></div>
+
+<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-database-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-auth-compat.js"></script>
+<script>
+  // Initialize Firebase
+  const firebaseConfig = {
+    apiKey: "AIzaSyD7oo7cXU3KxNimQ8BK8T8GtKeQOSpU_Sc",
+    authDomain: "nmcle-94a3d.firebaseapp.com",
+    databaseURL: "https://nmcle-94a3d-default-rtdb.asia-southeast1.firebasedatabase.app",
+    projectId: "nmcle-94a3d",
+    storageBucket: "nmcle-94a3d.firebasestorage.app",
+    messagingSenderId: "1024414109225",
+    appId: "1:1024414109225:web:7505bbb4a3a9551303d638"
+  };
+  firebase.initializeApp(firebaseConfig);
+  const db = firebase.database();
+  const auth = firebase.auth();
+
+  // DOM & Utility helpers
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const toast = m => {
+    const el = $('toast');
+    el.textContent = m;
+    el.classList.add('show');
+    clearTimeout(toast._t);
+    toast._t = setTimeout(() => el.classList.remove('show'), 2800);
+  };
+
+  function isValidDateString(value) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+    const [y, m, d] = value.split('-').map(Number);
+    const dt = new Date(Date.UTC(y, m - 1, d));
+    return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
+  }
+
+  function askConfirm(title, msg, onYes) {
+    $('confirm-title').textContent = title;
+    $('confirm-msg').textContent = msg;
+    $('confirm-modal').classList.add('open');
+    $('confirm-yes').onclick = () => {
+      $('confirm-modal').classList.remove('open');
+      onYes();
+    };
+  }
+
+  let usersData = {};
+
+  /* ── AUTHENTICATION ── */
+  const ADMIN_EMAIL = 'avik96045@gmail.com';
+  const isAuthorizedAdmin = u => !!u && !!u.email && u.email.toLowerCase() === ADMIN_EMAIL && u.emailVerified === true;
+
+  function openAdmin(user = auth.currentUser) {
+    if (!isAuthorizedAdmin(user)) {
+      $('login-wall').style.display = 'flex';
+      $('admin-panel').style.display = 'none';
+      $('btn-logout').style.display = 'none';
+      $('login-status').textContent = 'Access denied. Sign in with the verified administrator Google account.';
+      return;
+    }
+    $('login-status').textContent = '';
+    $('login-wall').style.display = 'none';
+    $('admin-panel').style.display = 'block';
+    $('btn-logout').style.display = 'inline-flex';
+    // Attach fresh ID token and ONLY load users data
+    user.getIdToken(true)
+      .then(() => loadUsers())
+      .catch(err => toast('Auth token error: ' + err.message));
+  }
+
+  $('btn-adm-google').addEventListener('click', async () => {
+    try {
+      const provider = new firebase.auth.GoogleAuthProvider();
+      provider.setCustomParameters({ prompt: 'select_account' });
+      const credential = await auth.signInWithPopup(provider);
+      if (!isAuthorizedAdmin(credential.user)) {
+        await auth.signOut();
+        $('login-status').textContent = 'Access denied. Use the verified administrator Google account.';
+        return;
+      }
+      openAdmin(credential.user);
+    } catch (err) {
+      $('login-status').textContent = err.message || 'Administrator sign-in failed.';
+    }
+  });
+
+  $('btn-logout').addEventListener('click', () => {
+    auth.signOut().catch(() => {});
+    $('admin-panel').style.display = 'none';
+    $('btn-logout').style.display = 'none';
+    $('login-wall').style.display = 'flex';
+  });
+
+  auth.onAuthStateChanged(u => {
+    if (isAuthorizedAdmin(u)) openAdmin(u);
+    else {
+      $('admin-panel').style.display = 'none';
+      $('btn-logout').style.display = 'none';
+      $('login-wall').style.display = 'flex';
+      if (u) {
+        $('login-status').textContent = 'Access denied. This Google account is not the authorized administrator.';
+        auth.signOut().catch(() => {});
+      }
+    }
+  });
+
+  /* ── USERS DATA LOADING & RENDERING ── */
+  function loadUsers() {
+    $('users-tbody').innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--muted)">Loading users…</td></tr>';
+    db.ref('users').once('value').then(snap => {
+      usersData = snap.val() || {};
+      renderUsers();
+    }).catch(err => {
+      const msg = 'Users load error: ' + (err.code ? err.code + ' — ' : '') + err.message;
+      toast(msg);
+      $('users-tbody').innerHTML = `<tr><td colspan="6" style="text-align:center;color:var(--danger);font-weight:600">${esc(msg)}</td></tr>`;
+    });
+  }
+
+  function renderUsers() {
+    const f = $('user-filter').value;
+    const term = ($('user-search').value || '').toLowerCase();
+    const entries = Object.entries(usersData).filter(([uid, u]) => {
+      const acc = (u && u.access) || {};
+      const prof = (u && u.profile) || {};
+      const st = acc.status || 'demo';
+      const name = (prof.name || acc.name || 'Student').toLowerCase();
+      const email = (prof.email || acc.email || uid).toLowerCase();
+      return (f === 'all' || st === f) && (!term || name.includes(term) || email.includes(term) || uid.toLowerCase().includes(term));
+    });
+
+    $('user-count').textContent = entries.length;
+    if (!entries.length) {
+      $('users-tbody').innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--muted)">No matching users found.</td></tr>';
+      return;
+    }
+
+    $('users-tbody').innerHTML = entries.map(([uid, u]) => {
+      const acc = (u && u.access) || {};
+      const prof = (u && u.profile) || {};
+      const name = prof.name || acc.name || 'Student';
+      const email = prof.email || acc.email || uid;
+      const st = acc.status || 'demo';
+      const exp = acc.expiresAt || acc.demoExpiresAt;
+      const expDate = exp != null && exp !== '' ? new Date(Number.isFinite(Number(exp)) ? Number(exp) : exp) : null;
+      const isValidExp = expDate && !isNaN(expDate.getTime());
+      const expStr = isValidExp ? expDate.toLocaleDateString('en-GB') : '—';
+      const dateVal = isValidExp ? expDate.toISOString().slice(0, 10) : '';
+      const waMsg = `Hello ${name}, your NMCLE/PGCEE account (${email}) status is ${st.toUpperCase()}${expStr !== '—' ? ' (until ' + expStr + ')' : ''}.`;
+
+      return `<tr>
+        <td>
+          <strong>${esc(name)}</strong><br>
+          <small style="color:var(--muted)">${esc(email)}</small>
+        </td>
+        <td><span class="badge b-${esc(st)}">${esc(st)}</span></td>
+        <td>
+          ${esc(acc.plan || '1-Day Demo')}<br>
+          <small style="color:var(--muted)">Until: <strong>${expStr}</strong></small>
+        </td>
+        <td>
+          <div class="sub-group">
+            <button type="button" class="btn btn-success btn-sm" data-act="sub" data-months="1" data-uid="${esc(uid)}">1M</button>
+            <button type="button" class="btn btn-success btn-sm" data-act="sub" data-months="3" data-uid="${esc(uid)}">3M</button>
+            <button type="button" class="btn btn-success btn-sm" data-act="sub" data-months="6" data-uid="${esc(uid)}">6M</button>
+            <button type="button" class="btn btn-success btn-sm" data-act="sub" data-months="12" data-uid="${esc(uid)}">12M</button>
+          </div>
+          <div style="display:flex;gap:4px;align-items:center">
+            <input type="date" class="input" data-date-uid="${esc(uid)}" value="${dateVal}" style="min-width:130px;min-height:30px;padding:4px 6px;font-size:.76rem">
+            <button type="button" class="btn btn-primary btn-sm" data-act="manual" data-uid="${esc(uid)}">Manual</button>
+          </div>
+        </td>
+        <td>
+          <div class="demo-ext-group">
+            <input type="number" class="input" data-demo-days-uid="${esc(uid)}" value="1" min="1" max="365" style="width:58px;min-height:30px;padding:4px 6px;font-size:.76rem" title="Days to extend demo">
+            <button type="button" class="btn btn-warning btn-sm" data-act="extend-demo" data-uid="${esc(uid)}">+Days Demo</button>
+          </div>
+        </td>
+        <td>
+          <div style="display:flex;gap:5px;flex-wrap:wrap">
+            <button type="button" class="btn btn-warning btn-sm" data-act="block" data-uid="${esc(uid)}" data-next="${st === 'blocked' ? 'demo' : 'blocked'}">${st === 'blocked' ? 'Unblock' : 'Block'}</button>
+            <a class="btn btn-wa btn-sm" href="https://wa.me/97798122240229?text=${encodeURIComponent(waMsg)}" target="_blank" rel="noopener" title="Message via WhatsApp"><i class="fab fa-whatsapp"></i></a>
+            <button type="button" class="btn btn-danger btn-sm" data-act="delete" data-uid="${esc(uid)}" aria-label="Delete user"><i class="fas fa-trash"></i></button>
+          </div>
+        </td>
+      </tr>`;
+    }).join('');
+  }
+
+  /* ── USER ACTIONS ── */
+  $('users-tbody').addEventListener('click', e => {
+    const btn = e.target.closest('button[data-act]');
+    if (!btn) return;
+    const uid = btn.dataset.uid;
+    const act = btn.dataset.act;
+    const ref = db.ref(`users/${uid}/access`);
+    const current = (usersData[uid] && usersData[uid].access) || {};
+
+    if (act === 'sub') {
+      const months = Number(btn.dataset.months) || 1;
+      const base = Math.max(Date.now(), Number(current.expiresAt) || 0);
+      const exp = new Date(base);
+      exp.setMonth(exp.getMonth() + months);
+      const planLabel = months === 12 ? '12 Months (1 Year)' : `${months} Month${months > 1 ? 's' : ''}`;
+      ref.update({
+        uid,
+        registeredAt: current.registeredAt || Date.now(),
+        status: 'approved',
+        plan: planLabel,
+        expiresAt: exp.getTime(),
+        blockedFromStatus: null
+      })
+        .then(() => { toast(`Activated ${planLabel} subscription`); loadUsers(); })
+        .catch(err => toast('Error: ' + err.message));
+    } else if (act === 'manual') {
+      const inp = document.querySelector(`input[data-date-uid="${uid}"]`);
+      if (!inp || !inp.value) return toast('Pick a date first');
+      if (!isValidDateString(inp.value)) return toast('Choose a valid expiry date');
+      const exp = new Date(inp.value + 'T23:59:59+05:45').getTime();
+      ref.update({
+        uid,
+        registeredAt: current.registeredAt || Date.now(),
+        status: 'approved',
+        plan: 'Manual Date',
+        expiresAt: exp,
+        blockedFromStatus: null
+      })
+        .then(() => { toast('Manual subscription expiry updated'); loadUsers(); })
+        .catch(err => toast('Error: ' + err.message));
+    } else if (act === 'extend-demo') {
+      const inp = document.querySelector(`input[data-demo-days-uid="${uid}"]`);
+      const days = Math.max(1, Math.min(365, Math.floor(Number(inp && inp.value) || 1)));
+      const currentExp = Number(current.demoExpiresAt || current.expiresAt) || 0;
+      const base = Math.max(Date.now(), currentExp);
+      const newExp = base + (days * 24 * 60 * 60 * 1000);
+      ref.update({
+        uid,
+        registeredAt: current.registeredAt || Date.now(),
+        status: 'demo',
+        plan: `Extended Demo (+${days}d)`,
+        demoExpiresAt: newExp,
+        expiresAt: newExp,
+        blockedFromStatus: null
+      })
+        .then(() => { toast(`Demo extended by ${days} day(s)`); loadUsers(); })
+        .catch(err => toast('Error: ' + err.message));
+    } else if (act === 'block') {
+      const nextStatus = btn.dataset.next;
+      const patch = nextStatus === 'blocked'
+        ? { uid, registeredAt: current.registeredAt || Date.now(), status: 'blocked', blockedFromStatus: current.status || 'demo' }
+        : { uid, registeredAt: current.registeredAt || Date.now(), status: current.blockedFromStatus || 'demo', blockedFromStatus: null };
+      ref.update(patch)
+        .then(() => { toast('User status updated'); loadUsers(); })
+        .catch(err => toast('Error: ' + err.message));
+    } else if (act === 'delete') {
+      askConfirm('Delete User', 'Remove this student data record from Realtime Database? This does NOT delete the Firebase Authentication account.', () => {
+        db.ref(`users/${uid}`).remove()
+          .then(() => { toast('User deleted'); loadUsers(); })
+          .catch(err => toast('Error: ' + err.message));
+      });
+    }
+  });
+
+  /* ── FILTERS & CSV EXPORT ── */
+  $('user-search').addEventListener('input', renderUsers);
+  $('user-filter').addEventListener('change', renderUsers);
+  $('btn-refresh-users').addEventListener('click', loadUsers);
+
+  $('btn-export-users').addEventListener('click', () => {
+    const rows = [['Name', 'Email', 'Status', 'Plan', 'Expiry']];
+    Object.entries(usersData).forEach(([uid, u]) => {
+      const acc = (u && u.access) || {};
+      const prof = (u && u.profile) || {};
+      const name = String(prof.name || acc.name || 'Student').replace(/"/g, '""');
+      const email = String(prof.email || acc.email || uid).replace(/"/g, '""');
+      const exp = acc.expiresAt || acc.demoExpiresAt;
+      const expStr = exp ? new Date(Number(exp)).toISOString().slice(0, 10) : '';
+      rows.push([`"${name}"`, `"${email}"`, acc.status || 'demo', `"${acc.plan || '1-Day Demo'}"`, expStr]);
+    });
+    const blob = new Blob([rows.map(r => r.join(',')).join('\n')], { type: 'text/csv;charset=utf-8;' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `nmcle_users_${new Date().toISOString().slice(0,10)}.csv`;
+    a.click();
+    toast('Users CSV exported');
+  });
+</script>
+</body>
+</html>
