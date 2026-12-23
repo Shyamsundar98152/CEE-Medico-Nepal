@@ -2998,7 +2998,14 @@
   $('btn-prev').onclick = () => { if (quiz.idx > 0) { quiz.idx--; renderQuestion(); } };
   $('btn-next').onclick = () => { if (quiz.idx < quiz.questions.length - 1) { quiz.idx++; renderQuestion(); } };
   $('btn-clear-ans').onclick = () => { quiz.answers[quiz.idx] = null; saveQuizState(); renderQuestion(); };
-  $('btn-flag-q').onclick = () => { quiz.flagged[quiz.idx] = !quiz.flagged[quiz.idx]; saveQuizState(); renderQuestion(); };
+  $('btn-flag-q').onclick = async () => {
+ const q=quiz.questions[quiz.idx], next=!quiz.flagged[quiz.idx];
+ quiz.flagged[quiz.idx]=next; saveQuizState(); renderQuestion();
+ if(!currentUser){toast('Sign in to sync question flags');return;}
+ const ref=db.ref('question_flags').child(encodeURIComponent(String(q.id))).child(currentUser.uid);
+ try{if(next)await ref.set({questionId:String(q.id),question:String(q.question||''),subject:String(q.subject||activeModule||''),module:String(quiz.module||activeModule||''),userId:currentUser.uid,userEmail:currentUser.email||'',status:'open',flaggedAt:firebase.database.ServerValue.TIMESTAMP});else await ref.remove();toast(next?'Question flag synced':'Question flag removed');}
+ catch(e){toast('Local flag saved; cloud sync failed: '+(e.message||e));}
+};
 
   $('btn-bookmark-q').onclick = async () => {
     const q = quiz.questions[quiz.idx];
