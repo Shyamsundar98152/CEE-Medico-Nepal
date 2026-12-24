@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CEE Medico Nepal — Question Bank Migration Admin</title>
+<style>
+:root{font-family:Inter,system-ui,Arial,sans-serif;color:#172033;background:#f4f7fb}
+*{box-sizing:border-box}body{margin:0;padding:24px}.wrap{max-width:920px;margin:auto}
+header,.panel{background:#fff;border:1px solid #e1e7f0;border-radius:16px;padding:22px;margin-bottom:16px;box-shadow:0 5px 20px #18243a0a}
+h1{font-size:1.45rem;margin:0 0 8px}h2{font-size:1.05rem;margin:0 0 14px}
+.muted{color:#64748b;font-size:.9rem;line-height:1.55}.row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+button{border:0;border-radius:10px;padding:11px 16px;font-weight:700;cursor:pointer;background:#1769d2;color:white}
+button.secondary{background:#e9eff8;color:#17345c}button:disabled{opacity:.5;cursor:not-allowed}
+select{padding:11px;border:1px solid #cbd5e1;border-radius:10px;background:white;min-width:190px}
+.status{padding:12px;border-radius:10px;background:#eff6ff;color:#174b89;margin-top:12px;white-space:pre-wrap}
+.status.error{background:#fff1f2;color:#9f1239}.status.ok{background:#ecfdf5;color:#065f46}
+.progress{height:10px;background:#e5eaf2;border-radius:20px;overflow:hidden;margin:14px 0}.bar{height:100%;width:0;background:#1769d2;transition:width .2s}
+.log{max-height:310px;overflow:auto;background:#0f172a;color:#dbeafe;padding:14px;border-radius:10px;font:12px/1.6 ui-monospace,monospace;white-space:pre-wrap}
+.warning{border-left:4px solid #e59a16;background:#fffbeb;padding:12px 14px;border-radius:8px;color:#854d0e;font-size:.88rem;line-height:1.5}
+.module{display:flex;justify-content:space-between;gap:10px;padding:12px 0;border-bottom:1px solid #edf1f6}
+.module:last-child{border:0}.tag{font-size:.75rem;padding:4px 8px;border-radius:20px;background:#e8f1ff;color:#1754a1}
+</style>
+</head>
+<body><main class="wrap">
+<header>
+  <h1>CEE Medico Nepal — Firestore Migration Admin</h1>
+  <p class="muted">Move the three MCQ banks from Realtime Database into Cloud Firestore. Sign in with the verified administrator Google account.</p>
+  <div class="row"><button id="login">Sign in with Google</button><button id="logout" class="secondary" disabled>Sign out</button><span id="identity" class="muted">Not signed in</span></div>
+  <div id="authStatus" class="status">Waiting for administrator sign-in.</div>
+</header>
+
+<section class="panel">
+<h2>Migration controls</h2>
+<div class="warning"><b>One-time source read:</b> migration reads each selected RTDB bank in full, so the initial migration itself consumes RTDB download. After successful migration, the upgraded student app reads these banks from Firestore. Do not delete the RTDB originals until you have tested all modules and made a backup.</div>
+<div style="margin-top:16px" class="row">
+<select id="module"><option value="all">All three modules</option><option value="nmcle">NMCLE</option><option value="pgcee">PGCEE</option><option value="nursing">Nursing License</option></select>
+<button id="dryRun" class="secondary" disabled>Preview counts</button>
+<button id="migrate" disabled>Migrate selected bank(s)</button>
+</div>
+<div class="progress"><div id="bar" class="bar"></div></div>
+<div id="progressText" class="muted">No migration started.</div>
+<div id="result" class="status">Sign in as the verified admin to begin.</div>
+</section>
+
+<section class="panel">
+<h2>Migration status</h2>
+<div id="moduleStatus" class="muted">Status will appear after sign-in.</div>
+</section>
+
+<section class="panel">
+<h2>Activity log</h2><div id="log" class="log">Migration console ready.\n</div>
+</section>
+
+<section class="panel">
+<h2>Firestore structure</h2>
+<p class="muted">questionBanks/{module}/sets/{setId} stores set metadata. Each set has a questions subcollection containing one document per MCQ. A module document is marked <code>migrationStatus: complete</code> only after question counts have been verified.</p>
+</section>
+</main>
+<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-database-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-firestore-compat.js"></script>
+<script>
+const firebaseConfig = {
+ apiKey:"AIzaSyD7oo7cXU3KxNimQ8BK8T8GtKeQOSpU_Sc",
+ authDomain:"nmcle-94a3d.firebaseapp.com",
+ databaseURL:"https://nmcle-94a3d-default-rtdb.asia-southeast1.firebasedatabase.app",
+ projectId:"nmcle-94a3d",
+ storageBucket:"nmcle-94a3d.firebasestorage.app",
+ messagingSenderId:"1024414109225",
+ appId:"1:1024414109225:web:7505bbb4a3a9551303d638"
+};
+firebase.initializeApp(firebaseConfig);
+const auth=firebase.auth(), rtdb=firebase.database(), fsdb=firebase.firestore();
+const ADMIN_EMAIL="avik96045@gmail.com";
+const PATHS={nmcle:"mcq_sets",pgcee:"neetpg_mcq_sets",nursing:"nursing_license_mcq_sets"};
+const LABELS={nmcle:"NMCLE",pgcee:"PGCEE",nursing:"Nursing License"};
+const $=id=>document.getElementById(id);
+let isAdmin=false,busy=false;
+function log(m){$("log").textContent+=`[${new Date().toLocaleTimeString()}] ${m}\n`;$("log").scrollTop=$("log").scrollHeight}
+function status(m,type=""){const e=$("result");e.className="status "+type;e.textContent=m}
+function setBusy(v){busy=v;$("migrate").disabled=!isAdmin||v;$("dryRun").disabled=!isAdmin||v;$("module").disabled=v;$("login").disabled=v;$("logout").disabled=!auth.currentUser||v}
+function selected(){return $("module").value==="all"?Object.keys(PATHS):[$("module").value]}
+function assertAdmin(){const u=auth.currentUser;if(!u||u.email!==ADMIN_EMAIL||!u.emailVerified)throw new Error("Access denied. Sign in with the verified administrator account "+ADMIN_EMAIL+".");return u}
+auth.onAuthStateChanged(async u=>{
+ isAdmin=!!(u&&u.email===ADMIN_EMAIL&&u.emailVerified);
+ $("identity").textContent=u?`${u.email} · ${u.emailVerified?"verified":"email not verified"}`:"Not signed in";
+ $("login").disabled=!!u;$("logout").disabled=!u;
+ $("migrate").disabled=!isAdmin||busy;$("dryRun").disabled=!isAdmin||busy;
+ $("authStatus").className="status "+(isAdmin?"ok":"error");
+ $("authStatus").textContent=isAdmin?"Administrator verified. Migration controls enabled.":u?"Signed in, but this account is not the verified administrator.":"Sign in with the administrator Google account.";
+ if(isAdmin)await refreshStatuses();
+});
+$("login").onclick=async()=>{try{const p=new firebase.auth.GoogleAuthProvider();p.setCustomParameters({prompt:"select_account"});await auth.signInWithPopup(p)}catch(e){status(e.message,"error")}};
+$("logout").onclick=()=>auth.signOut();
+async function readBank(module){const snap=await rtdb.ref(PATHS[module]).once("value");return snap.val()||{}}
+function countBank(raw){let sets=0,questions=0;for(const v of Object.values(raw||{})){if(!v||typeof v!=="object")continue;sets++;const q=v.questions||{};questions+=Array.isArray(q)?q.length:Object.keys(q).length}return{sets,questions}}
+async function preview(){
+ assertAdmin();setBusy(true);$("bar").style.width="0%";
+ try{let lines=[];for(const m of selected()){const raw=await readBank(m),c=countBank(raw);lines.push(`${LABELS[m]}: ${c.sets} sets, ${c.questions} questions`);log(`Preview ${m}: ${c.sets} sets / ${c.questions} questions`)}
+ status(lines.join("\n"),"ok");$("progressText").textContent="Preview complete. No data was written.";
+ }catch(e){status(e.message,"error");log("ERROR: "+e.message)}finally{setBusy(false)}
+}
+async function deleteCollectionInBatches(ref){
+ while(true){const snap=await ref.limit(400).get();if(snap.empty)break;let batch=fsdb.batch();snap.docs.forEach(d=>batch.delete(d.ref));await batch.commit()}
+}
+async function migrateModule(module,idx,total){
+ const moduleRef=fsdb.collection("questionBanks").doc(module);
+ // Mark incomplete first. The student app will continue using RTDB until verified.
+ await moduleRef.set({module,moduleLabel:LABELS[module],migrationStatus:"migrating",startedAt:firebase.firestore.FieldValue.serverTimestamp(),schemaVersion:1},{merge:true});
+ const raw=await readBank(module);
+ const entries=Object.entries(raw||{}).filter(([,v])=>v&&typeof v==="object");
+ log(`${LABELS[module]}: fetched ${entries.length} sets from RTDB.`);
+ // Remove old target contents so reruns also remove deleted source questions/sets.
+ const oldSets=await moduleRef.collection("sets").get();
+ for(const d of oldSets.docs){await deleteCollectionInBatches(d.ref.collection("questions"))}
+ await deleteCollectionInBatches(moduleRef.collection("sets"));
+ let expectedQuestions=0,expectedSets=0,batch=fsdb.batch(),ops=0;
+ async function commitIfNeeded(force=false){if(ops>=400||force&&ops){await batch.commit();batch=fsdb.batch();ops=0}}
+ for(let si=0;si<entries.length;si++){
+  const [sourceKey,setVal]=entries[si],setId=String(sourceKey);
+  const qObj=setVal.questions||{};
+  const qEntries=Array.isArray(qObj)?qObj.map((q,i)=>[String(i),q]):Object.entries(qObj);
+  const setRef=moduleRef.collection("sets").doc(setId);
+  const meta={sourceKey,name:setVal.name||sourceKey,subject:setVal.subject||"Other",order:si,questionCount:qEntries.length};
+  batch.set(setRef,meta);ops++;expectedSets++;
+  for(let qi=0;qi<qEntries.length;qi++){
+   const [qKey,qVal]=qEntries[qi];if(!qVal||typeof qVal!=="object")continue;
+   const qRef=setRef.collection("questions").doc(String(qKey));
+   batch.set(qRef,{...qVal,sourceKey:String(qKey),order:qi});ops++;expectedQuestions++;
+   await commitIfNeeded();
+  }
+  await commitIfNeeded();
+  const pct=Math.round(((idx+si/Math.max(entries.length,1)+1)/total)*100);
+  $("bar").style.width=Math.min(99,pct)+"%";
+  $("progressText").textContent=`Migrating ${LABELS[module]}: set ${si+1}/${entries.length}`;
+ }
+ await commitIfNeeded(true);
+ // Verify actual Firestore document counts before marking complete.
+ const savedSets=await moduleRef.collection("sets").get();
+ let actualQuestions=0;
+ for(const d of savedSets.docs){const qs=await d.ref.collection("questions").get();actualQuestions+=qs.size}
+ if(savedSets.size!==expectedSets||actualQuestions!==expectedQuestions)throw new Error(`${LABELS[module]} verification failed. Expected ${expectedSets} sets/${expectedQuestions} questions; found ${savedSets.size}/${actualQuestions}.`);
+ await moduleRef.set({migrationStatus:"complete",schemaVersion:1,setCount:expectedSets,questionCount:expectedQuestions,verifiedAt:firebase.firestore.FieldValue.serverTimestamp(),sourcePath:PATHS[module]},{merge:true});
+ log(`${LABELS[module]} verified: ${expectedSets} sets / ${expectedQuestions} questions.`);
+ return{module,sets:expectedSets,questions:expectedQuestions};
+}
+async function migrate(){
+ assertAdmin();if(busy)return;
+ const mods=selected();setBusy(true);$("bar").style.width="0%";status("Migration running. Keep this page open until verification finishes.");
+ try{
+  const results=[];
+  for(let i=0;i<mods.length;i++)results.push(await migrateModule(mods[i],i,mods.length));
+  $("bar").style.width="100%";
+  status("Migration successful.\n"+results.map(x=>`${LABELS[x.module]}: ${x.sets} sets, ${x.questions} questions verified`).join("\n")+"\nThe student app can now read these modules from Firestore.","ok");
+  $("progressText").textContent="All selected modules migrated and verified.";
+  await refreshStatuses();
+ }catch(e){status("Migration stopped: "+e.message+"\nThe affected module remains marked 'migrating', so the student app will fall back to RTDB.","error");log("MIGRATION ERROR: "+e.stack)}
+ finally{setBusy(false)}
+}
+async function refreshStatuses(){
+ try{let html="";for(const m of Object.keys(PATHS)){const d=await fsdb.collection("questionBanks").doc(m).get();const x=d.exists?d.data():{};html+=`<div class="module"><b>${LABELS[m]}</b><span class="tag">${x.migrationStatus||"not migrated"}${x.questionCount!=null?" · "+x.questionCount+" MCQs":""}</span></div>`}$("moduleStatus").innerHTML=html||"No migration metadata found."}
+ catch(e){$("moduleStatus").textContent="Could not read migration status: "+e.message}
+}
+$("dryRun").onclick=preview;$("migrate").onclick=()=>{if(confirm("Start migration? The destination Firestore sets for the selected module(s) will be replaced. RTDB source data will not be deleted."))migrate()};
+</script>
+</body></html>
