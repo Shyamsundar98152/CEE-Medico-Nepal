@@ -267,6 +267,12 @@
     .img-lightbox-cap{color:#f1f5f9;font-size:.86rem;text-align:center;max-width:680px}
     .img-lightbox-close{position:fixed;top:16px;right:18px;width:42px;height:42px;border-radius:50%;border:1px solid rgba(255,255,255,.35);background:rgba(15,23,42,.7);color:#fff;font-size:1.3rem;display:flex;align-items:center;justify-content:center}
 
+    .study-media-category{display:inline-flex;align-items:center;margin:0 0 5px;padding:3px 8px;border-radius:999px;background:var(--primary-tint);color:var(--primary);font-size:.66rem;font-weight:800}
+    .study-media-title{font-size:.84rem;font-weight:800;line-height:1.4;margin:2px 0 6px;color:var(--text-primary)}
+    .study-img-actions{display:flex;gap:12px;flex-wrap:wrap}
+    .study-tag-list{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+    .study-tag{font-size:.68rem;padding:4px 8px;border-radius:999px;background:var(--bg-subtle);border:1px solid var(--border);color:var(--text-muted)}
+    .study-sec-meta{background:var(--bg-surface)}
     /* Responsive study visuals: phone, tablet and desktop */
     .study-img-wrap{width:100%;min-width:0}
     .study-img-wrap img{width:100%;height:auto;max-height:min(68vh,720px);object-fit:contain;object-position:center}
@@ -1412,21 +1418,30 @@
       /(?:i\.imgur\.com|upload\.wikimedia\.org|firebasestorage\.googleapis\.com|storage\.googleapis\.com|images\.unsplash\.com|cdn\.)/i.test(url);
   }
 
-  function buildImageFigureHTML(rawUrl, caption) {
+  function buildImageFigureHTML(rawUrl, caption, options = {}) {
     const src = normalizeImageUrl(rawUrl);
+    const fallbackCandidate = normalizeImageUrl(options.fallbackUrl || '');
+    const fallback = fallbackCandidate && isLikelyImageUrl(fallbackCandidate) ? fallbackCandidate : '';
+    const fallbackPage = fallbackCandidate && !fallback ? fallbackCandidate : '';
     if (!src) return '';
     const cap = caption ? String(caption).trim() : 'Study image';
+    const alt = String(options.altText || cap || 'Study image');
+    const sourcePage = normalizeImageUrl(options.sourcePage || '');
     return `<figure class="study-img-wrap">
       <a class="study-img-open" href="${esc(src)}" target="_blank" rel="noopener noreferrer" aria-label="Open ${esc(cap)}">
-        <img src="${esc(src)}" alt="${esc(cap)}" loading="lazy" decoding="async"
-          data-lightbox-src="${esc(src)}" data-lightbox-cap="${esc(cap)}"
-          onerror="this.closest('.study-img-wrap').classList.add('image-failed');this.style.display='none';">
+        <img src="${esc(src)}" alt="${esc(alt)}" loading="lazy" decoding="async"
+          data-fallback-src="${esc(fallback)}" data-lightbox-src="${esc(src)}" data-lightbox-cap="${esc(cap)}"
+          onerror="if(this.dataset.fallbackSrc && this.src !== this.dataset.fallbackSrc){this.src=this.dataset.fallbackSrc;this.dataset.fallbackSrc='';}else{this.closest('.study-img-wrap').classList.add('image-failed');this.style.display='none';}">
       </a>
       <figcaption class="study-img-cap">
         <span><i class="fas fa-image" style="color:var(--primary)"></i> ${esc(cap)}</span>
-        <a href="${esc(src)}" target="_blank" rel="noopener noreferrer">Open image <i class="fas fa-external-link-alt"></i></a>
+        <span class="study-img-actions">
+          <a href="${esc(src)}" target="_blank" rel="noopener noreferrer">Open image <i class="fas fa-external-link-alt"></i></a>
+          ${fallbackPage ? `<a href="${esc(fallbackPage)}" target="_blank" rel="noopener noreferrer">Reference <i class="fas fa-external-link-alt"></i></a>` : ''}
+          ${sourcePage ? `<a href="${esc(sourcePage)}" target="_blank" rel="noopener noreferrer">Source <i class="fas fa-book-open"></i></a>` : ''}
+        </span>
       </figcaption>
-      <p class="study-img-error">This image source refused or could not load the preview. Use “Open image” to view it directly.</p>
+      <p class="study-img-error">Image preview unavailable. Try the fallback or source link.</p>
     </figure>`;
   }
   function renderTextWithLinkedImages(text) {
@@ -3708,6 +3723,7 @@
     $('cards-list').innerHTML = list.length ? list.map((t, idx) => {
       const k = `${t._subjectKey}/${t._chapterKey}/${t._topicKey}`;
       const cardsN = Array.isArray(t.flashcards) ? t.flashcards.length : Object.keys(t.flashcards || {}).length;
+      const mediaN = Array.isArray(t.media) ? t.media.length : Object.keys(t.media || {}).length;
       const accent = STUDY_ACCENTS[idx % STUDY_ACCENTS.length];
       const isAct = activeStudyTopicKey === k;
       return `<button type="button" class="study-topic-btn ${isAct ? 'active' : ''}" data-study-topic="${esc(k)}" style="border-left-color:${accent}">
@@ -3717,6 +3733,7 @@
             <span class="badge b-blue" style="font-size:.62rem;padding:2px 7px">${esc(t.subject)}</span>
             <span class="badge b-purple" style="font-size:.62rem;padding:2px 7px">${esc(t.chapter)}</span>
             ${cardsN ? `<span class="badge b-amber" style="font-size:.62rem;padding:2px 7px"><i class="fas fa-clone"></i> ${cardsN}</span>` : ''}
+            ${mediaN ? `<span class="badge b-green" style="font-size:.62rem;padding:2px 7px"><i class="fas fa-image"></i> ${mediaN} media</span>` : ''}
           </div>
         </div>
         <span class="study-open-pill" style="background:${isAct ? 'var(--success)' : accent}"><i class="fas ${isAct ? 'fa-book-open' : 'fa-arrow-right'}"></i> ${isAct ? 'Reading' : 'Open'}</span>
@@ -3749,33 +3766,41 @@
     if (Array.isArray(topic && topic.media)) raw.push(...topic.media);
     else if (topic && topic.media && typeof topic.media === 'object') raw.push(...Object.values(topic.media));
     const legacySources = [topic && topic.images, topic && topic.imageUrls, topic && topic.diagrams];
-    legacySources.forEach(src => {
-      studyItems(src).forEach(item => {
-        if (typeof item === 'string') raw.push({ type: 'image', url: item });
-        else if (item && typeof item === 'object') raw.push(item);
-      });
-    });
+    legacySources.forEach(src => studyItems(src).forEach(item => {
+      if (typeof item === 'string') raw.push({ type: 'image', url: item });
+      else if (item && typeof item === 'object') raw.push(item);
+    }));
     if (topic && topic.imageUrl) raw.push({ type: 'image', url: topic.imageUrl, caption: topic.imageCaption || '' });
     if (topic && topic.diagramUrl) raw.push({ type: 'image', url: topic.diagramUrl, caption: topic.diagramCaption || '' });
+
     const seen = new Set();
     return raw.map((item, idx) => {
       const m = typeof item === 'string' ? { type: 'image', url: item } : (item || {});
       const url = String(m.url || m.imageUrl || m.src || '').trim();
       if (!url || !/^https?:\/\//i.test(url)) return null;
-      const key = `${url}|${m.placement || 'topic'}|${m.placementIndex ?? ''}|${m.target || ''}`;
+      const po = m.placement && typeof m.placement === 'object' ? m.placement : null;
+      const afterSection = String((po && po.afterSection) || m.afterSection || '').trim();
+      let placement = String((!po && m.placement) || m.section || 'topic').trim().toLowerCase();
+      if (afterSection) placement = 'after-section';
+      const placementIndex = m.placementIndex !== undefined && m.placementIndex !== null && m.placementIndex !== ''
+        ? Number(m.placementIndex) : null;
+      const orderValue = po && po.order !== undefined ? po.order : m.order;
+      const key = `${url}|${placement}|${afterSection}|${placementIndex ?? ''}`;
       if (seen.has(key)) return null;
       seen.add(key);
       return {
         id: m.id || `media_${idx}`,
-        type: String(m.type || 'image').toLowerCase(),
-        url,
-        caption: String(m.caption || m.title || m.alt || '').trim(),
+        type: String(m.mediaType || m.type || 'image').toLowerCase(),
+        url, fallbackUrl: String(m.fallbackUrl || '').trim(),
+        sourcePage: String(m.sourcePage || '').trim(),
+        category: String(m.category || '').trim(),
+        caption: String(m.caption || m.title || m.altText || m.alt || '').trim(),
+        title: String(m.title || '').trim(),
         description: String(m.description || '').trim(),
-        alt: String(m.alt || m.caption || m.title || 'Study diagram').trim(),
-        placement: String(m.placement || m.section || 'topic').trim().toLowerCase(),
-        placementIndex: m.placementIndex !== undefined && m.placementIndex !== null && m.placementIndex !== '' ? Number(m.placementIndex) : null,
+        alt: String(m.altText || m.alt || m.caption || m.title || 'Study diagram').trim(),
+        placement, afterSection, placementIndex,
         attribution: String(m.attribution || m.source || '').trim(),
-        order: Number.isFinite(Number(m.order)) ? Number(m.order) : idx
+        order: Number.isFinite(Number(orderValue)) ? Number(orderValue) : idx
       };
     }).filter(Boolean).sort((a, b) => a.order - b.order);
   }
@@ -3786,8 +3811,10 @@
       const yt = m.url.match(/(?:v=|youtu\.be\/)([A-Za-z0-9_-]{6,})/);
       return `<div class="study-media-item">${yt ? `<div style="position:relative;padding-top:56.25%;border-radius:var(--radius);overflow:hidden;border:1px solid var(--border);background:#000"><iframe src="https://www.youtube.com/embed/${esc(yt[1])}" title="${esc(m.alt || 'Study video')}" style="position:absolute;inset:0;width:100%;height:100%;border:0" allowfullscreen loading="lazy"></iframe></div>` : ''}${m.caption ? `<div style="font-size:.82rem;font-weight:700;margin-top:6px">${esc(m.caption)}</div>` : ''}${m.description ? `<p class="study-media-description">${renderTextWithLinkedImages(m.description)}</p>` : ''}<a href="${esc(m.url)}" target="_blank" rel="noopener noreferrer" style="font-size:.76rem;font-weight:700">Open video <i class="fas fa-external-link-alt"></i></a>${m.attribution ? `<div class="study-media-attribution">Source: ${esc(m.attribution)}</div>` : ''}</div>`;
     }
-    const fig = buildImageFigureHTML(m.url, m.caption || m.alt || 'Diagram');
-    return `<div class="study-media-item">${fig}${m.description ? `<p class="study-media-description">${renderTextWithLinkedImages(m.description)}</p>` : ''}${m.attribution ? `<div class="study-media-attribution">Source: ${esc(m.attribution)}</div>` : ''}</div>`;
+    const fig = buildImageFigureHTML(m.url, m.caption || m.alt || 'Diagram', {
+      fallbackUrl: m.fallbackUrl, sourcePage: m.sourcePage, altText: m.alt
+    });
+    return `<div class="study-media-item">${m.category ? `<div class="study-media-category">${esc(m.category)}</div>` : ''}${m.title && m.title !== m.caption ? `<div class="study-media-title">${esc(m.title)}</div>` : ''}${fig}${m.description ? `<p class="study-media-description">${renderTextWithLinkedImages(m.description)}</p>` : ''}${m.attribution ? `<div class="study-media-attribution">Source: ${esc(m.attribution)}</div>` : ''}</div>`;
   }
 
   function mediaForPlacement(allMedia, placement, idx) {
@@ -3798,11 +3825,19 @@
     });
   }
 
+  function mediaForSection(allMedia, heading, idx) {
+    const target = String(heading || '').trim().toLowerCase();
+    return allMedia.filter(m => {
+      if (m.placement === 'after-section') return String(m.afterSection || '').trim().toLowerCase() === target;
+      return m.placement === 'section' &&
+        (m.placementIndex === idx || (m.placementIndex === null && String(m.afterSection || '').trim().toLowerCase() === target));
+    });
+  }
+
   function renderMediaGroup(items, extraClass) {
     if (!items || !items.length) return '';
     return `<div class="study-media-grid ${extraClass || ''}">${items.map(renderStudyMediaItem).join('')}</div>`;
   }
-
   function renderStudyTopicDetail(t) {
     const detail = $('study-topic-detail');
     const vc = $('view-cards');
@@ -3841,15 +3876,25 @@
     if (topicMedia.length) {
       h += `<div class="study-section-box study-sec-quick"><h4><i class="fas fa-images"></i> Visuals &amp; Diagrams</h4>${renderMediaGroup(topicMedia)}</div>`;
     }
-    const obj = studyItems(t.objectives);
+    const obj = studyItems(t.learningObjectives || t.objectives);
     if (obj.length) h += `<div class="study-section-box study-sec-obj"><h4><i class="fas fa-bullseye"></i> Learning Objectives</h4><ul class="study-points-list">${list(obj)}</ul></div>`;
+    const meta = t.metadata && typeof t.metadata === 'object' ? t.metadata : {};
+    const tags = studyItems(meta.tags || t.tags);
+    if (meta.source || tags.length || meta.topicType) {
+      h += `<div class="study-section-box study-sec-meta">
+        <h4><i class="fas fa-circle-info"></i> Topic Information</h4>
+        ${meta.topicType ? `<p class="study-note-content"><strong>Type:</strong> ${esc(String(meta.topicType).replace(/_/g, ' '))}</p>` : ''}
+        ${meta.source ? `<p class="study-note-content"><strong>Content basis:</strong> ${esc(meta.source)}</p>` : ''}
+        ${tags.length ? `<div class="study-tag-list">${tags.map(tag => `<span class="study-tag">${esc(tag)}</span>`).join('')}</div>` : ''}
+      </div>`;
+    }
     const quick = studyItems(t.quickRevision || t.keyPoints);
     if (quick.length) h += `<div class="study-section-box study-sec-quick"><h4><i class="fas fa-bolt"></i> Quick Revision</h4><ul class="study-points-list">${list(quick)}</ul>${renderMediaGroup(quickMedia, 'study-media-placement')}</div>`;
     else if (quickMedia.length) h += `<div class="study-section-box study-sec-quick"><h4><i class="fas fa-bolt"></i> Quick Revision Visuals</h4>${renderMediaGroup(quickMedia)}</div>`;
 
-    const sections = studyItems(t.sections || t.notesSections);
+    const sections = studyItems(t.noteSections || t.notesSections || t.sections);
     if (sections.length) sections.forEach((sec, idx) => {
-      const secMedia = mediaForPlacement(allMedia, 'section', idx);
+      const secMedia = [...mediaForSection(allMedia, sec.heading || sec.title, idx), ...mediaForPlacement(allMedia, 'section', idx)];
       h += `<div class="study-section-box study-sec-note"><h4><i class="fas fa-file-lines"></i> ${esc(sec.heading || sec.title || 'Notes')}</h4>`;
       if (sec.content) h += `<p class="study-note-content">${renderTextWithLinkedImages(sec.content)}</p>`;
       const pts = studyItems(sec.points); if (pts.length) h += `<ul class="study-points-list">${list(pts)}</ul>`;
