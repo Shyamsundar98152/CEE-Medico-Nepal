@@ -267,6 +267,32 @@
     .img-lightbox-cap{color:#f1f5f9;font-size:.86rem;text-align:center;max-width:680px}
     .img-lightbox-close{position:fixed;top:16px;right:18px;width:42px;height:42px;border-radius:50%;border:1px solid rgba(255,255,255,.35);background:rgba(15,23,42,.7);color:#fff;font-size:1.3rem;display:flex;align-items:center;justify-content:center}
 
+    /* Responsive study visuals: phone, tablet and desktop */
+    .study-img-wrap{width:100%;min-width:0}
+    .study-img-wrap img{width:100%;height:auto;max-height:min(68vh,720px);object-fit:contain;object-position:center}
+    .study-img-open{display:block;width:100%;background:var(--bg-subtle)}
+    .study-img-error{display:none;margin:0;padding:12px;font-size:.78rem;line-height:1.5;color:var(--text-muted);overflow-wrap:anywhere}
+    .study-img-wrap.image-failed .study-img-error{display:block}
+    .study-img-cap{flex-wrap:wrap;overflow-wrap:anywhere}
+    .study-img-cap a{white-space:nowrap}
+    .study-media-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));align-items:start}
+    .study-media-item{width:100%;min-width:0;overflow-wrap:anywhere}
+    .study-note-content,.study-media-description{overflow-wrap:anywhere}
+    .img-lightbox{padding: max(10px, env(safe-area-inset-top)) 10px max(10px, env(safe-area-inset-bottom))}
+    .img-lightbox img{max-width:min(96vw,1400px);max-height:78dvh;width:auto;height:auto;object-fit:contain}
+    @media(max-width:600px){
+      .study-media-grid{grid-template-columns:minmax(0,1fr);gap:8px}
+      .study-img-wrap{margin:8px 0;border-radius:10px}
+      .study-img-wrap img{max-height:58vh}
+      .study-img-cap{font-size:.72rem;padding:8px}
+      .img-lightbox img{max-width:96vw;max-height:76dvh}
+      .img-lightbox-close{top:max(10px,env(safe-area-inset-top));right:10px}
+    }
+    @media(min-width:601px) and (max-width:1024px){
+      .study-media-grid{grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
+      .study-img-wrap img{max-height:62vh}
+    }
+
     /* PYQ Card Grid */
     .pyq-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px;margin-top:8px}
     .pyq-card{background:var(--bg-subtle);border:1px solid var(--border);border-radius:var(--radius);padding:16px;box-shadow:var(--shadow-sm);display:flex;flex-direction:column;gap:10px;transition:transform .16s ease,box-shadow .16s ease}
@@ -1363,33 +1389,46 @@
   /* ── LINKED IMAGE DETECTION & LIGHTBOX FOR STUDY CARDS ── */
   function normalizeImageUrl(rawUrl) {
     if (!rawUrl) return '';
-    const u = String(rawUrl).trim();
-    if (!/^https?:\/\//i.test(u)) return '';
-    const driveMatch = u.match(/drive\.google\.com\/file\/d\/([^\/?#]+)/i) || u.match(/drive\.google\.com\/open\?id=([^&]+)/i);
-    if (driveMatch && driveMatch[1]) {
-      return `https://drive.google.com/uc?export=view&id=${driveMatch[1]}`;
-    }
-    return u;
-  }
+    let value = String(rawUrl).trim()
+      .replace(/&amp;/gi, '&')
+      .replace(/^['"]|['"]$/g, '');
+    if (value.startsWith('//')) value = location.protocol + value;
+    if (!/^https?:\/\//i.test(value)) return '';
 
+    // Google Drive share links are not direct image URLs; use the image endpoint.
+    let match = value.match(/drive\.google\.com\/file\/d\/([^/?#]+)/i) ||
+                value.match(/drive\.google\.com\/(?:open|uc)\?(?:[^#]*&)?id=([^&#]+)/i) ||
+                value.match(/drive\.google\.com\/thumbnail\?(?:[^#]*&)?id=([^&#]+)/i);
+    if (match && match[1]) {
+      return `https://drive.google.com/thumbnail?id=${encodeURIComponent(match[1])}&sz=w1600`;
+    }
+    // Strip accidental Markdown/HTML punctuation while preserving query tokens.
+    return value.replace(/[),.;]+$/, '');
+  }
   function isLikelyImageUrl(url) {
     if (!url || !/^https?:\/\//i.test(url)) return false;
-    if (/\.(png|jpe?g|gif|webp|svg|bmp|avif)(\?.*)?$/i.test(url)) return true;
-    if (/drive\.google\.com\/(file\/d\/|open\?id=|uc\?export=view)/i.test(url)) return true;
-    if (/i\.imgur\.com|upload\.wikimedia\.org|firebasestorage\.googleapis\.com/i.test(url) && !/\.pdf(\?.*)?$/i.test(url)) return true;
-    return false;
+    return /\.(png|jpe?g|gif|webp|svg|bmp|avif)(?:[?#].*)?$/i.test(url) ||
+      /drive\.google\.com\/(?:file\/d\/|open\?|uc\?|thumbnail\?)/i.test(url) ||
+      /(?:i\.imgur\.com|upload\.wikimedia\.org|firebasestorage\.googleapis\.com|storage\.googleapis\.com|images\.unsplash\.com|cdn\.)/i.test(url);
   }
 
   function buildImageFigureHTML(rawUrl, caption) {
     const src = normalizeImageUrl(rawUrl);
     if (!src) return '';
-    const cap = caption ? String(caption).trim() : 'Tap image to zoom';
+    const cap = caption ? String(caption).trim() : 'Study image';
     return `<figure class="study-img-wrap">
-      <img src="${esc(src)}" alt="${esc(cap)}" loading="lazy" decoding="async" data-lightbox-src="${esc(src)}" data-lightbox-cap="${esc(cap)}" onerror="this.style.display='none';const f=this.closest('.study-img-wrap');if(f&&!f.querySelector('.study-img-error')){const p=document.createElement('p');p.className='study-img-error';p.style.cssText='padding:14px;color:var(--text-muted);font-size:.8rem';p.textContent='Image could not be loaded from the source. Use the source link below.';f.insertBefore(p,f.querySelector('figcaption'));}">
-      <figcaption class="study-img-cap"><span><i class="fas fa-image" style="color:var(--primary)"></i> ${esc(cap)}</span><a href="${esc(src)}" target="_blank" rel="noopener noreferrer" style="font-weight:700;font-size:.72rem">Open <i class="fas fa-external-link-alt"></i></a></figcaption>
+      <a class="study-img-open" href="${esc(src)}" target="_blank" rel="noopener noreferrer" aria-label="Open ${esc(cap)}">
+        <img src="${esc(src)}" alt="${esc(cap)}" loading="lazy" decoding="async"
+          data-lightbox-src="${esc(src)}" data-lightbox-cap="${esc(cap)}"
+          onerror="this.closest('.study-img-wrap').classList.add('image-failed');this.style.display='none';">
+      </a>
+      <figcaption class="study-img-cap">
+        <span><i class="fas fa-image" style="color:var(--primary)"></i> ${esc(cap)}</span>
+        <a href="${esc(src)}" target="_blank" rel="noopener noreferrer">Open image <i class="fas fa-external-link-alt"></i></a>
+      </figcaption>
+      <p class="study-img-error">This image source refused or could not load the preview. Use “Open image” to view it directly.</p>
     </figure>`;
   }
-
   function renderTextWithLinkedImages(text) {
     if (text == null) return '';
     const raw = String(text);
@@ -2178,6 +2217,13 @@
     } catch (e) { return false; }
   }
 
+  function isAppleTouchBrowser() {
+    const ua = navigator.userAgent || '';
+    const classicIOS = /iPhone|iPad|iPod/i.test(ua);
+    const iPadOSDesktopUA = navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1;
+    return classicIOS || iPadOSDesktopUA;
+  }
+
   const signInGoogle = async () => {
     if (googleSignInBusy) return;
     if (!window.firebase || !firebase.auth) {
@@ -2187,44 +2233,41 @@
     googleSignInBusy = true;
     const buttons = [$('btn-google-signin'), $('btn-gate-google')].filter(Boolean);
     buttons.forEach(b => { b.disabled = true; b.setAttribute('aria-busy', 'true'); });
+
     try {
       try {
         await auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL);
       } catch (persistErr) {
-        try {
-          await auth.setPersistence(firebase.auth.Auth.Persistence.SESSION);
-        } catch (e2) {}
+        try { await auth.setPersistence(firebase.auth.Auth.Persistence.SESSION); } catch (e2) {}
       }
 
       const provider = new firebase.auth.GoogleAuthProvider();
       provider.setCustomParameters({ prompt: 'select_account' });
 
+      // iOS/iPadOS Safari and installed PWAs often block popup windows.
+      // Redirect replaces the current page; it does not open a new tab.
+      if (isAppleTouchBrowser()) {
+        if (!storageAvailable('sessionStorage')) {
+          throw { code: 'auth/web-storage-unsupported' };
+        }
+        await auth.signInWithRedirect(provider);
+        return;
+      }
+
       try {
         await auth.signInWithPopup(provider);
       } catch (popupErr) {
         const code = popupErr && popupErr.code ? popupErr.code : '';
-        if (isIOSorIPadOS() && (code === 'auth/popup-blocked' || code === 'auth/missing-initial-state')) {
-          toast(authErrorMessage(popupErr), 'error');
+        if (['auth/popup-blocked', 'auth/operation-not-supported-in-this-environment',
+             'auth/cancelled-popup-request'].includes(code)) {
+          await auth.signInWithRedirect(provider);
           return;
-        }
-        if (['auth/popup-blocked', 'auth/operation-not-supported-in-this-environment', 'auth/cancelled-popup-request'].indexOf(code) !== -1) {
-          if (storageAvailable('sessionStorage')) {
-            await auth.signInWithRedirect(provider);
-            return;
-          }
-          throw popupErr;
         }
         throw popupErr;
       }
     } catch (err) {
-      if (err && err.code === 'auth/popup-blocked' && !isIOSorIPadOS()) {
-        try {
-          await auth.signInWithRedirect(new firebase.auth.GoogleAuthProvider());
-          return;
-        } catch (redirectErr) {
-          toast(authErrorMessage(redirectErr), 'error');
-        }
-      } else if (err && err.code !== 'auth/popup-closed-by-user' && err.code !== 'auth/cancelled-popup-request') {
+      if (err && err.code !== 'auth/popup-closed-by-user' &&
+          err.code !== 'auth/cancelled-popup-request') {
         toast(authErrorMessage(err), 'error');
       } else if (err && err.code === 'auth/popup-closed-by-user') {
         toast(authErrorMessage(err), 'info');
@@ -2234,7 +2277,6 @@
       buttons.forEach(b => { b.disabled = false; b.removeAttribute('aria-busy'); });
     }
   };
-
   $('btn-google-signin').onclick = signInGoogle;
   $('btn-gate-google').onclick = signInGoogle;
   $('btn-user-signout').onclick = () => auth.signOut().catch(e => toast(authErrorMessage(e), 'error'));
