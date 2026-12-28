@@ -346,6 +346,38 @@
     #access-lock-view{display:none;max-width:560px;margin:40px auto;background:var(--bg-surface);border:1.5px solid var(--border);border-radius:20px;padding:32px;text-align:center;box-shadow:var(--shadow-lg)}
     .lock-circle{width:64px;height:64px;border-radius:50%;background:var(--danger-bg);color:var(--danger);display:flex;align-items:center;justify-content:center;font-size:1.7rem;margin:0 auto 14px}
 
+
+    /* Cross-device hardening; original blue/white visual design is retained. */
+    html { -webkit-text-size-adjust: 100%; }
+    body { min-height: 100vh; min-height: 100dvh; }
+    .modal-bg, .img-lightbox, .header-more-sheet {
+      padding-top: max(12px, env(safe-area-inset-top));
+      padding-bottom: max(12px, env(safe-area-inset-bottom));
+    }
+    .modal, .premium-modal-card {
+      max-height: min(90vh, 90dvh);
+      overscroll-behavior: contain;
+      -webkit-overflow-scrolling: touch;
+    }
+    #access-lock-view { width: min(560px, 94%); }
+    .auth-gate-card, .auth-gate-left, .auth-gate-right { min-width: 0; }
+    @media (max-width: 600px) {
+      #auth-gate-view { min-height: calc(100dvh - 120px); padding: 12px 0; }
+      .auth-gate-card { grid-template-columns: minmax(0,1fr); border-radius: 18px; }
+      .auth-gate-left, .auth-gate-right { padding: 20px 16px; }
+      .auth-gate-left h2 { font-size: 1.3rem !important; }
+      #access-lock-view { width: 96%; margin: 18px auto; padding: 22px 16px; }
+      .modal-bg { align-items: flex-end; padding: 8px; }
+      .modal, .premium-modal-card {
+        width: 100%; max-width: 100%; max-height: 88dvh;
+        border-radius: 18px 18px 12px 12px;
+      }
+      .toast {
+        left: 12px; right: 12px; bottom: calc(88px + env(safe-area-inset-bottom));
+        max-width: none; text-align: center; z-index: 5000;
+      }
+    }
+
     /* Views */
     .view-panel{display:none}
     .view-panel.active{display:block;animation:fadeIn .2s ease}
@@ -1384,6 +1416,16 @@
   const DAILY_PATH = { nmcle: 'mcq_sets', pgcee: 'neetpg_mcq_sets', nursing: 'nursing_license_mcq_sets' };
   const MODULE_LABEL = { nmcle: 'NMCLE Licensing Prep', pgcee: 'PGCEE Postgraduate Prep', nursing: 'Nursing License Preparation' };
   const hasPaidAccess = access => !!access && ['approved','premium','active','paid'].includes(String(access.status || '').toLowerCase());
+  // Supports RTDB milliseconds, Unix seconds, and ISO date strings.
+  const toEpochMs = value => {
+    if (value === null || value === undefined || value === '') return 0;
+    if (typeof value === 'number' || /^\d+(\.\d+)?$/.test(String(value).trim())) {
+      const n = Number(value);
+      return Number.isFinite(n) ? (n > 0 && n < 1e12 ? n * 1000 : n) : 0;
+    }
+    const parsed = Date.parse(value);
+    return Number.isFinite(parsed) ? parsed : 0;
+  };
   const ADMIN_WA_NUMBER = '9779812240229';
 
   /* ── BANDWIDTH-SAVING CACHE TTLs (reduces Firebase RTDB download limit) ── */
@@ -1889,7 +1931,7 @@
       $('wa-float-btn').style.display = 'none';
       if (premFloat) premFloat.classList.remove('show');
       if (bannerPremBtn) bannerPremBtn.style.display = 'none';
-      const exp = access.expiresAt ? Number(access.expiresAt) : 0;
+      const exp = toEpochMs(access.expiresAt);
       const typeLabel = access.plan ? esc(access.plan) : 'Premium';
       if (menuType) { menuType.textContent = access.plan || 'Premium'; menuType.className = 'badge b-green'; }
       if (!exp) {
@@ -1916,9 +1958,9 @@
       return;
     }
 
-    const demoEnd = Number(access.demoExpiresAt || ((access.registeredAt || now) + ONE_DAY_MS));
+    const demoEnd = toEpochMs(access.demoExpiresAt) || (toEpochMs(access.registeredAt) ? toEpochMs(access.registeredAt) + ONE_DAY_MS : 0);
     const remDemo = demoEnd - now;
-    if (remDemo <= 0) {
+    if (!demoEnd || remDemo <= 0) {
       showLock('1-Day Free Demo Ended', 'Request admin approval for monthly or fixed-date access.', access, false);
       return;
     }
@@ -2218,7 +2260,11 @@
       'auth/web-storage-unsupported': 'This browser blocks required storage. Open the site in a full browser.',
       'PERMISSION_DENIED': 'Database denied access. Check Realtime Database rules for this signed-in user.',
       'auth/missing-initial-state': 'iPad/Safari blocked login session storage. Please disable "Prevent Cross-Site Tracking" in Settings → Safari, or open the site in Chrome, then tap Sign in again.',
-      'auth/operation-not-supported-in-this-environment': 'This browser/environment cannot complete Google sign-in. Open the site in a full browser like Chrome or Safari.'
+      'auth/operation-not-supported-in-this-environment': 'This browser/environment cannot complete Google sign-in. Open the site in a full browser like Chrome or Safari.',
+      'auth/invalid-credential': 'Google sign-in could not verify this credential. Check Firebase Google provider settings and authorized domains.',
+      'auth/account-exists-with-different-credential': 'An account already exists with this email using a different sign-in method.',
+      'auth/too-many-requests': 'Too many sign-in attempts. Wait a few minutes and try again.',
+      'auth/internal-error': 'Google sign-in encountered a Firebase internal error. Please retry.'
     };
     return messages[code] || (err && err.message ? err.message : 'Google sign-in failed. Please try again.');
   }
@@ -2253,7 +2299,8 @@
       try {
         await auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL);
       } catch (persistErr) {
-        try { await auth.setPersistence(firebase.auth.Auth.Persistence.SESSION); } catch (e2) {}
+        console.warn('LOCAL auth persistence unavailable; trying SESSION:', persistErr);
+        await auth.setPersistence(firebase.auth.Auth.Persistence.SESSION);
       }
 
       const provider = new firebase.auth.GoogleAuthProvider();
@@ -2341,140 +2388,134 @@
     const options = Object.assign({ isLoginEvent: false }, opts || {});
     const now = serverNow();
     let access = null;
-
-    const cachedFirst = await cacheGet('access_' + user.uid);
-    if (cachedFirst) access = cachedFirst;
+    const cacheKey = 'access_' + user.uid;
 
     if (navigator.onLine) {
+      // Online sessions are authoritative; stale cache must never extend access.
+      const accessRef = db.ref(`users/${user.uid}/access`);
+      let snap;
       try {
-        const accessRef = db.ref(`users/${user.uid}/access`);
-        const snap = await Promise.race([
+        snap = await Promise.race([
           accessRef.once('value'),
-          new Promise((_, rej) => setTimeout(() => rej(new Error('access-timeout')), 3000))
+          new Promise((_, reject) => setTimeout(() => reject(new Error('access-timeout')), 10000))
         ]);
-        access = snap.val();
-        if (access && hasPaidAccess(access) && access.status !== 'approved') {
-          access = { ...access, status: 'approved' };
-        }
+      } catch (err) {
+        const cached = await cacheGet(cacheKey);
+        showLock('Unable to Verify Account',
+          'CEE Medico could not verify your access with the server. Check your connection and select Refresh. Cached access cannot extend a demo or subscription.',
+          cached || { uid: user.uid, email: user.email || '', status: 'verification_error' }, false);
+        toast('Account verification failed. Access remains locked until verified.', 'error');
+        return false;
+      }
 
+      access = snap.val();
+      if (!access) {
+        const expires = now + ONE_DAY_MS;
+        const demoRecord = {
+          uid: user.uid, name: user.displayName || 'Student', email: user.email || '',
+          status: 'demo', plan: '1-Day Free Demo', registeredAt: now,
+          demoExpiresAt: expires, expiresAt: expires
+        };
+        try {
+          const created = await accessRef.transaction(current => current || demoRecord);
+          access = created.snapshot.val();
+        } catch (txErr) {
+          console.error('Could not create demo access record:', txErr);
+          showLock('Access Setup Required',
+            'Your account could not be registered for the free demo. Please contact CEE Medico Nepal support; access has not been activated.',
+            { uid: user.uid, email: user.email || '', status: 'pending' }, false);
+          toast('Could not activate demo access. Please contact support.', 'error');
+          return false;
+        }
+        if (!access) {
+          showLock('Access Setup Required', 'No access record was returned by the server. Please contact support.',
+            { uid: user.uid, email: user.email || '', status: 'pending' }, false);
+          return false;
+        }
+      }
+
+      // Profile/course sync is non-critical and must not change the access decision.
+      try {
         const profileSnap = await db.ref(`users/${user.uid}/profile`).once('value');
         const profileVal = profileSnap.val() || {};
         const remoteCourse = normalizeCourse(profileVal.selectedCourse);
         const localCourse = normalizeCourse(lsGet(`ceemed_course_${user.uid}`));
         const existingCourse = remoteCourse || localCourse;
-
         if (!existingCourse) {
-          // First-time user: prompt to choose a course instead of silently defaulting
           needsFirstTimeCourseChoice = true;
-          const profileUpdate = {
-            name: user.displayName || 'Student',
-            email: user.email || '',
-            photoURL: user.photoURL || ''
-          };
+          const profileUpdate = { name: user.displayName || 'Student', email: user.email || '', photoURL: user.photoURL || '' };
           if (profileVal.name !== profileUpdate.name || profileVal.email !== profileUpdate.email) {
             await db.ref(`users/${user.uid}/profile`).update(profileUpdate);
           }
           syncCourseUI('nmcle');
         } else {
           needsFirstTimeCourseChoice = false;
-          // Returning user: keep their saved course without asking again
-          if (profileVal.name !== (user.displayName || 'Student') || profileVal.email !== (user.email || '') || profileVal.selectedCourse !== existingCourse) {
+          if (profileVal.name !== (user.displayName || 'Student') ||
+              profileVal.email !== (user.email || '') || profileVal.selectedCourse !== existingCourse) {
             await db.ref(`users/${user.uid}/profile`).update({
-              name: user.displayName || 'Student',
-              email: user.email || '',
-              photoURL: user.photoURL || '',
-              selectedCourse: existingCourse
+              name: user.displayName || 'Student', email: user.email || '',
+              photoURL: user.photoURL || '', selectedCourse: existingCourse
             });
           }
           syncCourseUI(existingCourse);
           lsSet(`ceemed_course_${user.uid}`, existingCourse);
         }
-
-        if (!access) {
-          const expires = now + ONE_DAY_MS;
-          const demoRecord = {
-            uid: user.uid,
-            name: user.displayName || 'Student',
-            email: user.email || '',
-            status: 'demo',
-            plan: '1-Day Free Demo',
-            registeredAt: now,
-            demoExpiresAt: expires,
-            expiresAt: expires
-          };
-          try {
-            const created = await accessRef.transaction(current => current || demoRecord);
-            access = created.snapshot.val();
-          } catch (txErr) {
-            console.warn('access write blocked by rules, using local demo', txErr);
-            access = demoRecord;
-            toast('Demo started locally. Ask admin to approve for full access.', 'info');
-          }
-          if (!access) access = demoRecord;
-        }
-        await cacheSet('access_' + user.uid, access);
-      } catch (e) {
-        access = await cacheGet('access_' + user.uid);
-        if (!access) {
-          const cachedUser = await cacheGet('user_' + user.uid);
-          access = cachedUser && cachedUser.userAccess;
-        }
-        if (!access) throw e;
-        toast('Using cached access (offline/server error)', 'info');
+      } catch (profileErr) {
+        console.warn('Profile sync skipped:', profileErr);
       }
+      await cacheSet(cacheKey, access);
     } else {
-      access = await cacheGet('access_' + user.uid);
+      // Offline: only use an already-issued server access record; never mint a new demo locally.
+      access = await cacheGet(cacheKey);
       if (!access) {
         const cachedUser = await cacheGet('user_' + user.uid);
         access = cachedUser && cachedUser.userAccess;
       }
       if (!access) {
-        access = {
-          uid: user.uid,
-          name: user.displayName || 'Student',
-          email: user.email || '',
-          status: 'demo',
-          plan: 'Offline Session',
-          registeredAt: now,
-          demoExpiresAt: now + ONE_DAY_MS,
-          expiresAt: now + ONE_DAY_MS
-        };
-        toast('Offline mode — limited demo access from cache', 'info');
+        showLock('Connect to Verify Access',
+          'Connect to the internet to verify your demo or subscription. A new demo cannot be created offline.',
+          { uid: user.uid, email: user.email || '', status: 'offline' }, false);
+        return false;
       }
+      toast('Offline mode: using the last verified access record. Expiry is still enforced.', 'info');
     }
 
     userAccess = access;
-    if (access.status === 'blocked') {
+    if (String(access.status || '').toLowerCase() === 'blocked') {
       showLock('Account Blocked', 'Your account has been blocked by the administrator.', access, options.isLoginEvent);
       return false;
     }
+
     if (hasPaidAccess(access)) {
-      if (access.expiresAt && now > Number(access.expiresAt)) {
-        showLock('Subscription Expired', 'Your subscription has expired. Contact admin to renew.', access, options.isLoginEvent);
+      const paidExpiry = toEpochMs(access.expiresAt);
+      if (paidExpiry && now >= paidExpiry) {
+        showLock('Subscription Expired', 'Your subscription has expired. Renew your plan to continue using the dashboard.', access, options.isLoginEvent);
         return false;
       }
       updateAccountCountdown();
-      if (options.isLoginEvent && needsFirstTimeCourseChoice) {
-        openFirstCourseModal();
-      }
+      if (options.isLoginEvent && needsFirstTimeCourseChoice) openFirstCourseModal();
       return true;
     }
-    const demoEnd = Number(access.demoExpiresAt || ((access.registeredAt || now) + ONE_DAY_MS));
-    if ((access.status === 'demo' || access.status === 'Offline Session') && now <= demoEnd) {
+
+    const registeredAt = toEpochMs(access.registeredAt);
+    const demoExpiry = toEpochMs(access.demoExpiresAt) || (registeredAt ? registeredAt + ONE_DAY_MS : 0);
+    if (String(access.status || '').toLowerCase() === 'demo' && demoExpiry && now < demoExpiry) {
       updateAccountCountdown();
       if (options.isLoginEvent && needsFirstTimeCourseChoice) {
         openFirstCourseModal();
       } else if (options.isLoginEvent && premiumPopupShownForUid !== user.uid) {
         premiumPopupShownForUid = user.uid;
         setTimeout(() => {
-          if (!needsFirstTimeCourseChoice && !hasPaidAccess(userAccess) && $('access-lock-view').style.display !== 'block') {
-            openPremiumModal();
-          }
+          if (currentUser && currentUser.uid === user.uid && userAccess &&
+              !hasPaidAccess(userAccess) && $('access-lock-view').style.display !== 'block') openPremiumModal();
         }, 700);
       }
       return true;
     }
-    showLock('1-Day Free Demo Ended', 'Request admin approval for monthly or fixed-date access.', access, options.isLoginEvent);
+
+    showLock('1-Day Free Demo Ended',
+      'Your free demo has ended. Contact CEE Medico Nepal to request monthly or fixed-date access.',
+      access, options.isLoginEvent);
     return false;
   }
 
@@ -2488,10 +2529,12 @@
     if ($('premium-float-btn')) $('premium-float-btn').classList.add('show');
     $('lock-title').textContent = t;
     $('lock-desc').textContent = d;
+    acc = acc || {};
     $('lock-email').textContent = acc.email || '—';
     if ($('lock-account-type')) $('lock-account-type').textContent = getAccountTypeLabel(acc);
     $('lock-status').textContent = (acc.status || 'demo').toUpperCase();
-    $('lock-expiry').textContent = (acc.expiresAt || acc.demoExpiresAt) ? new Date(acc.expiresAt || acc.demoExpiresAt).toLocaleString('en-GB', { timeZone: 'Asia/Kathmandu' }) + ' NST' : '—';
+    const lockExpiry = toEpochMs(acc.expiresAt) || toEpochMs(acc.demoExpiresAt);
+    $('lock-expiry').textContent = lockExpiry ? new Date(lockExpiry).toLocaleString('en-GB', { timeZone: 'Asia/Kathmandu' }) + ' NST' : '—';
     $('access-lock-view').style.display = 'block';
 
     const uid = (currentUser && currentUser.uid) || (acc && acc.uid) || null;
@@ -2606,9 +2649,10 @@
     applyHeaderUser(user);
 
     $('auth-gate-view').style.display = 'none';
+    $('app-workspace').style.display = 'none';
+    $('app-nav-strip').style.display = 'none';
+    $('mobile-bottom-nav').classList.remove('show');
     hideBootScreen();
-    openWorkspaceShell();
-    updateAccountCountdown();
 
     loadUserSnapshotFromCache(user.uid).then(had => {
       if (had) renderDashboard();
@@ -2620,6 +2664,8 @@
 
       if (!ok) return;
 
+      openWorkspaceShell();
+      updateAccountCountdown();
       await loadUserRecords(false);
       if (runId !== authStateVersion || (auth.currentUser && auth.currentUser.uid) !== user.uid) return;
 
@@ -2628,9 +2674,14 @@
       loadDaily();
       flushSyncQueue().catch(() => {});
     } catch (err) {
-      toast('Online verify failed — using cached / demo access', 'info');
-      loadSyllabusWithCache(false).catch(() => {});
-      loadDaily().catch(() => {});
+      console.error('Account verification failed:', err);
+      $('app-workspace').style.display = 'none';
+      $('app-nav-strip').style.display = 'none';
+      $('mobile-bottom-nav').classList.remove('show');
+      showLock('Unable to Verify Account',
+        'Your access could not be verified. Check your connection and use Refresh, or contact support. The dashboard remains locked until verification succeeds.',
+        userAccess || { uid: user.uid, email: user.email || '', status: 'verification_error' }, false);
+      toast('Account verification failed. Please retry.', 'error');
     }
   });
 
@@ -2643,9 +2694,10 @@
       }
     }
   }).catch(err => {
-    if (err && err.code && err.code !== 'auth/redirect-cancelled-by-user') {
+    if (err && err.code !== 'auth/redirect-cancelled-by-user') {
+      console.error('Google redirect sign-in failed:', err);
       toast(authErrorMessage(err), 'error');
-      if (err.code === 'auth/missing-initial-state') showAuthGate();
+      if (err.code === 'auth/missing-initial-state' || err.code === 'auth/web-storage-unsupported') showAuthGate();
     }
   });
 
