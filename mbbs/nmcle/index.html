@@ -668,6 +668,12 @@
             </div>
             <small id="menu-account-countdown" style="margin-top:4px;font-weight:700;color:var(--warning);font-variant-numeric:tabular-nums"></small>
           </div>
+          <div style="padding:8px 10px;border-bottom:1px solid var(--border-subtle)">
+            <label for="public-leaderboard-name" style="display:block;font-size:.7rem;font-weight:800;color:var(--text-muted);text-transform:uppercase;margin-bottom:4px">Public leaderboard name</label>
+            <input id="public-leaderboard-name" class="input" type="text" maxlength="24" autocomplete="off" placeholder="Choose a nickname" style="width:100%;min-height:36px;padding:7px 9px;font-size:.8rem">
+            <small style="display:block;color:var(--text-muted);font-size:.68rem;margin:4px 0 6px">Other students see this name instead of your Google profile name.</small>
+            <button type="button" class="btn btn-primary btn-sm" id="save-public-leaderboard-name" style="width:100%">Save public name</button>
+          </div>
           <div style="padding:6px 10px">
             <label for="menu-course-select" style="display:block;font-size:.7rem;font-weight:800;color:var(--text-muted);text-transform:uppercase;margin-bottom:4px">Selected Course</label>
             <select id="menu-course-select" class="input" style="min-height:34px;padding:6px 8px;font-size:.8rem">
@@ -1055,7 +1061,7 @@
                 <option value="monthly">This Month</option>
               </select>
               <select id="lb-module" class="input" style="width:165px">
-                <option value="">NMCLE and PGCEE</option>
+                <option value="">Current course</option>
                 <option value="NMCLE">NMCLE</option>
                 <option value="PGCEE">PGCEE</option>
                 <option value="NURSING">Nursing License</option>
@@ -1589,12 +1595,59 @@
 
   let currentUser = null;
   let userAccess = null;
+  let publicDisplayName = '';
   let activeModule = 'nmcle';
   let allSets = [];
   let flatQuestions = [];
   let activeSubject = 'All';
   let lockPopupShownForUid = null;
   let premiumPopupShownForUid = null;
+
+  const getPublicDisplayName = () => {
+    const saved = String(publicDisplayName || '').trim();
+    const googleName = currentUser && currentUser.displayName ? String(currentUser.displayName).trim() : '';
+    return (saved || googleName || 'Student').slice(0, 24);
+  };
+
+  async function savePublicLeaderboardName() {
+    if (!currentUser) { toast('Please sign in first.', 'error'); return; }
+    const input = $('public-leaderboard-name');
+    const name = String(input && input.value || '').trim().replace(/\s+/g, ' ');
+    if (name.length < 2 || name.length > 24) {
+      toast('Choose a public name between 2 and 24 characters.', 'error');
+      return;
+    }
+    try {
+      publicDisplayName = name;
+      const profilePath = `users/${currentUser.uid}/profile/publicName`;
+      if (navigator.onLine) {
+        await db.ref(profilePath).set(name);
+        // Update old entries as well, so a previously displayed Google name is replaced.
+        try {
+          const snap = await db.ref('leaderboard').orderByChild('uid').equalTo(currentUser.uid).once('value');
+          const updates = {};
+          Object.keys(snap.val() || {}).forEach(key => { updates[`${key}/name`] = name; });
+          if (Object.keys(updates).length) await db.ref('leaderboard').update(updates);
+        } catch (historyErr) {
+          // The new profile name is already saved; older rows may need owner-write permission in RTDB rules.
+          console.warn('Could not update previous leaderboard rows:', historyErr);
+        }
+        lbCacheData = null;
+        lbCacheAt = 0;
+      } else {
+        await enqueueSync({ type: 'set', path: profilePath, data: name });
+        toast('Public name saved on this device; it will sync when online.', 'info');
+      }
+      if (input) input.value = name;
+      if (navigator.onLine) toast('Your public leaderboard name has been updated.', 'success');
+      if ($('view-leaderboard') && $('view-leaderboard').classList.contains('active')) loadLeaderboard(true);
+    } catch (err) {
+      console.error('Public leaderboard name update failed:', err);
+      toast('Could not save public name. Check your connection and try again.', 'error');
+    }
+  }
+  if ($('save-public-leaderboard-name')) $('save-public-leaderboard-name').onclick = savePublicLeaderboardName;
+  if ($('public-leaderboard-name')) $('public-leaderboard-name').addEventListener('keydown', e => { if (e.key === 'Enter') savePublicLeaderboardName(); });
 
   /* ── FIRST-TIME COURSE SELECTION PROMPT ── */
   let needsFirstTimeCourseChoice = false;
@@ -2343,7 +2396,7 @@
   $('btn-gate-google').onclick = signInGoogle;
   $('btn-user-signout').onclick = () => auth.signOut().catch(e => toast(authErrorMessage(e), 'error'));
   $('btn-lock-signout').onclick = () => auth.signOut().catch(e => toast(authErrorMessage(e), 'error'));
-  $('user-chip-btn').onclick = e => { e.stopPropagation(); $('user-menu-dropdown').classList.toggle('open'); };
+  $('user-chip-btn').onclick = e => { e.stopPropagation(); $('user-menu-dropdown').classList.toggle('open'); if ($('public-leaderboard-name')) $('public-leaderboard-name').value = getPublicDisplayName(); };
   document.addEventListener('click', () => $('user-menu-dropdown').classList.remove('open'));
 
   $('btn-delete-account').onclick = async () => {
@@ -2438,6 +2491,8 @@
       try {
         const profileSnap = await db.ref(`users/${user.uid}/profile`).once('value');
         const profileVal = profileSnap.val() || {};
+        publicDisplayName = String(profileVal.publicName || '').trim();
+        if ($('public-leaderboard-name')) $('public-leaderboard-name').value = getPublicDisplayName();
         const remoteCourse = normalizeCourse(profileVal.selectedCourse);
         const localCourse = normalizeCourse(lsGet(`ceemed_course_${user.uid}`));
         const existingCourse = remoteCourse || localCourse;
@@ -3389,7 +3444,7 @@
           db.ref(`users/${currentUser.uid}`).update(userBatch),
           retake ? Promise.resolve() : db.ref(`leaderboard/${resRef.key}`).set({
             uid: currentUser.uid,
-            name: (currentUser.displayName && currentUser.displayName.trim()) || currentUser.email || 'Student',
+            name: getPublicDisplayName(),
             module: quiz.module, marks, maxMarks, submittedAt: serverNow()
           })
         ]);
@@ -3408,7 +3463,7 @@
             path: `leaderboard/${localId}`,
             data: {
               uid: currentUser.uid,
-              name: (currentUser.displayName && currentUser.displayName.trim()) || currentUser.email || 'Student',
+              name: getPublicDisplayName(),
               module: quiz.module, marks, maxMarks, submittedAt: serverNow()
             }
           });
@@ -4065,10 +4120,10 @@
 
   async function loadLeaderboard(force = false) {
     const period = $('lb-period').value;
-    const modFilter = $('lb-module').value.toLowerCase();
+    const modFilter = String($('lb-module').value || activeModule).toLowerCase();
     const todayStr = nptDate();
     if ($('daily-lb-date')) $('daily-lb-date').textContent = todayStr;
-    if ($('daily-lb-mod-badge')) $('daily-lb-mod-badge').textContent = modFilter ? modFilter.toUpperCase() : 'All Modules';
+    if ($('daily-lb-mod-badge')) $('daily-lb-mod-badge').textContent = modFilter.toUpperCase();
 
     try {
       let rawEntries = [];
@@ -4089,14 +4144,17 @@
         const map = {};
         sourceEntries.forEach(e => {
           if (!e || !e.uid) return;
-          if (!map[e.uid]) {
+          const module = String(e.module || 'nmcle').toLowerCase();
+          // Keep each exam track independent, even when the All Modules view is selected.
+          const rankKey = `${e.uid}::${module}`;
+          if (!map[rankKey]) {
             const label = e.name && String(e.name).trim()
               ? String(e.name).trim()
-              : (e.email ? String(e.email).trim() : (privacyAnon ? 'Anonymous' : 'Student'));
-            map[e.uid] = { uid: e.uid, name: label, module: (e.module || 'nmcle').toUpperCase(), marks: 0, attempts: 0 };
+              : (privacyAnon ? 'Anonymous' : 'Student');
+            map[rankKey] = { uid: e.uid, name: label, module: module.toUpperCase(), marks: 0, attempts: 0 };
           }
-          map[e.uid].marks += Number(e.marks) || 0;
-          map[e.uid].attempts++;
+          map[rankKey].marks += Number(e.marks) || 0;
+          map[rankKey].attempts++;
         });
         return Object.values(map).sort((a, b) => b.marks - a.marks);
       };
