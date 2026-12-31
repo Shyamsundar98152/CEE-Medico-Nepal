@@ -227,6 +227,16 @@
   .toast.show { opacity: 1; transform: translateY(0); }
   .footer { text-align: center; padding: 17px; color: #8b96a8; font-size: 11px; }
 
+
+  .db-tools { padding: 18px; display: grid; gap: 12px; }
+  .db-pathbar { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  .db-pathbar input { flex:1; min-width:220px; }
+  .db-json { width:100%; min-height:360px; resize:vertical; font:12px/1.55 ui-monospace,SFMono-Regular,Consolas,monospace; white-space:pre; }
+  .db-warning { border:1px solid #f3d49b; background:#fff8e8; color:#754600; border-radius:10px; padding:11px 13px; font-size:12px; }
+  .db-actions { display:flex; flex-wrap:wrap; gap:8px; }
+  .tabbar { display:flex; gap:8px; flex-wrap:wrap; padding:14px 18px 0; }
+  .tabbar .active { background:var(--blue); color:#fff; border-color:var(--blue); }
+
   @media (max-width: 720px) {
     .wrap { padding: 14px 10px 40px; }
     .stats { grid-template-columns: repeat(2, 1fr); }
@@ -246,7 +256,7 @@
     <div class="brand">
       <div class="logo">CM</div>
       <div>
-        <h1>Flag Administration</h1>
+        <h1>CEE Medico Nepal · Admin Console</h1>
         <div class="muted">CEE Medico Nepal · Complete question, options, explanation &amp; chapter editor</div>
       </div>
     </div>
@@ -258,7 +268,7 @@
 
   <section id="loginbox" class="login">
     <h2>Admin sign in</h2>
-    <p>Only the authorized, verified admin account can manage question flag records.</p>
+    <p>Only the authorized, verified admin account can edit the original Firebase database and question flag records.</p>
     <button id="login" class="btn primary">Continue with Google</button>
     <div id="loginmsg" class="error hidden"></div>
   </section>
@@ -303,7 +313,36 @@
       </div>
       <div id="error" class="error hidden"></div>
       <div id="items"><div class="empty">Sign in to load flag reports.</div></div>
-      <div class="footer">Admin actions affect the <code>question_flags</code> database only. All extra/custom fields are preserved when saving.</div>
+      <div class="footer">Flag tools write directly to the original <code>question_flags</code> Firebase path.</div>
+    </section>
+
+    <div class="tabbar">
+      <button id="tabFlags" class="btn active" type="button">Flag administration</button>
+      <button id="tabDatabase" class="btn" type="button">Full database editor</button>
+    </div>
+    <section id="databasePanel" class="panel hidden" style="margin-top:12px;">
+      <div class="toolbar">
+        <div><h2>Original Firebase Realtime Database</h2><div class="muted">Browse and edit any node/path. Changes are saved directly to the same database.</div></div>
+      </div>
+      <div class="db-tools">
+        <div class="db-warning"><strong>Use carefully:</strong> “Save / overwrite node” replaces the selected path and all its children. Export a backup before editing large or critical nodes. Deleting a node is permanent.</div>
+        <div class="db-pathbar">
+          <label for="dbPath"><strong>Database path</strong></label>
+          <input id="dbPath" class="field" value="/" placeholder="/ or e.g. question_banks/subject/chapter">
+          <button id="dbLoad" class="btn soft" type="button">Load node</button>
+          <button id="dbRoot" class="btn" type="button">Root</button>
+        </div>
+        <div class="muted" id="dbMeta">Load a path to view its current Firebase value.</div>
+        <textarea id="dbJson" class="field db-json" spellcheck="false" placeholder="Firebase JSON value appears here. Edit it, then save to the same path."></textarea>
+        <div class="db-actions">
+          <button id="dbSave" class="btn primary" type="button">Save / overwrite node</button>
+          <button id="dbUpdate" class="btn soft" type="button">Update object fields</button>
+          <button id="dbDelete" class="btn danger" type="button">Delete node</button>
+          <button id="dbDownload" class="btn" type="button">Download JSON backup</button>
+        </div>
+        <div id="dbError" class="error hidden"></div>
+        <div class="muted">Tip: enter a child path to edit only that record. Use “Update object fields” when you want to merge top-level fields into an existing object without replacing other fields. Do not use “/” unless you intentionally want to replace the entire database.</div>
+      </div>
     </section>
   </section>
 </main>
@@ -958,6 +997,109 @@ $('deleteFromEditor').onclick = () => {
 /* Close modals on backdrop click */
 $('editor').addEventListener('click', e => { if (e.target === $('editor')) closeEditor(); });
 $('confirmModal').addEventListener('click', e => { if (e.target === $('confirmModal')) closeConfirm(); });
+
+/* Full database editor: operates on the original Realtime Database paths. */
+let dbLoadedPath = '/';
+let dbLoadedValue = null;
+function normalizedDbPath() {
+  const raw = $('dbPath').value.trim().replace(/^\/+|\/+$/g, '');
+  if (!raw) return '/';
+  const parts = raw.split('/');
+  if (parts.some(p => !p || /[.#$\[\]]/.test(p))) throw new Error('Invalid Firebase path. Path segments cannot contain . # $ [ ] or be empty.');
+  return '/' + parts.join('/');
+}
+function dbRefFor(path) { return path === '/' ? db.ref() : db.ref(path.slice(1)); }
+function dbError(message) {
+  $('dbError').textContent = message;
+  $('dbError').classList.remove('hidden');
+}
+function clearDbError() { $('dbError').classList.add('hidden'); $('dbError').textContent = ''; }
+async function loadDbNode() {
+  if (!allowed(auth.currentUser)) return;
+  clearDbError();
+  try {
+    const path = normalizedDbPath();
+    $('dbMeta').textContent = 'Loading ' + path + ' …';
+    const snap = await dbRefFor(path).once('value');
+    dbLoadedPath = path;
+    dbLoadedValue = snap.val();
+    $('dbJson').value = JSON.stringify(dbLoadedValue, null, 2) ?? 'null';
+    $('dbMeta').textContent = (snap.exists() ? 'Loaded ' : 'Path does not exist; current value is null. ') + path + ' · ' + new Date().toLocaleString();
+    toast('Database node loaded');
+  } catch (e) { dbError('Load failed: ' + e.message); }
+}
+function parseDbEditor() {
+  let value;
+  try { value = JSON.parse($('dbJson').value); }
+  catch (e) { throw new Error('Invalid JSON: ' + e.message); }
+  return value;
+}
+async function saveDbNode(mode) {
+  if (!allowed(auth.currentUser)) return;
+  clearDbError();
+  let path, value;
+  try {
+    path = normalizedDbPath();
+    value = parseDbEditor();
+    if (mode === 'update' && (!value || Array.isArray(value) || typeof value !== 'object')) {
+      throw new Error('Update fields requires a JSON object.');
+    }
+    if (path === '/' && !window.confirm('You are editing the entire database root. This can replace every record. Continue?')) return;
+    if (mode === 'set' && !window.confirm('Overwrite the complete value at ' + path + '? Existing children at this path will be replaced.')) return;
+    if (mode === 'update' && !window.confirm('Merge these top-level fields into ' + path + '? Matching fields will be overwritten.')) return;
+    if (mode === 'set') await dbRefFor(path).set(value);
+    else await dbRefFor(path).update(value);
+    dbLoadedPath = path;
+    dbLoadedValue = value;
+    $('dbMeta').textContent = 'Saved directly to ' + path + ' · ' + new Date().toLocaleString();
+    toast('Saved to original Firebase database');
+    await loadDbNode();
+  } catch (e) { dbError('Save failed: ' + e.message); }
+}
+async function deleteDbNode() {
+  if (!allowed(auth.currentUser)) return;
+  clearDbError();
+  try {
+    const path = normalizedDbPath();
+    if (path === '/') throw new Error('Root deletion is disabled. Delete a specific child path instead.');
+    if (!window.confirm('Permanently delete ' + path + ' and all its children? This cannot be undone.')) return;
+    await dbRefFor(path).remove();
+    $('dbJson').value = 'null';
+    dbLoadedValue = null;
+    $('dbMeta').textContent = 'Deleted ' + path + ' · ' + new Date().toLocaleString();
+    toast('Firebase node deleted');
+  } catch (e) { dbError('Delete failed: ' + e.message); }
+}
+function downloadDbBackup() {
+  if (!allowed(auth.currentUser)) return;
+  try {
+    const path = normalizedDbPath();
+    const value = parseDbEditor();
+    const blob = new Blob([JSON.stringify(value, null, 2)], {type:'application/json'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = ('firebase-' + (path === '/' ? 'root' : path.slice(1).replace(/[^a-z0-9_-]+/gi,'_')) + '-backup.json');
+    document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+  } catch (e) { dbError('Backup failed: ' + e.message); }
+}
+$('tabFlags').onclick = () => {
+  $('databasePanel').classList.add('hidden');
+  $('tabFlags').classList.add('active'); $('tabDatabase').classList.remove('active');
+  document.querySelector('#dashboard > .panel').classList.remove('hidden');
+};
+$('tabDatabase').onclick = () => {
+  document.querySelector('#dashboard > .panel').classList.add('hidden');
+  $('databasePanel').classList.remove('hidden');
+  $('tabDatabase').classList.add('active'); $('tabFlags').classList.remove('active');
+};
+$('dbLoad').onclick = loadDbNode;
+$('dbRoot').onclick = () => { $('dbPath').value = '/'; loadDbNode(); };
+$('dbSave').onclick = () => saveDbNode('set');
+$('dbUpdate').onclick = () => saveDbNode('update');
+$('dbDelete').onclick = deleteDbNode;
+$('dbDownload').onclick = downloadDbBackup;
+
 </script>
 </body>
 </html>
