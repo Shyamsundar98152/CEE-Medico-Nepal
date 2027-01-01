@@ -646,7 +646,7 @@
         <button type="button" class="mod-btn" data-mod="nursing">Nursing License</button>
       </div>
       <span class="offline-chip" id="offline-chip" title="You are offline. Cached MCQs are available."><i class="fas fa-wifi"></i> Offline</span>
-      <button type="button" class="btn-install-app" id="btn-install-app" title="Install App / Create Shortcut">
+      <button type="button" class="btn-install-app" id="btn-install-app" title="Download CEE Medico App">
         <i class="fas fa-download"></i><span>Install App</span>
       </button>
       <button type="button" class="btn-google-login" id="btn-google-signin">
@@ -3610,248 +3610,402 @@
 
     window._localDailyCache = window._localDailyCache || {};
     window._localDailyCache[`${mod}_${date}`] = localQuiz;
-    await cacheSet(`daily_${mod}_${date}`, localQuiz);
+    await cacheSet(dailyCacheKey, localQuiz);
+
+    try {
+      await db.ref(`dailyQuizzes/${mod}/${date}`).set({
+        ...localQuiz,
+        createdAt: firebase.database.ServerValue.TIMESTAMP
+      });
+      const hist = {};
+      picked.forEach(q => { hist[q.id] = date; });
+      await db.ref(`dailyHistory/${mod}`).update(hist);
+    } catch (e) {
+      // Rules allow read-only dailyQuizzes; local quiz still works seamlessly
+    }
+
     return localQuiz;
   }
 
   async function loadDaily() {
-    if (!currentUser) return;
     const mod = activeModule;
-    const today = nptDate();
-    shownDailyDate = today;
-    const card = $('daily-challenge-card');
+    const date = nptDate();
+    shownDailyDate = date;
+    const box = $('daily-challenge-card');
+    if (!box) return;
     try {
-      const dailyQuiz = await ensureDaily(mod);
+      const q = await ensureDaily(mod);
       if (mod !== activeModule) return;
-      const mine = examResults.filter(r => r.module === mod && r.title === `Daily PYQ ${today}`);
-      const best = mine.length ? Math.max(...mine.map(r => Number(r.marks) || 0)) : null;
-      const alreadyDoneToday = mine.length > 0;
+      const done = examResults.find(r => r.module === mod && r.title === `Daily PYQ ${q.date}`);
+      const subCount = new Set((q.questions || []).map(x => x.subject)).size;
+      const hasSavedDaily = currentUser && !!lsGet(`ceemed_daily_${currentUser.uid}_${mod}_${q.date}`);
+      const btnLabel = done
+        ? `<i class="fas fa-check-circle"></i> Completed (${done.marks}/${done.maxMarks})`
+        : hasSavedDaily
+          ? `<i class="fas fa-rotate-right"></i> Resume Daily Challenge`
+          : `<i class="fas fa-play"></i> Start Daily Challenge`;
 
-      card.innerHTML = `
-        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap">
-          <h2>Daily PYQ Challenge (${mod.toUpperCase()})</h2>
-          <span class="daily-timer-chip"><i class="fas fa-globe-asia"></i> Synced 00:00 NST</span>
+      box.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap">
+          <div>
+            <span class="badge b-blue" style="background:rgba(255,255,255,.22);color:#fff;margin-bottom:6px">Auto Daily Release · 00:00 NST</span>
+            <h2>Daily PYQ Challenge — ${q.date}</h2>
+            <p class="daily-meta">
+              ${mod.toUpperCase()} • ${q.questions.length} MCQs • ${subCount} subjects • ${q.cfg.minutes} mins • +${q.cfg.pos} / -${q.cfg.neg}
+            </p>
+          </div>
+          <div class="daily-timer-chip"><i class="fas fa-hourglass-half"></i> Next Set in <span id="dq-next">--:--:--</span></div>
         </div>
-        <p class="daily-meta"><strong>${today}</strong> (Today’s set only — same for all students) • ${dailyQuiz.questions.length} questions • ${dailyQuiz.questions.length * dailyQuiz.cfg.pos} marks • ${dailyQuiz.cfg.minutes} minutes</p>
-        <p class="daily-meta">${alreadyDoneToday
-          ? `✓ Completed today (1 attempt max). Score: <strong>${best}</strong> / ${dailyQuiz.questions.length * dailyQuiz.cfg.pos}`
-          : 'Not attempted yet — <strong>1 attempt only</strong> today'}</p>
         <div class="daily-controls">
-          ${alreadyDoneToday
-            ? `<button type="button" class="btn btn-ghost" style="background:rgba(255,255,255,0.2);color:#fff;border:1px solid rgba(255,255,255,0.35);cursor:default" id="dq-go" disabled><i class="fas fa-check-circle"></i> Attempt Used</button>
-               <button type="button" class="btn btn-ghost" style="background:var(--bg-surface);color:var(--text-main)" id="dq-review-today"><i class="fas fa-clipboard-list"></i> View Result</button>`
-            : `<button type="button" class="btn btn-ghost" style="background:var(--bg-surface);color:var(--text-main)" id="dq-go"><i class="fas fa-play"></i> Start Today’s Quiz</button>`}
-          <span class="daily-timer-chip">Next quiz in <strong id="dq-next">--:--:--</strong></span>
+          <button type="button" class="btn btn-warning" id="dq-start" ${done ? 'disabled' : ''}>${btnLabel}</button>
+          <select id="dq-mod" class="input" style="max-width:160px;background:#fff;color:#0f172a;border:none">
+            <option value="nmcle" ${mod === 'nmcle' ? 'selected' : ''}>NMCLE</option>
+            <option value="pgcee" ${mod === 'pgcee' ? 'selected' : ''}>PGCEE</option>
+            <option value="nursing" ${mod === 'nursing' ? 'selected' : ''}>Nursing License</option>
+          </select>
+          <button type="button" class="btn btn-ghost btn-sm" onclick="switchView('leaderboard')" style="background:rgba(255,255,255,.16);color:#fff;border-color:rgba(255,255,255,.3)">
+            <i class="fas fa-trophy"></i> Today’s Rank
+          </button>
+          <button type="button" class="btn btn-ghost btn-sm" id="dq-review" ${done ? '' : 'style="display:none"'} style="background:rgba(255,255,255,.16);color:#fff;border-color:rgba(255,255,255,.3)">
+            <i class="fas fa-eye"></i> Review Attempt
+          </button>
         </div>`;
-      const goBtn = $('dq-go');
-      if (goBtn && !alreadyDoneToday) goBtn.onclick = () => startDaily(today);
-      const revBtn = $('dq-review-today');
-      if (revBtn) {
-        revBtn.onclick = () => {
-          const idx = examResults.findIndex(r => r.module === mod && r.title === `Daily PYQ ${today}`);
-          if (idx >= 0) openAttemptReview(idx);
-          else switchView('history');
-        };
+
+      $('dq-mod').onchange = async e => {
+        await setSelectedCourse(e.target.value, { persistRemote: true, reloadData: true });
+      };
+      if (!done) {
+        $('dq-start').onclick = () => launchQuiz(`Daily PYQ ${q.date}`, q.questions, 'exam', q.cfg.minutes, q.cfg.pos, q.cfg.neg, q.date);
+      } else {
+        $('dq-review').onclick = () => openAttemptReview(done.id);
       }
     } catch (e) {
-      card.innerHTML = `
-        <h2>Daily PYQ Challenge (${mod.toUpperCase()})</h2>
-        <p class="daily-meta">${esc(e.message)}</p>
-        <button type="button" class="btn btn-ghost" style="background:var(--bg-surface);color:var(--text-main)" id="dq-retry">Try Again</button>`;
-      $('dq-retry').onclick = loadDaily;
+      box.innerHTML = `<h2>Daily PYQ Challenge</h2><p class="daily-meta">${esc(e.message || 'Could not load daily quiz.')}</p>`;
     }
   }
 
-  async function startDaily(date) {
-    const mod = activeModule;
-    const today = nptDate();
-    if (!date || date !== today) {
-      toast('Only today’s Daily PYQ Challenge can be attempted.', 'error');
-      return;
-    }
-    const already = examResults.some(r => r.module === mod && r.title === `Daily PYQ ${date}`);
-    if (already) {
-      toast('You already used your 1 attempt for this daily quiz.', 'info');
-      const idx = examResults.findIndex(r => r.module === mod && r.title === `Daily PYQ ${date}`);
-      if (idx >= 0) openAttemptReview(idx);
-      return;
-    }
-    let d = (window._localDailyCache && window._localDailyCache[`${mod}_${date}`]) || null;
-    if (!d) {
-      try {
-        const cached = await cacheGet(`daily_${mod}_${date}`);
-        if (cached && Array.isArray(cached.questions) && cached.questions.length) d = cached;
-      } catch (e) {}
-    }
-    if (!d) {
-      try { d = await dbGet(`dailyQuizzes/${mod}/${date}`); } catch (e) {}
-    }
-    if (!d || !Array.isArray(d.questions) || !d.questions.length) {
-      toast(date === today ? 'Daily quiz not ready yet. Try Sync DB or wait for admin publish.' : 'This past daily quiz was not published / cached.', 'error');
-      return;
-    }
-    const cfg = d.cfg || { minutes: 60, pos: 1, neg: 0 };
-    launchQuiz(`Daily PYQ ${date}`, d.questions, 'exam', cfg.minutes, cfg.pos, cfg.neg, date);
-  }
+  /* ── BOOKMARK TOGGLE ── */
+  $('btn-bookmark-q').onclick = async () => {
+    const q = quiz.questions[quiz.idx];
+    try {
+      if (bookmarks[q.id]) {
+        delete bookmarks[q.id];
+        await offlineAwareWrite(`users/${currentUser.uid}/bookmarks/${q.id}`, null, 'remove');
+        await persistUserSnapshot();
+        toast(navigator.onLine ? 'Bookmark removed' : 'Bookmark removed offline — will sync');
+      } else {
+        bookmarks[q.id] = { id: q.id, question: q.question, options: q.options, correct: q.correct, explanation: q.explanation || '', subject: q.subject, savedAt: Date.now() };
+        await offlineAwareWrite(`users/${currentUser.uid}/bookmarks/${q.id}`, bookmarks[q.id], 'set');
+        await persistUserSnapshot();
+        toast(navigator.onLine ? 'Saved to Bookmarks!' : 'Bookmark saved offline — will sync', 'success');
+      }
+      renderQuestion();
+      renderDashboard();
+    } catch (e) { toast('Bookmark sync failed', 'error'); }
+  };
 
-  /* ── DASHBOARD, ANALYTICS ── */
+  /* ── DASHBOARD ── */
   function renderDashboard() {
-    const modResults = courseExamResults();
-    const totalExams = modResults.length;
-    const totalMcqs = modResults.reduce((s, r) => s + (r.total || 0), 0);
-    const totalC = modResults.reduce((s, r) => s + (r.correct || 0), 0);
-    const modLabel = activeModule === 'nursing' ? 'NURSING' : activeModule.toUpperCase();
-    if ($('dash-course-lbl')) $('dash-course-lbl').textContent = modLabel;
-    if ($('dash-recent-course')) $('dash-recent-course').textContent = modLabel;
-    $('kpi-exams').textContent = totalExams;
-    $('kpi-mcqs').textContent = totalMcqs;
-    $('kpi-acc').textContent = totalMcqs ? Math.round((totalC / totalMcqs) * 100) + '%' : '0%';
+    const cResults = courseExamResults();
+    $('kpi-exams').textContent = cResults.length;
+    const tot = cResults.reduce((s, r) => s + (r.total || 0), 0);
+    const cor = cResults.reduce((s, r) => s + (r.correct || 0), 0);
+    $('kpi-mcqs').textContent = tot;
+    $('kpi-acc').textContent = tot ? `${Math.round((cor / tot) * 100)}%` : '0%';
     $('kpi-bkw').textContent = `${Object.keys(bookmarks).length} / ${Object.keys(revisionQuestions.wrong).length}`;
-    $('dash-recent').innerHTML = modResults.slice(0, 5).map(r => `
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--border-subtle);font-size:.84rem">
-        <span><strong>${esc(r.title)}</strong><br><small style="color:var(--text-muted)">${new Date(r.submittedAt).toLocaleDateString('en-GB')}</small></span>
-        <span class="badge b-blue">${r.marks}/${r.maxMarks} (${r.accuracy}%)</span>
-      </div>`).join('') || `<p style="color:var(--text-muted);font-size:.85rem">No ${modLabel} exam attempts yet.</p>`;
+
+    $('dash-recent').innerHTML = cResults.length ? cResults.slice(0, 5).map(r => `
+      <div class="topic-row" style="padding:10px 0;cursor:default">
+        <div><strong>${esc(r.title)}</strong><br><small style="color:var(--text-muted)">${new Date(r.submittedAt || 0).toLocaleDateString()} • C:${r.correct} W:${r.wrong} S:${r.skipped}</small></div>
+        <span class="badge ${r.accuracy >= 70 ? 'b-green' : r.accuracy >= 45 ? 'b-amber' : 'b-red'}">${r.marks}/${r.maxMarks} (${r.accuracy}%)</span>
+      </div>`).join('') : '<p style="color:var(--text-muted);font-size:.86rem">No exams attempted yet for this course. Start a Mock Exam or Daily PYQ!</p>';
   }
 
-  function renderAnalytics() {
-    const modResults = courseExamResults();
-    const modLabel = activeModule === 'nursing' ? 'NURSING' : activeModule.toUpperCase();
-    if ($('an-course-lbl')) $('an-course-lbl').textContent = modLabel;
-
-    const c = modResults.reduce((s, r) => s + (r.correct || 0), 0);
-    const w = modResults.reduce((s, r) => s + (r.wrong || 0), 0);
-    const sk = modResults.reduce((s, r) => s + (r.skipped || 0), 0);
-    const avg = modResults.length ? Math.round(modResults.reduce((s, r) => s + (r.accuracy || 0), 0) / modResults.length) : 0;
-    $('an-correct').textContent = c; $('an-wrong').textContent = w; $('an-skip').textContent = sk; $('an-avg').textContent = avg + '%';
-
-    const bySubj = {};
-    modResults.forEach(r => Object.entries(r.subjStats || {}).forEach(([s, v]) => {
-      if (!bySubj[s]) bySubj[s] = { c: 0, t: 0 };
-      bySubj[s].c += v.c || 0; bySubj[s].t += (v.c || 0) + (v.w || 0) + (v.s || 0);
-    }));
-    $('an-subject-bars').innerHTML = Object.entries(bySubj).map(([s, v]) => {
-      const p = v.t ? Math.round((v.c / v.t) * 100) : 0;
-      const barColor = p >= 70 ? 'var(--success)' : p < 40 ? 'var(--danger)' : 'var(--primary)';
-      return `<div class="bar-row"><div class="bar-meta"><span>${esc(s)}</span><span>${p}% (${v.c}/${v.t})</span></div><div class="bar-track"><div class="bar-fill" style="width:${p}%;background:${barColor}"></div></div></div>`;
-    }).join('') || `<p style="color:var(--text-muted)">Complete a ${modLabel} mock exam to see subject-wise analytics.</p>`;
-
-    const since = days => modResults.filter(r => r.submittedAt > serverNow() - days * ONE_DAY_MS);
-    const sum = (arr, key) => arr.reduce((t, r) => t + (Number(r[key]) || 0), 0);
-    const summaryLine = (label, arr) => {
-      const mcqs = sum(arr, 'total');
-      const corr = sum(arr, 'correct');
-      const pct = mcqs ? Math.round((corr / mcqs) * 100) : 0;
-      return `<p style="padding:8px 0;border-bottom:1px solid var(--border-subtle);font-size:.86rem">${label}: <strong>${arr.length}</strong> attempts, <strong>${mcqs}</strong> MCQs, <strong>${pct}%</strong> correct</p>`;
+  /* ── WRONG & UNATTEMPTED NOTEBOOK ── */
+  document.querySelectorAll('[data-rev-tab]').forEach(b => {
+    b.onclick = () => {
+      revTab = b.dataset.revTab;
+      document.querySelectorAll('[data-rev-tab]').forEach(x => x.className = x === b ? 'btn btn-primary btn-sm' : 'btn btn-ghost btn-sm');
+      renderRevision();
     };
-    const totalMcqs = sum(modResults, 'total');
-    const avgSec = totalMcqs ? Math.round(sum(modResults, 'durationSec') / totalMcqs) : 0;
+  });
+  function renderRevision() {
+    $('cnt-wrong').textContent = Object.keys(revisionQuestions.wrong).length;
+    $('cnt-unatt').textContent = Object.keys(revisionQuestions.unattempted).length;
+    const list = Object.values(revisionQuestions[revTab] || {});
+    $('revision-list').innerHTML = list.length ? list.map(q => `
+      <div style="border-bottom:1px solid var(--border-subtle);padding:12px 0">
+        <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap">
+          <span class="badge b-blue">${esc(q.subject)}</span>
+          <button type="button" class="btn btn-ghost btn-sm" onclick="removeRevision('${esc(q.id)}')">Remove</button>
+        </div>
+        <p style="font-weight:700;margin:6px 0">${esc(q.question)}</p>
+        <small style="color:var(--success);font-weight:700">Correct: ${LETTERS[Number(q.correct)] || ''}. ${esc((q.options && q.options[Number(q.correct)]) || '')}</small>
+        ${q.explanation ? `<p style="font-size:.83rem;color:var(--text-muted);margin-top:4px">${esc(q.explanation)}</p>` : ''}
+      </div>`).join('') : '<p style="color:var(--text-muted)">No items in this list yet.</p>';
+  }
+  window.removeRevision = async id => {
+    delete revisionQuestions[revTab][id];
+    await offlineAwareWrite(`users/${currentUser.uid}/revisionQuestions/${revTab}/${id}`, null, 'remove');
+    await persistUserSnapshot();
+    renderRevision(); renderDashboard();
+  };
+  $('btn-practice-revision').onclick = () => {
+    const list = Object.values(revisionQuestions[revTab] || {});
+    if (!list.length) { toast('List is empty'); return; }
+    launchQuiz(`Revision: ${revTab.toUpperCase()}`, list, 'practice', Math.max(10, list.length), 1, 0);
+  };
 
-    $('an-extended-card').innerHTML = `
-      <h3 class="card-title"><i class="fas fa-wave-square" style="color:var(--primary)"></i> Pace &amp; Score Trend (${modLabel})</h3>
-      ${summaryLine('Last 7 days', since(7))}
-      ${summaryLine('Last 30 days', since(30))}
-      <p style="padding:8px 0;border-bottom:1px solid var(--border-subtle);font-size:.86rem">Average time per question: <strong>${avgSec}s</strong></p>
-      <h4 style="font-size:.9rem;font-weight:800;margin:14px 0 8px">Last 10 Scores</h4>
-      ${modResults.slice(0, 10).reverse().map(r => {
-        const barColor = r.accuracy >= 70 ? 'var(--success)' : r.accuracy < 40 ? 'var(--danger)' : 'var(--primary)';
-        return `<div class="bar-row"><div class="bar-meta"><span>${esc(r.title)}</span><span>${r.accuracy}%</span></div><div class="bar-track"><div class="bar-fill" style="width:${r.accuracy}%;background:${barColor}"></div></div></div>`;
-      }).join('') || `<p style="color:var(--text-muted)">No ${modLabel} score history yet.</p>`}`;
+  /* ── BOOKMARKS & PERSONAL NOTES ── */
+  function renderBookmarks() {
+    const sj = $('bk-subj').value;
+    const term = ($('bk-search').value || '').toLowerCase();
+    const map = {};
+    Object.values(bookmarks).forEach(b => map[b.id] = { ...b });
+    Object.values(personalNotes).forEach(n => {
+      map[n.id] = { ...(map[n.id] || { id: n.id, question: n.question, subject: n.subject }), note: n.note };
+    });
+    const list = Object.values(map).filter(x =>
+      (sj === 'all' || x.subject === sj) &&
+      (!term || `${x.question || ''} ${x.note || ''} ${x.subject || ''}`.toLowerCase().includes(term))
+    );
+    $('bookmarks-list').innerHTML = list.length ? list.map(x => `
+      <div style="border-bottom:1px solid var(--border-subtle);padding:12px 0">
+        <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap">
+          <span class="badge b-amber">${esc(x.subject || 'Note')}</span>
+          ${bookmarks[x.id] ? `<button type="button" class="btn btn-ghost btn-sm" onclick="removeBookmark('${esc(x.id)}')">Unbookmark</button>` : ''}
+        </div>
+        <p style="font-weight:700;margin:6px 0">${esc(x.question || '')}</p>
+        ${x.options ? `<small style="color:var(--success);font-weight:700">Answer: ${esc(x.options[Number(x.correct)] || '')}</small>` : ''}
+        ${x.note ? `<p style="background:var(--primary-tint);padding:7px 10px;border-radius:6px;margin-top:6px;font-size:.84rem"><strong>Note:</strong> ${esc(x.note)}</p>` : ''}
+      </div>`).join('') : '<p style="color:var(--text-muted)">No bookmarks or personal notes match your search.</p>';
+  }
+  $('bk-subj').onchange = renderBookmarks;
+  $('bk-search').oninput = renderBookmarks;
+  window.removeBookmark = async id => {
+    delete bookmarks[id];
+    await offlineAwareWrite(`users/${currentUser.uid}/bookmarks/${id}`, null, 'remove');
+    await persistUserSnapshot();
+    renderBookmarks(); renderDashboard();
+  };
+
+  /* ── STUDY NOTES & FLASHCARDS (FIREBASE study_notes) WITH 6h CACHE TTL ── */
+  const studyNodeText = v => Array.isArray(v) ? v.filter(Boolean).join('\n') : (v == null ? '' : String(v));
+  const studyNodeList = v => Array.isArray(v) ? v.filter(Boolean) : (v && typeof v === 'object' ? Object.values(v).filter(Boolean) : (v ? [v] : []));
+  const studySubjectSlug = s => String(s || 'general').toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'general';
+  function getStudyTopicSubject(topic) {
+    return String((topic && (topic.subject || topic.category || topic.subjectName)) || 'General').trim() || 'General';
+  }
+  function getStudyTopicChapter(topic) {
+    return String((topic && (topic.chapter || topic.unit || topic.section || topic.subtopic || topic.setName)) || 'General').trim() || 'General';
+  }
+  function getStudyTopicTitle(topic) {
+    return String((topic && (topic.title || topic.topic || topic.name || topic.id)) || 'Untitled topic').trim();
+  }
+  function getStudyCards(topic) {
+    const raw = (topic && (topic.flashcards || topic.cards || topic.memoryCards)) || [];
+    return studyNodeList(raw).map(c => typeof c === 'string'
+      ? { front: c, back: '' }
+      : { front: c.front || c.question || c.q || c.prompt || c.title || '', back: c.back || c.answer || c.a || c.explanation || '' })
+      .filter(c => c.front || c.back);
+  }
+  function getStudyQuestions(topic) {
+    const raw = (topic && (topic.selfTest || topic.questions || topic.mcqs || topic.quiz)) || [];
+    return studyNodeList(raw).filter(q => q && typeof q === 'object' && (q.question || q.q));
+  }
+  function getStudyTopicImages(topic) {
+    const out = [];
+    const seen = new Set();
+    const add = (rawUrl, caption, meta = {}) => {
+      const url = normalizeImageUrl(rawUrl);
+      if (!url || seen.has(url)) return;
+      seen.add(url);
+      out.push({
+        url,
+        caption: String(caption || 'Linked diagram').trim(),
+        category: String(meta.category || '').trim(),
+        title: String(meta.title || '').trim(),
+        description: String(meta.description || '').trim(),
+        altText: String(meta.altText || '').trim(),
+        attribution: String(meta.attribution || '').trim(),
+        sourcePage: String(meta.sourcePage || '').trim(),
+        fallbackUrl: String(meta.fallbackUrl || '').trim(),
+        placement: String(meta.placement || '').trim()
+      });
+    };
+    if (!topic || typeof topic !== 'object') return out;
+    const directUrl = (item) => {
+      if (typeof item === 'string') return item;
+      if (!item || typeof item !== 'object') return '';
+      return item.url || item.imageUrl || item.image_url || item.src || item.link || item.href || item.downloadURL || item.fallbackUrl || '';
+    };
+    ['imageUrl','image_url','image','diagramUrl','diagram','coverImage','thumbnail'].forEach(k => {
+      const v = topic[k];
+      if (typeof v === 'string') add(v, topic.imageCaption || topic.caption || k);
+      else if (v && typeof v === 'object') add(directUrl(v), v.caption || v.title || topic.caption || k, v);
+    });
+    ['images','diagrams','media','visuals','attachments','illustrations'].forEach(k => {
+      studyNodeList(topic[k]).forEach(item => {
+        if (typeof item === 'string') {
+          add(item, 'Linked diagram');
+        } else if (item && typeof item === 'object') {
+          add(
+            directUrl(item),
+            item.caption || item.title || item.label || item.altText || item.name || 'Linked diagram',
+            {
+              category: item.category || item.type || '',
+              title: item.title || item.label || item.name || '',
+              description: item.description || item.explanation || '',
+              altText: item.altText || item.alt || item.title || item.caption || '',
+              attribution: item.attribution || item.credit || '',
+              sourcePage: item.sourcePage || item.source || '',
+              fallbackUrl: item.fallbackUrl || item.fallback || '',
+              placement: item.placement || item.section || ''
+            }
+          );
+        }
+      });
+    });
+    return out;
   }
 
-  /* ── FIREBASE STUDY NOTES & FLASHCARDS (CACHED IN INDEXEDDB FOR 6h) ── */
-  async function loadFirebaseStudyCards(force) {
+  function renderStudyMediaCard(img) {
+    const label = img.title || img.caption || 'Linked diagram';
+    const metaBadges = img.category ? `<span class="study-media-category">${esc(img.category)}</span>` : '';
+    const title = img.title ? `<h5 class="study-media-title">${esc(img.title)}</h5>` : '';
+    const description = img.description ? `<p class="study-media-description">${renderTextWithLinkedImages(img.description)}</p>` : '';
+    const credit = img.attribution ? `<p class="study-media-attribution">Credit: ${esc(img.attribution)}</p>` : '';
+    return `<div class="study-media-item">${metaBadges}${title}${buildImageFigureHTML(img.url, label, {
+      altText: img.altText || label,
+      fallbackUrl: img.fallbackUrl,
+      sourcePage: img.sourcePage
+    })}${description}${credit}</div>`;
+  }
+  function getNoteMediaForSection(imgs, noteId, noteIndex, noteTitle) {
+    const wanted = new Set([
+      String(noteId || '').toLowerCase(),
+      `note-${noteIndex + 1}`,
+      `note_${noteIndex + 1}`,
+      String(noteIndex),
+      String(noteIndex + 1),
+      String(noteTitle || '').toLowerCase().trim()
+    ].filter(Boolean));
+    return imgs.filter(img => {
+      const p = String(img.placement || '').toLowerCase().trim();
+      if (!p) return false;
+      if (wanted.has(p)) return true;
+      return p.includes(`note-${noteIndex + 1}`) || p.includes(`note_${noteIndex + 1}`);
+    });
+  }
+  function extractStudyTopics(raw, pathPrefix = '') {
+    const found = [];
+    if (!raw || typeof raw !== 'object') return found;
+    const isTopic = o => o && typeof o === 'object' && !Array.isArray(o) && (
+      o.title || o.topic || o.notes || o.note || o.content || o.summary || o.quickNotes ||
+      o.quickRevision || o.flashcards || o.cards || o.clinicalPearls || o.pearls || o.selfTest ||
+      o.images || o.diagrams || o.media
+    );
+    Object.entries(raw).forEach(([key, val]) => {
+      if (!val || typeof val !== 'object') return;
+      if (isTopic(val)) {
+        found.push({ ...val, _key: pathPrefix ? `${pathPrefix}/${key}` : key, id: val.id || key });
+      } else {
+        found.push(...extractStudyTopics(val, pathPrefix ? `${pathPrefix}/${key}` : key));
+      }
+    });
+    return found;
+  }
+
+  function applyStudyTopics(topics, statusMsg) {
+    firebaseStudyTopics = topics;
+    studyTopicsLoaded = true;
     const status = $('study-load-status');
-    if (!currentUser) { status.textContent = 'Please sign in to access study notes.'; return; }
+    const subjects = [...new Set(topics.map(getStudyTopicSubject))].sort((a, b) => a.localeCompare(b));
+    const chapters = [...new Set(topics.map(getStudyTopicChapter))].sort((a, b) => a.localeCompare(b));
+    const sEl = $('cards-subj'), cEl = $('study-chapter-filter');
+    const oldS = sEl ? sEl.value : 'all';
+    const oldC = cEl ? cEl.value : 'all';
+    if (sEl) {
+      sEl.innerHTML = '<option value="all">All Subjects</option>' + subjects.map(s => `<option value="${esc(s)}">${esc(s)}</option>`).join('');
+      if (subjects.includes(oldS)) sEl.value = oldS;
+    }
+    if (cEl) {
+      cEl.innerHTML = '<option value="all">All Chapters</option>' + chapters.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
+      if (chapters.includes(oldC)) cEl.value = oldC;
+    }
+    if (status) {
+      status.textContent = statusMsg || (topics.length
+        ? `Loaded ${topics.length} study topic(s) across ${subjects.length} subject(s) from study_notes.`
+        : 'No published study topics found under study_notes in Firebase yet.');
+    }
+    renderStudyCards();
+  }
+
+  async function loadFirebaseStudyCards(force = false) {
+    const status = $('study-load-status');
     if (studyTopicsLoaded && !force) { renderStudyCards(); return; }
 
-    const cacheKey = 'study_notes_v1';
+    // 1. Check IndexedDB cache first (6-hour TTL) to avoid repeating full study_notes downloads
     if (!force) {
-      const cached = await cacheGet(cacheKey);
-      if (cached && Array.isArray(cached.topics) && (Date.now() - (cached.savedAt || 0) < TTL_STUDY_NOTES_MS)) {
-        firebaseStudyTopics = cached.topics;
-        studyTopicsLoaded = true;
-        status.textContent = `${firebaseStudyTopics.length} topic(s) loaded from local cache.`;
-        renderStudyCards();
-        return;
+      const cached = await cacheGet('study_notes_cache');
+      if (cached && Array.isArray(cached.topics) && cached.topics.length) {
+        const isFresh = cached.savedAt && (Date.now() - cached.savedAt < TTL_STUDY_NOTES_MS);
+        applyStudyTopics(cached.topics, `Loaded ${cached.topics.length} study topic(s) from local cache.`);
+        if (isFresh || !navigator.onLine) return;
       }
     }
 
-    status.textContent = 'Loading study topics from Firebase…';
+    if (status) status.textContent = 'Loading study notes and flashcards from Firebase…';
     try {
       const snap = await db.ref('study_notes').once('value');
-      const root = snap.val() || {};
-      const topics = [];
-      Object.entries(root).forEach(([subjectKey, chapters]) => {
-        if (!chapters || typeof chapters !== 'object') return;
-        Object.entries(chapters).forEach(([chapterKey, topicMap]) => {
-          if (!topicMap || typeof topicMap !== 'object') return;
-          Object.entries(topicMap).forEach(([topicKey, topic]) => {
-            if (!topic || typeof topic !== 'object') return;
-            topics.push({ ...topic, _subjectKey: subjectKey, _chapterKey: chapterKey, _topicKey: topicKey,
-              subject: topic.subject || subjectKey, chapter: topic.chapter || chapterKey,
-              title: topic.title || topic.topic || topicKey });
-          });
-        });
-      });
-      firebaseStudyTopics = topics.sort((a,b) => `${a.subject}/${a.chapter}/${a.title}`.localeCompare(`${b.subject}/${b.chapter}/${b.title}`));
-      studyTopicsLoaded = true;
-      await cacheSet(cacheKey, { topics: firebaseStudyTopics, savedAt: Date.now() });
-      status.textContent = `${firebaseStudyTopics.length} topic(s) loaded from Firebase.`;
-      renderStudyCards();
-    } catch (err) {
-      const cached = await cacheGet(cacheKey);
-      if (cached && Array.isArray(cached.topics)) {
-        firebaseStudyTopics = cached.topics;
-        studyTopicsLoaded = true;
-        status.textContent = `${firebaseStudyTopics.length} topic(s) loaded from offline cache.`;
-        renderStudyCards();
-        return;
-      }
-      status.textContent = `Could not load study notes: ${err.message}. Check sign-in and study_notes read rules.`;
-      $('cards-list').innerHTML = '<p style="color:var(--danger);font-size:.85rem">Unable to load the study library. Please try Refresh.</p>';
+      const raw = snap.val();
+      let topics = extractStudyTopics(raw);
+      topics = topics.filter(t => String(t.status || 'published').toLowerCase() !== 'draft');
+      topics.sort((a, b) => getStudyTopicSubject(a).localeCompare(getStudyTopicSubject(b)) || getStudyTopicChapter(a).localeCompare(getStudyTopicChapter(b)) || getStudyTopicTitle(a).localeCompare(getStudyTopicTitle(b)));
+      await cacheSet('study_notes_cache', { topics, savedAt: Date.now() });
+      applyStudyTopics(topics);
+    } catch (e) {
+      console.error('study_notes load failed:', e);
+      if (status) status.textContent = 'Could not load study_notes from Firebase. Check your internet connection and database read rule for /study_notes.';
+      toast('Could not load study_notes: ' + (e.message || e.code || 'unknown error'), 'error');
     }
   }
 
-  const STUDY_ACCENTS = ['#0284c7','#7c3aed','#059669','#d97706','#e11d48','#0891b2','#4f46e5','#ca8a04'];
-
   function renderStudyCards() {
+    const listEl = $('cards-list');
+    if (!listEl) return;
     if (!studyTopicsLoaded) { loadFirebaseStudyCards(false); return; }
-    const subjSel = $('cards-subj'), chapSel = $('study-chapter-filter');
-    const prevSubj = subjSel.value || 'all', prevChap = chapSel.value || 'all';
-    const subjects = [...new Set(firebaseStudyTopics.map(t => t.subject).filter(Boolean))].sort();
-    subjSel.innerHTML = '<option value="all">All Subjects</option>' + subjects.map(s => `<option value="${esc(s)}">${esc(s)}</option>`).join('');
-    subjSel.value = subjects.includes(prevSubj) ? prevSubj : 'all';
-    const chapters = [...new Set(firebaseStudyTopics.filter(t => subjSel.value === 'all' || t.subject === subjSel.value).map(t => t.chapter).filter(Boolean))].sort();
-    chapSel.innerHTML = '<option value="all">All Chapters</option>' + chapters.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
-    chapSel.value = chapters.includes(prevChap) ? prevChap : 'all';
-    const q = ($('cards-search').value || '').trim().toLowerCase();
-    const list = firebaseStudyTopics.filter(t => (subjSel.value === 'all' || t.subject === subjSel.value) && (chapSel.value === 'all' || t.chapter === chapSel.value) && (!q || JSON.stringify(t).toLowerCase().includes(q)));
-    $('cards-list').innerHTML = list.length ? list.map((t, idx) => {
-      const k = `${t._subjectKey}/${t._chapterKey}/${t._topicKey}`;
-      const cardsN = Array.isArray(t.flashcards) ? t.flashcards.length : Object.keys(t.flashcards || {}).length;
-      const mediaN = Array.isArray(t.media) ? t.media.length : Object.keys(t.media || {}).length;
-      const accent = STUDY_ACCENTS[idx % STUDY_ACCENTS.length];
-      const isAct = activeStudyTopicKey === k;
-      return `<button type="button" class="study-topic-btn ${isAct ? 'active' : ''}" data-study-topic="${esc(k)}" style="border-left-color:${accent}">
-        <div style="min-width:0;flex:1">
-          <div style="font-weight:800;font-size:.9rem;margin-bottom:4px;line-height:1.35">${esc(t.title)}</div>
-          <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
-            <span class="badge b-blue" style="font-size:.62rem;padding:2px 7px">${esc(t.subject)}</span>
-            <span class="badge b-purple" style="font-size:.62rem;padding:2px 7px">${esc(t.chapter)}</span>
-            ${cardsN ? `<span class="badge b-amber" style="font-size:.62rem;padding:2px 7px"><i class="fas fa-clone"></i> ${cardsN}</span>` : ''}
-            ${mediaN ? `<span class="badge b-green" style="font-size:.62rem;padding:2px 7px"><i class="fas fa-image"></i> ${mediaN} media</span>` : ''}
-          </div>
-        </div>
-        <span class="study-open-pill" style="background:${isAct ? 'var(--success)' : accent}"><i class="fas ${isAct ? 'fa-book-open' : 'fa-arrow-right'}"></i> ${isAct ? 'Reading' : 'Open'}</span>
+    const sj = $('cards-subj') ? $('cards-subj').value : 'all';
+    const ch = $('study-chapter-filter') ? $('study-chapter-filter').value : 'all';
+    const q = ($('cards-search') ? $('cards-search').value : '').toLowerCase().trim();
+    const visible = firebaseStudyTopics.filter(t => {
+      if (sj !== 'all' && getStudyTopicSubject(t) !== sj) return false;
+      if (ch !== 'all' && getStudyTopicChapter(t) !== ch) return false;
+      if (!q) return true;
+      return `${getStudyTopicTitle(t)} ${getStudyTopicSubject(t)} ${getStudyTopicChapter(t)} ${studyNodeText(t.summary)} ${studyNodeText(t.notes || t.note || t.content)}`.toLowerCase().includes(q);
+    });
+    const subjectAccents = ['#0284c7','#10b981','#7c3aed','#f59e0b','#ec4899','#0891b2','#6366f1','#dc2626'];
+    const accentFor = str => { let h = 0; for (let i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) | 0; return subjectAccents[Math.abs(h) % subjectAccents.length]; };
+    listEl.innerHTML = visible.map(t => {
+      const k = t._key;
+      const cards = getStudyCards(t);
+      const imgs = getStudyTopicImages(t);
+      const accent = accentFor(getStudyTopicSubject(t));
+      return `<button type="button" class="study-topic-btn ${activeStudyTopicKey === k ? 'active' : ''}" data-study-key="${esc(k)}" style="border-left-color:${accent}">
+        <span style="min-width:0">
+          <strong style="display:block;font-size:.94rem;color:var(--text-main);margin-bottom:2px">${esc(getStudyTopicTitle(t))}</strong>
+          <small style="color:var(--text-muted);font-size:.76rem">${esc(getStudyTopicSubject(t))} • ${esc(getStudyTopicChapter(t))} • ${cards.length} card(s)${imgs.length ? ` • <i class="fas fa-image"></i> ${imgs.length}` : ''}</small>
+        </span>
+        <span class="study-open-pill" style="background:${activeStudyTopicKey === k ? 'var(--success)' : accent}">${activeStudyTopicKey === k ? '<i class="fas fa-book-open"></i> Reading' : 'Open <i class="fas fa-arrow-right"></i>'}</span>
       </button>`;
-    }).join('') : '<p style="color:var(--text-muted);font-size:.85rem">No matching study topics found. Add notes from Admin Dashboard → Study Notes &amp; Flashcards.</p>';
-    const current = list.find(t => `${t._subjectKey}/${t._chapterKey}/${t._topicKey}` === activeStudyTopicKey);
-    if (current) {
-      renderStudyTopicDetail(current);
-    } else {
-      closeStudyTopicView();
-    }
+    }).join('') || '<p style="color:var(--text-muted);font-size:.85rem">No study topics match your filter.</p>';
+    listEl.querySelectorAll('[data-study-key]').forEach(btn => {
+      btn.onclick = () => {
+        activeStudyTopicKey = btn.dataset.studyKey;
+        renderStudyCards();
+        openStudyTopic(activeStudyTopicKey);
+      };
+    });
   }
 
   function closeStudyTopicView() {
@@ -3860,533 +4014,335 @@
     const detail = $('study-topic-detail');
     if (vc) vc.classList.remove('card-viewing');
     document.body.classList.remove('study-card-focus');
-    if (detail) {
-      detail.style.display = 'none';
-      detail.innerHTML = '';
-    }
-  }
-
-  const studyItems = x => !x ? [] : (Array.isArray(x) ? x : Object.values(x));
-
-  function normalizeStudyMedia(topic) {
-    const raw = [];
-    if (Array.isArray(topic && topic.media)) raw.push(...topic.media);
-    else if (topic && topic.media && typeof topic.media === 'object') raw.push(...Object.values(topic.media));
-    const legacySources = [topic && topic.images, topic && topic.imageUrls, topic && topic.diagrams];
-    legacySources.forEach(src => studyItems(src).forEach(item => {
-      if (typeof item === 'string') raw.push({ type: 'image', url: item });
-      else if (item && typeof item === 'object') raw.push(item);
-    }));
-    if (topic && topic.imageUrl) raw.push({ type: 'image', url: topic.imageUrl, caption: topic.imageCaption || '' });
-    if (topic && topic.diagramUrl) raw.push({ type: 'image', url: topic.diagramUrl, caption: topic.diagramCaption || '' });
-
-    const seen = new Set();
-    return raw.map((item, idx) => {
-      const m = typeof item === 'string' ? { type: 'image', url: item } : (item || {});
-      const url = String(m.url || m.imageUrl || m.src || '').trim();
-      if (!url || !/^https?:\/\//i.test(url)) return null;
-      const po = m.placement && typeof m.placement === 'object' ? m.placement : null;
-      const afterSection = String((po && po.afterSection) || m.afterSection || '').trim();
-      let placement = String((!po && m.placement) || m.section || 'topic').trim().toLowerCase();
-      if (afterSection) placement = 'after-section';
-      const placementIndex = m.placementIndex !== undefined && m.placementIndex !== null && m.placementIndex !== ''
-        ? Number(m.placementIndex) : null;
-      const orderValue = po && po.order !== undefined ? po.order : m.order;
-      const key = `${url}|${placement}|${afterSection}|${placementIndex ?? ''}`;
-      if (seen.has(key)) return null;
-      seen.add(key);
-      return {
-        id: m.id || `media_${idx}`,
-        type: String(m.mediaType || m.type || 'image').toLowerCase(),
-        url, fallbackUrl: String(m.fallbackUrl || '').trim(),
-        sourcePage: String(m.sourcePage || '').trim(),
-        category: String(m.category || '').trim(),
-        caption: String(m.caption || m.title || m.altText || m.alt || '').trim(),
-        title: String(m.title || '').trim(),
-        description: String(m.description || '').trim(),
-        alt: String(m.altText || m.alt || m.caption || m.title || 'Study diagram').trim(),
-        placement, afterSection, placementIndex,
-        attribution: String(m.attribution || m.source || '').trim(),
-        order: Number.isFinite(Number(orderValue)) ? Number(orderValue) : idx
-      };
-    }).filter(Boolean).sort((a, b) => a.order - b.order);
-  }
-
-  function renderStudyMediaItem(m) {
-    if (!m || !m.url) return '';
-    if (m.type === 'video' || /youtube\.com\/watch|youtu\.be\//i.test(m.url)) {
-      const yt = m.url.match(/(?:v=|youtu\.be\/)([A-Za-z0-9_-]{6,})/);
-      return `<div class="study-media-item">${yt ? `<div style="position:relative;padding-top:56.25%;border-radius:var(--radius);overflow:hidden;border:1px solid var(--border);background:#000"><iframe src="https://www.youtube.com/embed/${esc(yt[1])}" title="${esc(m.alt || 'Study video')}" style="position:absolute;inset:0;width:100%;height:100%;border:0" allowfullscreen loading="lazy"></iframe></div>` : ''}${m.caption ? `<div style="font-size:.82rem;font-weight:700;margin-top:6px">${esc(m.caption)}</div>` : ''}${m.description ? `<p class="study-media-description">${renderTextWithLinkedImages(m.description)}</p>` : ''}<a href="${esc(m.url)}" target="_blank" rel="noopener noreferrer" style="font-size:.76rem;font-weight:700">Open video <i class="fas fa-external-link-alt"></i></a>${m.attribution ? `<div class="study-media-attribution">Source: ${esc(m.attribution)}</div>` : ''}</div>`;
-    }
-    const fig = buildImageFigureHTML(m.url, m.caption || m.alt || 'Diagram', {
-      fallbackUrl: m.fallbackUrl, sourcePage: m.sourcePage, altText: m.alt
-    });
-    return `<div class="study-media-item">${m.category ? `<div class="study-media-category">${esc(m.category)}</div>` : ''}${m.title && m.title !== m.caption ? `<div class="study-media-title">${esc(m.title)}</div>` : ''}${fig}${m.description ? `<p class="study-media-description">${renderTextWithLinkedImages(m.description)}</p>` : ''}${m.attribution ? `<div class="study-media-attribution">Source: ${esc(m.attribution)}</div>` : ''}</div>`;
-  }
-
-  function mediaForPlacement(allMedia, placement, idx) {
-    return allMedia.filter(m => {
-      if (m.placement !== placement) return false;
-      if (idx === undefined || idx === null) return m.placementIndex === null || Number.isNaN(m.placementIndex);
-      return m.placementIndex === idx;
-    });
-  }
-
-  function mediaForSection(allMedia, heading, idx) {
-    const target = String(heading || '').trim().toLowerCase();
-    return allMedia.filter(m => {
-      if (m.placement === 'after-section') return String(m.afterSection || '').trim().toLowerCase() === target;
-      return m.placement === 'section' &&
-        (m.placementIndex === idx || (m.placementIndex === null && String(m.afterSection || '').trim().toLowerCase() === target));
-    });
-  }
-
-  function renderMediaGroup(items, extraClass) {
-    if (!items || !items.length) return '';
-    return `<div class="study-media-grid ${extraClass || ''}">${items.map(renderStudyMediaItem).join('')}</div>`;
-  }
-  function renderStudyTopicDetail(t) {
-    const detail = $('study-topic-detail');
-    const vc = $('view-cards');
-    const k = `${t._subjectKey}/${t._chapterKey}/${t._topicKey}`;
-    activeStudyTopicKey = k;
-
-    if (vc) vc.classList.add('card-viewing');
-    document.body.classList.add('study-card-focus');
-    detail.style.display = 'block';
-
-    const list = arr => arr.map(x => `<li>${renderTextWithLinkedImages(x)}</li>`).join('');
-    const allMedia = normalizeStudyMedia(t);
-    const topicMedia = allMedia.filter(m => ['topic', 'general', 'gallery', 'overview', ''].includes(m.placement));
-    const introMedia = mediaForPlacement(allMedia, 'intro');
-    const notesMedia = mediaForPlacement(allMedia, 'notes');
-    const quickMedia = mediaForPlacement(allMedia, 'quick');
-    const pearMedia = mediaForPlacement(allMedia, 'pearl');
-    const mnemonicMedia = mediaForPlacement(allMedia, 'mnemonic');
-    const flashMediaAll = mediaForPlacement(allMedia, 'flashcard');
-    const selfMediaAll = mediaForPlacement(allMedia, 'selftest');
-
-    let h = `<div class="study-detail-animate">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid var(--border-subtle)">
-        <button type="button" class="btn btn-primary btn-sm" id="btn-back-to-topics"><i class="fas fa-arrow-left"></i> Back to Topics</button>
-        <div style="display:flex;gap:6px;flex-wrap:wrap">
-          <span class="badge b-blue"><i class="fas fa-book-medical"></i> ${esc(t.subject)}</span>
-          <span class="badge b-purple"><i class="fas fa-folder"></i> ${esc(t.chapter)}</span>
-          ${t.difficulty ? `<span class="badge b-amber"><i class="fas fa-signal"></i> ${esc(t.difficulty)}</span>` : ''}
-        </div>
-      </div>
-      <div style="margin-bottom:16px">
-        <h2 style="font-family:var(--font-serif);font-size:1.45rem;margin-bottom:8px;line-height:1.3">${esc(t.title)}</h2>
-        ${t.summary ? `<div style="background:var(--primary-tint);border-left:4px solid var(--primary);padding:11px 14px;border-radius:0 var(--radius-sm) var(--radius-sm) 0;font-size:.9rem;color:var(--text-secondary)">${renderTextWithLinkedImages(t.summary)}</div>` : ''}
-      </div>`;
-    if (introMedia.length) h += `<div class="study-media-placement">${renderMediaGroup(introMedia)}</div>`;
-    if (topicMedia.length) {
-      h += `<div class="study-section-box study-sec-quick"><h4><i class="fas fa-images"></i> Visuals &amp; Diagrams</h4>${renderMediaGroup(topicMedia)}</div>`;
-    }
-    const obj = studyItems(t.learningObjectives || t.objectives);
-    if (obj.length) h += `<div class="study-section-box study-sec-obj"><h4><i class="fas fa-bullseye"></i> Learning Objectives</h4><ul class="study-points-list">${list(obj)}</ul></div>`;
-    const meta = t.metadata && typeof t.metadata === 'object' ? t.metadata : {};
-    const tags = studyItems(meta.tags || t.tags);
-    if (meta.source || tags.length || meta.topicType) {
-      h += `<div class="study-section-box study-sec-meta">
-        <h4><i class="fas fa-circle-info"></i> Topic Information</h4>
-        ${meta.topicType ? `<p class="study-note-content"><strong>Type:</strong> ${esc(String(meta.topicType).replace(/_/g, ' '))}</p>` : ''}
-        ${meta.source ? `<p class="study-note-content"><strong>Content basis:</strong> ${esc(meta.source)}</p>` : ''}
-        ${tags.length ? `<div class="study-tag-list">${tags.map(tag => `<span class="study-tag">${esc(tag)}</span>`).join('')}</div>` : ''}
-      </div>`;
-    }
-    const quick = studyItems(t.quickRevision || t.keyPoints);
-    if (quick.length) h += `<div class="study-section-box study-sec-quick"><h4><i class="fas fa-bolt"></i> Quick Revision</h4><ul class="study-points-list">${list(quick)}</ul>${renderMediaGroup(quickMedia, 'study-media-placement')}</div>`;
-    else if (quickMedia.length) h += `<div class="study-section-box study-sec-quick"><h4><i class="fas fa-bolt"></i> Quick Revision Visuals</h4>${renderMediaGroup(quickMedia)}</div>`;
-
-    const sections = studyItems(t.noteSections || t.notesSections || t.sections);
-    if (sections.length) sections.forEach((sec, idx) => {
-      const secMedia = [...mediaForSection(allMedia, sec.heading || sec.title, idx), ...mediaForPlacement(allMedia, 'section', idx)];
-      h += `<div class="study-section-box study-sec-note"><h4><i class="fas fa-file-lines"></i> ${esc(sec.heading || sec.title || 'Notes')}</h4>`;
-      if (sec.content) h += `<p class="study-note-content">${renderTextWithLinkedImages(sec.content)}</p>`;
-      const pts = studyItems(sec.points); if (pts.length) h += `<ul class="study-points-list">${list(pts)}</ul>`;
-      if (secMedia.length) h += `<div class="study-media-placement">${renderMediaGroup(secMedia)}</div>`;
-      h += '</div>';
-    }); else if (typeof t.notes === 'string' && t.notes.trim()) {
-      h += `<div class="study-section-box study-sec-note"><h4><i class="fas fa-file-lines"></i> Notes</h4><p class="study-note-content">${renderTextWithLinkedImages(t.notes)}</p>${renderMediaGroup(notesMedia, 'study-media-placement')}</div>`;
-    } else if (notesMedia.length) {
-      h += `<div class="study-section-box study-sec-note"><h4><i class="fas fa-file-lines"></i> Notes Visuals</h4>${renderMediaGroup(notesMedia)}</div>`;
-    }
-    const pearls = studyItems(t.clinicalPearls || t.pearls);
-    if (pearls.length) h += `<div class="study-section-box study-sec-pearl"><h4><i class="fas fa-lightbulb"></i> Clinical Pearls</h4><ul class="study-points-list">${list(pearls)}</ul>${renderMediaGroup(pearMedia, 'study-media-placement')}</div>`;
-    else if (pearMedia.length) h += `<div class="study-section-box study-sec-pearl"><h4><i class="fas fa-lightbulb"></i> Clinical Pearl Visuals</h4>${renderMediaGroup(pearMedia)}</div>`;
-    const mn = studyItems(t.mnemonics);
-    if (mn.length) h += `<div class="study-section-box study-sec-mnemonic"><h4><i class="fas fa-brain"></i> Mnemonics</h4><ul class="study-points-list">${list(mn)}</ul>${renderMediaGroup(mnemonicMedia, 'study-media-placement')}</div>`;
-    else if (mnemonicMedia.length) h += `<div class="study-section-box study-sec-mnemonic"><h4><i class="fas fa-brain"></i> Mnemonic Visuals</h4>${renderMediaGroup(mnemonicMedia)}</div>`;
-    const cards = studyItems(t.flashcards);
-    if (cards.length) {
-      h += `<div style="margin:18px 0"><h4 style="font-size:.96rem;font-weight:800;margin-bottom:8px;color:#7c3aed;display:flex;align-items:center;gap:7px"><i class="fas fa-clone"></i> Flashcards (${cards.length})</h4>` + cards.map((c, idx) => {
-        const cm = mediaForPlacement(allMedia, 'flashcard', idx);
-        return `<details class="study-flashcard"><summary><i class="fas fa-question-circle" style="color:#7c3aed;margin-right:6px"></i>${esc(c.front || c.question || 'Card')}</summary><div style="margin-top:9px;padding-top:9px;border-top:1px dashed var(--purple);font-size:.87rem;line-height:1.65">${renderTextWithLinkedImages(c.back || c.answer || '')}${c.hint ? `<p style="font-size:.78rem;color:var(--text-muted);margin-top:6px"><strong><i class="fas fa-lightbulb"></i> Hint:</strong> ${renderTextWithLinkedImages(c.hint)}</p>` : ''}${cm.length ? `<div class="study-media-placement">${renderMediaGroup(cm)}</div>` : ''}</div></details>`;
-      }).join('') + renderMediaGroup(flashMediaAll, 'study-media-placement') + '</div>';
-    } else if (flashMediaAll.length) {
-      h += `<div style="margin:18px 0"><h4 style="font-size:.96rem;font-weight:800;margin-bottom:8px;color:#7c3aed"><i class="fas fa-clone"></i> Flashcard Visuals</h4>${renderMediaGroup(flashMediaAll)}</div>`;
-    }
-    const qs = studyItems(t.selfTest);
-    if (qs.length) {
-      h += `<div style="margin:18px 0"><h4 style="font-size:.96rem;font-weight:800;margin-bottom:8px;color:#ec4899;display:flex;align-items:center;gap:7px"><i class="fas fa-check-double"></i> Self-Test (${qs.length})</h4>` + qs.map((q, i) => {
-        const qm = mediaForPlacement(allMedia, 'selftest', i);
-        return `<details class="study-selftest"><summary><strong style="color:#ec4899">Q${i+1}.</strong> ${esc(q.question || q.q || '')}</summary><div style="margin-top:9px;padding-top:9px;border-top:1px dashed #ec4899;font-size:.87rem;line-height:1.65"><strong>Answer:</strong> ${renderTextWithLinkedImages(q.answer || '')}${q.explanation ? `<br><span style="color:var(--text-secondary)"><strong>Explanation:</strong> ${renderTextWithLinkedImages(q.explanation)}</span>` : ''}${qm.length ? `<div class="study-media-placement">${renderMediaGroup(qm)}</div>` : ''}</div></details>`;
-      }).join('') + renderMediaGroup(selfMediaAll, 'study-media-placement') + '</div>';
-    } else if (selfMediaAll.length) {
-      h += `<div style="margin:18px 0"><h4 style="font-size:.96rem;font-weight:800;margin-bottom:8px;color:#ec4899"><i class="fas fa-check-double"></i> Self-Test Visuals</h4>${renderMediaGroup(selfMediaAll)}</div>`;
-    }
-    const refs = studyItems(t.references);
-    if (refs.length) h += `<div style="margin-top:16px;padding-top:12px;border-top:1px solid var(--border-subtle)"><h4 style="font-size:.86rem;font-weight:800;color:var(--text-muted);margin-bottom:5px"><i class="fas fa-book"></i> References</h4><ul style="padding-left:18px;font-size:.8rem;color:var(--text-muted)">${refs.map(r => `<li>${esc(r)}</li>`).join('')}</ul></div>`;
-    h += `<div style="margin-top:22px;padding-top:14px;border-top:1px solid var(--border-subtle);text-align:center"><button type="button" class="btn btn-ghost btn-sm" id="btn-back-to-topics-bottom"><i class="fas fa-arrow-left"></i> Back to Topics List</button></div></div>`;
-    detail.innerHTML = h;
-    const bTop = $('btn-back-to-topics');
-    const bBot = $('btn-back-to-topics-bottom');
-    if (bTop) bTop.onclick = closeStudyTopicView;
-    if (bBot) bBot.onclick = closeStudyTopicView;
+    if (detail) detail.style.display = 'none';
+    renderStudyCards();
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
-  $('btn-refresh-study').onclick = () => loadFirebaseStudyCards(true);
-  $('cards-subj').onchange = () => { $('study-chapter-filter').value = 'all'; renderStudyCards(); };
-  $('study-chapter-filter').onchange = renderStudyCards;
-  $('cards-search').oninput = renderStudyCards;
-  $('cards-list').onclick = e => {
-    const btn = e.target.closest('[data-study-topic]'); if (!btn) return;
-    activeStudyTopicKey = btn.dataset.studyTopic;
-    renderStudyCards();
-  };
-
-  /* ── WRONG & UNATTEMPTED NOTEBOOK ── */
-  function renderRevision() {
-    $('cnt-wrong').textContent = Object.keys(revisionQuestions.wrong).length;
-    $('cnt-unatt').textContent = Object.keys(revisionQuestions.unattempted).length;
-    document.querySelectorAll('[data-rev-tab]').forEach(b => {
-      b.className = b.dataset.revTab === revTab ? 'btn btn-primary btn-sm' : 'btn btn-ghost btn-sm';
-    });
-    const map = revisionQuestions[revTab] || {};
-    const list = Object.values(map).sort((a, b) => (b.savedAt || 0) - (a.savedAt || 0));
-    $('revision-list').innerHTML = list.map(q => `
-      <div style="padding:12px 0;border-bottom:1px solid var(--border-subtle);display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap">
-        <div style="flex:1;min-width:220px"><span class="badge b-blue">${esc(q.subject)}</span><p style="font-weight:700;margin:4px 0">${esc(q.question)}</p><small style="color:var(--success)">Correct: ${LETTERS[q.correct]}. ${esc((q.options && q.options[q.correct]) || '')}</small></div>
-        <button type="button" class="btn btn-ghost btn-sm" onclick="removeRev('${esc(q.id)}')">Mark Mastered</button>
-      </div>`).join('') || `<p style="color:var(--text-muted)">No ${revTab} questions saved.</p>`;
-  }
-  document.querySelectorAll('[data-rev-tab]').forEach(b => { b.onclick = () => { revTab = b.dataset.revTab; renderRevision(); }; });
-  window.removeRev = async id => {
-    delete revisionQuestions[revTab][id];
-    await offlineAwareWrite(`users/${currentUser.uid}/revisionQuestions/${revTab}/${id}`, null, 'remove');
-    await persistUserSnapshot();
-    renderRevision(); renderDashboard(); toast(navigator.onLine ? 'Marked mastered!' : 'Marked mastered offline — will sync', 'success');
-  };
-  $('btn-practice-revision').onclick = () => {
-    const pool = Object.values(revisionQuestions[revTab] || {});
-    if (!pool.length) { toast('No questions in this list'); return; }
-    launchQuiz(`Revise ${revTab} MCQs`, pool, 'practice', Math.max(15, pool.length), 1, 0);
-  };
-
-  /* ── BOOKMARKS & PERSONAL NOTES ── */
-  function renderBookmarks() {
-    const q = ($('bk-search').value || '').toLowerCase();
-    const sj = $('bk-subj').value;
-    const ids = [...new Set([...Object.keys(bookmarks), ...Object.keys(personalNotes)])];
-    const items = ids.map(id => ({ id, b: bookmarks[id], n: personalNotes[id] })).filter(x => {
-      const text = `${(x.b && x.b.question) || (x.n && x.n.question) || ''} ${(x.n && x.n.note) || ''}`.toLowerCase();
-      const s = (x.b && x.b.subject) || (x.n && x.n.subject) || '';
-      return (!q || text.includes(q)) && (sj === 'all' || s === sj);
-    });
-    $('bookmarks-list').innerHTML = items.map(x => `
-      <div style="padding:12px 0;border-bottom:1px solid var(--border-subtle)">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
-          <span class="badge b-blue">${esc((x.b && x.b.subject) || (x.n && x.n.subject) || 'MCQ')}</span>
-          ${x.b ? `<button type="button" class="btn btn-ghost btn-sm" onclick="removeBk('${esc(x.id)}')">Remove Bookmark</button>` : ''}
+  function openStudyTopic(key) {
+    const detail = $('study-topic-detail');
+    const vc = $('view-cards');
+    const t = firebaseStudyTopics.find(x => x._key === key);
+    if (!detail || !t) return;
+    if (vc) vc.classList.add('card-viewing');
+    document.body.classList.add('study-card-focus');
+    detail.style.display = 'block';
+    detail.classList.remove('study-detail-animate');
+    void detail.offsetWidth;
+    detail.classList.add('study-detail-animate');
+    const objs = studyNodeList(t.learningObjectives || t.objectives);
+    const quick = studyNodeList(t.quickRevision || t.quickNotes || t.keyPoints);
+    const pearls = studyNodeList(t.clinicalPearls || t.pearls);
+    const mnems = studyNodeList(t.mnemonics || t.memoryAids);
+    const notesRaw = t.notes || t.note || t.content;
+    const noteItems = Array.isArray(notesRaw) ? notesRaw : (notesRaw && typeof notesRaw === 'object' ? Object.values(notesRaw) : []);
+    const notesText = (!Array.isArray(notesRaw) && typeof notesRaw !== 'object') ? studyNodeText(notesRaw) : '';
+    const cards = getStudyCards(t);
+    const qs = getStudyQuestions(t);
+    const imgs = getStudyTopicImages(t);
+    const tags = studyNodeList(t.tags || t.keywords);
+    const references = studyNodeList(t.references || t.sources);
+    const usedImgUrls = new Set();
+    let noteMediaHtml = '';
+    if (noteItems.length) {
+      noteMediaHtml = noteItems.map((n, noteIndex) => {
+        const heading = (n && typeof n === 'object' ? (n.title || n.heading || '') : '');
+        const body = n && typeof n === 'object' ? (n.content || n.body || n.text || '') : String(n);
+        const linked = getNoteMediaForSection(imgs, n && typeof n === 'object' ? n.id : '', noteIndex, heading);
+        linked.forEach(img => usedImgUrls.add(img.url));
+        const inlineMedia = linked.length ? `<div class="study-media-grid study-media-placement">${linked.map(renderStudyMediaCard).join('')}</div>` : '';
+        return `<div style="margin-bottom:12px">
+          ${heading ? `<h5 style="font-size:.86rem;font-weight:800;margin:0 0 5px">${esc(heading)}</h5>` : ''}
+          <p class="study-note-content">${renderTextWithLinkedImages(body)}</p>
+          ${inlineMedia}
+        </div>`;
+      }).join('');
+    }
+    const remainingImgs = imgs.filter(img => !usedImgUrls.has(img.url));
+    const listHTML = arr => `<ul class="study-points-list">${arr.map(x => `<li>${renderTextWithLinkedImages(typeof x === 'string' ? x : (x.text || x.point || x.content || x.title || JSON.stringify(x)))}</li>`).join('')}</ul>`;
+    detail.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px;padding-bottom:10px;border-bottom:1px solid var(--border-subtle)">
+        <button type="button" class="btn btn-ghost btn-sm" id="btn-back-study-list"><i class="fas fa-arrow-left"></i> Back to Topics</button>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+          <span class="badge b-blue">${esc(getStudyTopicSubject(t))}</span>
+          <span class="badge b-purple">${esc(getStudyTopicChapter(t))}</span>
+          ${t.difficulty ? `<span class="badge b-amber">${esc(t.difficulty)}</span>` : ''}
+          ${t.estimatedTime ? `<span class="badge b-green">${esc(t.estimatedTime)}</span>` : ''}
         </div>
-        <p style="font-weight:700;margin:6px 0">${esc((x.b && x.b.question) || (x.n && x.n.question) || x.id)}</p>
-        ${x.n ? `<div style="background:var(--warning-bg);padding:8px 12px;border-radius:var(--radius-sm);font-size:.84rem"><strong>My Note:</strong> ${esc(x.n.note)}</div>` : ''}
-      </div>`).join('') || '<p style="color:var(--text-muted)">No bookmarks or personal notes match your filter.</p>';
+      </div>
+      <div style="margin-bottom:10px">
+        <h2 style="font-family:var(--font-serif);font-size:1.35rem;line-height:1.3">${esc(getStudyTopicTitle(t))}</h2>
+        ${t.summary ? `<p style="color:var(--text-secondary);font-size:.9rem;margin-top:6px">${renderTextWithLinkedImages(studyNodeText(t.summary))}</p>` : ''}
+      </div>
+      ${objs.length ? `<section class="study-section-box study-sec-obj"><h4><i class="fas fa-bullseye"></i> Learning Objectives</h4>${listHTML(objs)}</section>` : ''}
+      ${quick.length ? `<section class="study-section-box study-sec-quick"><h4><i class="fas fa-bolt"></i> Quick Revision</h4>${listHTML(quick)}</section>` : ''}
+      ${(noteItems.length || notesText) ? `<section class="study-section-box study-sec-note"><h4><i class="fas fa-book-open"></i> Detailed Notes</h4>${noteItems.length ? noteMediaHtml : `<p class="study-note-content">${renderTextWithLinkedImages(notesText)}</p>`}</section>` : ''}
+      ${remainingImgs.length ? `<section class="study-section-box study-sec-quick"><h4><i class="fas fa-images"></i> Linked Diagrams &amp; Images (${remainingImgs.length})</h4><div class="study-media-grid">${remainingImgs.map(renderStudyMediaCard).join('')}</div></section>` : ''}
+      ${pearls.length ? `<section class="study-section-box study-sec-pearl"><h4><i class="fas fa-gem"></i> High-Yield Clinical Pearls</h4>${listHTML(pearls)}</section>` : ''}
+      ${mnems.length ? `<section class="study-section-box study-sec-mnemonic"><h4><i class="fas fa-brain"></i> Mnemonics &amp; Memory Aids</h4>${listHTML(mnems)}</section>` : ''}
+      ${cards.length ? `<section style="margin:14px 0"><h4 style="font-size:.94rem;font-weight:800;margin-bottom:6px;color:var(--purple)"><i class="fas fa-clone"></i> Flashcards (${cards.length}) — tap to reveal</h4>${cards.map((c,i)=>`<details class="study-flashcard"><summary>${i+1}. ${renderTextWithLinkedImages(c.front)}</summary><p style="margin-top:8px;padding-top:8px;border-top:1px dashed var(--border);font-size:.86rem;line-height:1.6">${renderTextWithLinkedImages(c.back || 'No answer saved.')}</p></details>`).join('')}</section>` : ''}
+      ${qs.length ? `<section style="margin:14px 0"><h4 style="font-size:.94rem;font-weight:800;margin-bottom:6px;color:#db2777"><i class="fas fa-circle-question"></i> Self-Test (${qs.length})</h4>${qs.map((q,i)=>`<details class="study-selftest"><summary>${i+1}. ${esc(q.question||q.q)}</summary>${Array.isArray(q.options)?`<ul style="padding-left:18px;margin-top:6px;font-size:.84rem">${q.options.map((o,oi)=>`<li>${LETTERS[oi]||''}. ${esc(o)}</li>`).join('')}</ul>`:''}<p style="margin-top:6px;color:var(--success);font-weight:700;font-size:.84rem">Answer: ${esc(q.answer!=null?q.answer:(q.options && q.correct!=null ? q.options[Number(q.correct)] : '—'))}</p>${q.explanation?`<p style="font-size:.82rem;color:var(--text-muted);margin-top:4px">${renderTextWithLinkedImages(q.explanation)}</p>`:''}</details>`).join('')}</section>` : ''}
+      ${(tags.length || references.length) ? `<section class="study-section-box study-sec-meta">${tags.length ? `<h4 style="font-size:.82rem"><i class="fas fa-tags"></i> Tags</h4><div class="study-tag-list">${tags.map(tag => `<span class="study-tag">${esc(typeof tag === 'string' ? tag : (tag.label || tag.name || JSON.stringify(tag)))}</span>`).join('')}</div>` : ''}${references.length ? `<h4 style="font-size:.82rem;margin-top:${tags.length ? '12px' : '0'}"><i class="fas fa-bookmark"></i> References</h4>${listHTML(references)}` : ''}</section>` : ''}
+      <div style="margin-top:16px;padding-top:12px;border-top:1px solid var(--border-subtle);text-align:center">
+        <button type="button" class="btn btn-primary btn-sm" id="btn-back-study-bottom"><i class="fas fa-arrow-left"></i> Back to Topics</button>
+      </div>`;
+    const backTop = $('btn-back-study-list');
+    const backBot = $('btn-back-study-bottom');
+    if (backTop) backTop.onclick = closeStudyTopicView;
+    if (backBot) backBot.onclick = closeStudyTopicView;
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   }
-  $('bk-search').oninput = renderBookmarks;
-  $('bk-subj').onchange = renderBookmarks;
-  window.removeBk = async id => {
-    delete bookmarks[id];
-    await offlineAwareWrite(`users/${currentUser.uid}/bookmarks/${id}`, null, 'remove');
-    await persistUserSnapshot();
-    renderBookmarks(); renderDashboard();
-  };
+  if ($('btn-refresh-study')) $('btn-refresh-study').onclick = () => loadFirebaseStudyCards(true);
+  if ($('cards-subj')) $('cards-subj').onchange = renderStudyCards;
+  if ($('study-chapter-filter')) $('study-chapter-filter').onchange = renderStudyCards;
+  if ($('cards-search')) $('cards-search').oninput = renderStudyCards;
+  /* ── ANALYTICS ── */
+  function renderAnalytics() {
+    const cResults = courseExamResults();
+    const cor = cResults.reduce((s, r) => s + (r.correct || 0), 0);
+    const wrg = cResults.reduce((s, r) => s + (r.wrong || 0), 0);
+    const skp = cResults.reduce((s, r) => s + (r.skipped || 0), 0);
+    const avg = cResults.length ? Math.round(cResults.reduce((s, r) => s + (r.accuracy || 0), 0) / cResults.length) : 0;
+    $('an-correct').textContent = cor; $('an-wrong').textContent = wrg; $('an-skip').textContent = skp; $('an-avg').textContent = avg + '%';
 
-  /* ── LEADERBOARD & DAILY SAME-DAY ANALYSIS (LIMIT QUERY TO 500 + 5 MIN CACHE) ── */
+    const bySubj = {};
+    cResults.forEach(r => Object.entries(r.subjStats || {}).forEach(([s, st]) => {
+      if (!bySubj[s]) bySubj[s] = { c: 0, w: 0, s: 0 };
+      bySubj[s].c += st.c || 0; bySubj[s].w += st.w || 0; bySubj[s].s += st.s || 0;
+    }));
+    const entries = Object.entries(bySubj).sort((a, b) => (b[1].c / Math.max(1, b[1].c + b[1].w + b[1].s)) - (a[1].c / Math.max(1, a[1].c + a[1].w + a[1].s)));
+    $('an-subject-bars').innerHTML = entries.length ? entries.map(([s, st]) => {
+      const t = st.c + st.w + st.s; const pct = t ? Math.round((st.c / t) * 100) : 0;
+      return `<div class="bar-row"><div class="bar-meta"><span>${esc(s)} (${st.c}/${t})</span><span>${pct}%</span></div><div class="bar-track"><div class="bar-fill" style="width:${pct}%"></div></div></div>`;
+    }).join('') : '<p style="color:var(--text-muted)">Complete a mock exam or practice test to unlock subject-wise analytics.</p>';
+
+    const recent = cResults.slice(0, 10).reverse();
+    const chart = recent.length ? `<svg viewBox="0 0 320 90" style="width:100%;height:110px">
+      <polyline fill="none" stroke="var(--primary)" stroke-width="3" points="${recent.map((r, i) => `${(i * 300 / Math.max(1, recent.length - 1)) + 10},${80 - ((r.accuracy || 0) * 0.7)}`).join(' ')}"/>
+      ${recent.map((r, i) => `<circle cx="${(i * 300 / Math.max(1, recent.length - 1)) + 10}" cy="${80 - ((r.accuracy || 0) * 0.7)}" r="4" fill="var(--primary)"/>`).join('')}
+    </svg>` : '<p style="color:var(--text-muted)">Attempt more exams to see trend chart.</p>';
+
+    const dates = [...new Set(cResults.map(r => nptDate(r.submittedAt || 0)))].sort().reverse();
+    let streak = 0; const d = new Date(serverNow());
+    for (let i = 0; i < 365; i++) {
+      if (dates.includes(nptDate(d.getTime()))) { streak++; d.setDate(d.getDate() - 1); } else break;
+    }
+    const totalSec = cResults.reduce((s, r) => s + (r.durationSec || 0), 0);
+    const totalQ = cResults.reduce((s, r) => s + (r.total || 0), 0);
+    const avgSec = totalQ ? Math.round(totalSec / totalQ) : 0;
+
+    $('an-extended-card').innerHTML = `
+      <h3 class="card-title"><i class="fas fa-chart-line" style="color:var(--primary)"></i> Progress Trend &amp; Readiness</h3>
+      <div class="grid-3" style="margin-bottom:14px">
+        <div class="kpi-box"><small>Study Streak</small><strong>${streak} day${streak === 1 ? '' : 's'}</strong></div>
+        <div class="kpi-box"><small>Avg Time / MCQ</small><strong>${avgSec}s</strong></div>
+        <div class="kpi-box"><small>Readiness Indicator</small><strong style="color:${avg >= 75 ? 'var(--success)' : avg >= 55 ? 'var(--warning)' : 'var(--danger)'}">${avg >= 75 ? 'Exam Ready' : avg >= 55 ? 'Improving' : 'Needs Focus'}</strong></div>
+      </div>${chart}`;
+  }
+
+  /* ── LEADERBOARD & DAILY SAME-DAY RANKING ANALYSIS (CACHED 5m + LIMITED QUERY) ── */
   let lbCacheData = null;
   let lbCacheAt = 0;
 
   async function loadLeaderboard(force = false) {
     const period = $('lb-period').value;
-    const modFilter = String($('lb-module').value || activeModule).toLowerCase();
+    const modSelect = $('lb-module');
+    const currentModCode = activeModule === 'nursing' ? 'NURSING' : activeModule.toUpperCase();
+    const mod = modSelect.value || currentModCode;
     const todayStr = nptDate();
-    if ($('daily-lb-date')) $('daily-lb-date').textContent = todayStr;
-    if ($('daily-lb-mod-badge')) $('daily-lb-mod-badge').textContent = modFilter.toUpperCase();
+    $('daily-lb-date').textContent = todayStr;
+    $('daily-lb-mod-badge').textContent = mod || 'All Modules';
 
-    try {
-      let rawEntries = [];
-      if (!force && lbCacheData && (Date.now() - lbCacheAt < TTL_LEADERBOARD_MS)) {
-        rawEntries = lbCacheData;
-      } else {
-        // Only download the most recent 500 leaderboard entries instead of the entire node forever
-        const snap = await db.ref('leaderboard').orderByChild('submittedAt').limitToLast(500).once('value');
-        rawEntries = Object.values(snap.val() || {});
-        lbCacheData = rawEntries;
+    let raw = null;
+    const isFresh = lbCacheData && (Date.now() - lbCacheAt < TTL_LEADERBOARD_MS);
+    if (!force && isFresh) {
+      raw = lbCacheData;
+    } else if (navigator.onLine) {
+      // Limit download to the latest 300 entries to protect Firebase RTDB bandwidth
+      try {
+        const snap = await db.ref('leaderboard').orderByChild('submittedAt').limitToLast(300).once('value');
+        raw = snap.val() || {};
+        lbCacheData = raw;
         lbCacheAt = Date.now();
+        await cacheSet('lb_cache', { raw, savedAt: lbCacheAt });
+      } catch (e) {
+        const cached = await cacheGet('lb_cache');
+        raw = (cached && cached.raw) || {};
       }
-      const now = serverNow();
-      const wk = now - 7 * ONE_DAY_MS, mo = now - 30 * ONE_DAY_MS;
-      const myUid = currentUser && currentUser.uid;
-
-      const buildRanks = (sourceEntries) => {
-        const map = {};
-        sourceEntries.forEach(e => {
-          if (!e || !e.uid) return;
-          const module = String(e.module || 'nmcle').toLowerCase();
-          // Keep each exam track independent, even when the All Modules view is selected.
-          const rankKey = `${e.uid}::${module}`;
-          if (!map[rankKey]) {
-            const label = e.name && String(e.name).trim()
-              ? String(e.name).trim()
-              : (privacyAnon ? 'Anonymous' : 'Student');
-            map[rankKey] = { uid: e.uid, name: label, module: module.toUpperCase(), marks: 0, attempts: 0 };
-          }
-          map[rankKey].marks += Number(e.marks) || 0;
-          map[rankKey].attempts++;
-        });
-        return Object.values(map).sort((a, b) => b.marks - a.marks);
-      };
-
-      const dailyEntries = rawEntries.filter(e => e && (!modFilter || (e.module || '').toLowerCase() === modFilter) && nptDate(e.submittedAt) === todayStr);
-      const dailyList = buildRanks(dailyEntries);
-      const myDailyAttempts = examResults.filter(r => nptDate(r.submittedAt) === todayStr && (!modFilter || (r.module || '').toLowerCase() === modFilter));
-      const myDailyIdx = myUid ? dailyList.findIndex(r => r.uid === myUid) : -1;
-      const myDailyMarks = myDailyAttempts.reduce((s, r) => s + (Number(r.marks) || 0), 0);
-      const myDailyMcqs = myDailyAttempts.reduce((s, r) => s + (Number(r.total) || 0), 0);
-      const myDailyCorr = myDailyAttempts.reduce((s, r) => s + (Number(r.correct) || 0), 0);
-      const myDailyAcc = myDailyMcqs ? Math.round((myDailyCorr / myDailyMcqs) * 100) : 0;
-      const topToday = dailyList.length ? +dailyList[0].marks.toFixed(1) : 0;
-      const avgToday = dailyList.length ? +(dailyList.reduce((s, x) => s + x.marks, 0) / dailyList.length).toFixed(1) : 0;
-
-      if ($('daily-my-rank')) $('daily-my-rank').textContent = myDailyIdx >= 0 ? `#${myDailyIdx + 1} / ${dailyList.length}` : '—';
-      if ($('daily-my-marks')) $('daily-my-marks').textContent = myDailyMarks ? +myDailyMarks.toFixed(1) : (myDailyIdx >= 0 ? +dailyList[myDailyIdx].marks.toFixed(1) : '0');
-      if ($('daily-my-acc')) $('daily-my-acc').textContent = `${myDailyAcc}%`;
-      if ($('daily-top-avg')) $('daily-top-avg').textContent = `${topToday} / ${avgToday}`;
-
-      if ($('daily-analysis-note')) {
-        if (!dailyList.length) {
-          $('daily-analysis-note').textContent = 'No attempts recorded yet today (NST). Complete today’s Daily PYQ Challenge or a Mock Exam to lead today’s rankings!';
-        } else if (myDailyIdx >= 0) {
-          const pctToday = Math.round(((dailyList.length - myDailyIdx) / dailyList.length) * 100);
-          const gap = +(dailyList[0].marks - dailyList[myDailyIdx].marks).toFixed(1);
-          $('daily-analysis-note').innerHTML = `<strong>Same-Day Summary:</strong> You are ranked <strong>#${myDailyIdx + 1}</strong> out of <strong>${dailyList.length}</strong> students today (${pctToday}th percentile). ${gap > 0 ? `You are <strong>${gap} marks</strong> behind today’s #1 score (${topToday}).` : '🏆 You are currently #1 on today’s leaderboard!'}`;
-        } else {
-          $('daily-analysis-note').innerHTML = `<strong>Same-Day Summary:</strong> <strong>${dailyList.length}</strong> students have competed today with an average score of <strong>${avgToday}</strong> marks. Take a test today to get ranked!`;
-        }
-      }
-
-      if ($('daily-lb-tbody')) {
-        $('daily-lb-tbody').innerHTML = dailyList.slice(0, 20).map((r, i) => {
-          const pct = Math.round(((dailyList.length - i) / dailyList.length) * 100);
-          const isMe = myUid && r.uid === myUid;
-          return `<tr class="${isMe ? 'lb-me-row' : ''}"><td><strong>#${i + 1}</strong></td><td>${esc(r.name)}${isMe ? ' <span class="badge b-blue">You</span>' : ''}</td><td><span class="badge b-blue">${r.module}</span></td><td><strong>${r.marks.toFixed(1)}</strong></td><td>${r.attempts}</td><td>${pct}th %ile</td></tr>`;
-        }).join('') || '<tr><td colspan="6" style="text-align:center;color:var(--text-muted)">No ranked entries for today yet.</td></tr>';
-      }
-
-      const entries = rawEntries.filter(e => {
-        if (!e || !e.submittedAt) return false;
-        if (modFilter && (e.module || '').toLowerCase() !== modFilter) return false;
-        if (period === 'daily' && nptDate(e.submittedAt) !== todayStr) return false;
-        if (period === 'weekly' && e.submittedAt < wk) return false;
-        if (period === 'monthly' && e.submittedAt < mo) return false;
-        return true;
-      });
-      const list = buildRanks(entries);
-      $('lb-tbody').innerHTML = list.slice(0, 50).map((r, i) => {
-        const pct = Math.round(((list.length - i) / list.length) * 100);
-        const isMe = myUid && r.uid === myUid;
-        return `<tr class="${isMe ? 'lb-me-row' : ''}"><td><strong>#${i + 1}</strong></td><td>${esc(r.name)}${isMe ? ' <span class="badge b-blue">You</span>' : ''}</td><td><span class="badge b-blue">${r.module}</span></td><td><strong>${r.marks.toFixed(1)}</strong></td><td>${r.attempts}</td><td>${pct}th %ile</td></tr>`;
-      }).join('') || '<tr><td colspan="6" style="text-align:center;color:var(--text-muted)">No leaderboard entries for this filter yet.</td></tr>';
-    } catch {
-      $('lb-tbody').innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--text-muted)">Could not load leaderboard.</td></tr>';
-      if ($('daily-lb-tbody')) $('daily-lb-tbody').innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--text-muted)">Could not load today’s rankings.</td></tr>';
+    } else {
+      const cached = await cacheGet('lb_cache');
+      raw = (cached && cached.raw) || {};
     }
+
+    const now = serverNow();
+    const allEntries = Object.values(raw || {}).filter(e => !mod || (e.module || '').toUpperCase() === mod);
+
+    const dailyMap = {};
+    allEntries.filter(e => nptDate(e.submittedAt || 0) === todayStr).forEach(e => {
+      const k = e.uid || e.name;
+      if (!dailyMap[k]) dailyMap[k] = { uid: e.uid, name: e.name || 'Student', module: (e.module || 'NMCLE').toUpperCase(), marks: 0, attempts: 0 };
+      dailyMap[k].marks += Number(e.marks) || 0;
+      dailyMap[k].attempts++;
+    });
+    const dailyRows = Object.values(dailyMap).sort((a, b) => b.marks - a.marks);
+    const myDailyIdx = currentUser ? dailyRows.findIndex(r => r.uid === currentUser.uid) : -1;
+    const myDailyAttempts = currentUser ? courseExamResults().filter(r => nptDate(r.submittedAt || 0) === todayStr) : [];
+    const myTodayTotal = myDailyAttempts.reduce((s, r) => s + (r.total || 0), 0);
+    const myTodayCor = myDailyAttempts.reduce((s, r) => s + (r.correct || 0), 0);
+    const myTodayAcc = myTodayTotal ? Math.round((myTodayCor / myTodayTotal) * 100) : 0;
+    const topToday = dailyRows.length ? Math.round(dailyRows[0].marks * 10) / 10 : 0;
+    const avgToday = dailyRows.length ? Math.round((dailyRows.reduce((s, r) => s + r.marks, 0) / dailyRows.length) * 10) / 10 : 0;
+
+    $('daily-my-rank').textContent = myDailyIdx >= 0 ? `#${myDailyIdx + 1} / ${dailyRows.length}` : 'Unranked';
+    $('daily-my-marks').textContent = myDailyIdx >= 0 ? +(dailyRows[myDailyIdx].marks).toFixed(2) : '0';
+    $('daily-my-acc').textContent = `${myTodayAcc}%`;
+    $('daily-top-avg').textContent = `${topToday} / ${avgToday}`;
+
+    if (myDailyIdx >= 0) {
+      const pct = Math.max(1, Math.round(((dailyRows.length - myDailyIdx) / dailyRows.length) * 100));
+      const gapToTop = Math.max(0, +(topToday - dailyRows[myDailyIdx].marks).toFixed(2));
+      $('daily-analysis-note').innerHTML = `
+        <strong>Same-Day Analysis:</strong> You are ranked <strong>#${myDailyIdx + 1}</strong> today out of <strong>${dailyRows.length}</strong> active student(s) (<strong>Top ${100 - pct + 1}%</strong> / ${pct}th percentile).
+        ${gapToTop === 0 ? 'You are leading today’s board!' : `You are <strong>${gapToTop}</strong> mark(s) behind #1 and ${dailyRows[myDailyIdx].marks >= avgToday ? 'above' : 'below'} today’s average (${avgToday}).`}`;
+    } else {
+      $('daily-analysis-note').innerHTML = `<strong>Same-Day Analysis:</strong> You haven’t submitted a quiz today yet (${todayStr} NST). Complete today’s Daily PYQ Challenge or a Mock Exam to enter today’s live rankings.`;
+    }
+
+    $('daily-lb-tbody').innerHTML = dailyRows.length ? dailyRows.slice(0, 20).map((r, i) => {
+      const isMe = currentUser && r.uid === currentUser.uid;
+      const pct = Math.max(1, Math.round(((dailyRows.length - i) / dailyRows.length) * 100));
+      return `<tr class="${isMe ? 'lb-me-row' : ''}">
+        <td><strong>#${i + 1}</strong></td>
+        <td>${esc(r.name)} ${isMe ? '<span class="badge b-green">You</span>' : ''}</td>
+        <td><span class="badge b-blue">${esc(r.module)}</span></td>
+        <td><strong>${+r.marks.toFixed(2)}</strong></td>
+        <td>${r.attempts}</td>
+        <td>${pct}%</td>
+      </tr>`;
+    }).join('') : '<tr><td colspan="6" style="text-align:center;color:var(--text-muted)">No rankings recorded yet for today. Be the first!</td></tr>';
+
+    const map = {};
+    allEntries.forEach(e => {
+      const ts = e.submittedAt || 0;
+      if (period === 'daily' && nptDate(ts) !== todayStr) return;
+      if (period === 'weekly' && (now - ts) > 7 * ONE_DAY_MS) return;
+      if (period === 'monthly' && (now - ts) > 30 * ONE_DAY_MS) return;
+      const k = e.uid || e.name;
+      if (!map[k]) map[k] = { uid: e.uid, name: e.name || 'Student', module: (e.module || 'NMCLE').toUpperCase(), marks: 0, attempts: 0 };
+      map[k].marks += Number(e.marks) || 0;
+      map[k].attempts++;
+    });
+    const rows = Object.values(map).sort((a, b) => b.marks - a.marks);
+    $('lb-tbody').innerHTML = rows.length ? rows.slice(0, 50).map((r, i) => {
+      const isMe = currentUser && r.uid === currentUser.uid;
+      const pct = Math.max(1, Math.round(((rows.length - i) / rows.length) * 100));
+      return `<tr class="${isMe ? 'lb-me-row' : ''}">
+        <td><strong>#${i + 1}</strong></td>
+        <td>${esc(r.name)} ${isMe ? '<span class="badge b-green">You</span>' : ''}</td>
+        <td><span class="badge b-blue">${esc(r.module)}</span></td>
+        <td><strong>${+r.marks.toFixed(2)}</strong></td>
+        <td>${r.attempts}</td>
+        <td>${pct}%</td>
+      </tr>`;
+    }).join('') : '<tr><td colspan="6" style="text-align:center;color:var(--text-muted)">No leaderboard entries for this filter yet.</td></tr>';
   }
   $('lb-period').onchange = () => loadLeaderboard(false);
   $('lb-module').onchange = () => loadLeaderboard(false);
 
-  /* ── TEST SCHEDULER ── */
+  /* ── SCHEDULED TESTS ── */
   async function loadSchedules() {
-    $('nst-clock').textContent = new Date(serverNow()).toLocaleString('en-GB', { timeZone: 'Asia/Kathmandu' }) + ' NST';
-    const raw = (await dbGet('schedules').catch(() => null)) || {};
+    let raw = null;
+    if (navigator.onLine) {
+      try {
+        raw = (await db.ref('scheduledTests').once('value')).val();
+        if (raw) await cacheSet('schedules_cache', { raw, savedAt: Date.now() });
+      } catch (e) {}
+    }
+    if (!raw) {
+      const cached = await cacheGet('schedules_cache');
+      raw = cached && cached.raw;
+    }
+    const list = Object.entries(raw || {}).map(([id, v]) => ({ id, ...v })).filter(s => s.title).sort((a, b) => (a.startAt || 0) - (b.startAt || 0));
     const now = serverNow();
-    const list = Object.entries(raw).map(([id, v]) => ({ id, ...v })).sort((a, b) => (a.startAt || 0) - (b.startAt || 0));
-    $('schedule-list').innerHTML = list.map(s => {
-      const done = examResults.some(r => r.scheduleId === s.id);
-      const isLive = now >= (s.startAt || 0) && now <= (s.endAt || Infinity);
-      const status = done ? 'Attempted' : isLive ? 'Live Now' : now < (s.startAt || 0) ? 'Upcoming' : 'Closed';
-      const badge = done ? 'b-green' : isLive ? 'b-amber' : now < (s.startAt || 0) ? 'b-blue' : 'b-red';
-      const canStart = isLive && (!done || s.allowReattempt);
-      return `<div style="display:flex;justify-content:space-between;align-items:center;padding:12px 0;border-bottom:1px solid var(--border-subtle);gap:10px;flex-wrap:wrap">
-        <div><strong>${esc(s.title)}</strong> <span class="badge ${badge}">${status}</span><br><small style="color:var(--text-muted)">${(s.module || 'NMCLE').toUpperCase()} • ${new Date(s.startAt || 0).toLocaleString('en-GB', { timeZone: 'Asia/Kathmandu' })} NST • ${s.duration || 45}m</small></div>
-        <button type="button" class="btn btn-primary btn-sm" ${canStart ? '' : 'disabled'} onclick="startScheduledTest('${esc(s.id)}')">Start Test</button>
+    $('schedule-list').innerHTML = list.length ? list.map(s => {
+      const live = now >= (s.startAt || 0) && now <= (s.endAt || 0);
+      const upcoming = now < (s.startAt || 0);
+      const alreadyDone = examResults.some(r => r.scheduleId === s.id);
+      const fmt = ts => new Date(ts || 0).toLocaleString('en-GB', { timeZone: 'Asia/Kathmandu' });
+      return `<div style="border:1px solid var(--border);border-radius:var(--radius);padding:14px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+        <div>
+          <strong>${esc(s.title)}</strong> <span class="badge ${live ? 'b-green' : upcoming ? 'b-amber' : 'b-red'}">${live ? 'LIVE NOW' : upcoming ? 'UPCOMING' : 'ENDED'}</span>
+          <br><small style="color:var(--text-muted)">${fmt(s.startAt)} – ${fmt(s.endAt)} NST • ${s.count || 50} MCQs • ${s.durationMins || 45} mins</small>
+        </div>
+        ${alreadyDone ? '<span class="badge b-green">Attempted</span>' : live ? `<button type="button" class="btn btn-primary btn-sm" onclick="startScheduledTest('${esc(s.id)}',${s.count || 50},${s.durationMins || 45},'${esc(s.title)}')">Start Test</button>` : ''}
       </div>`;
-    }).join('') || '<p style="color:var(--text-muted)">No scheduled tests published yet.</p>';
+    }).join('') : '<p style="color:var(--text-muted)">No scheduled tests published yet by admin.</p>';
   }
-  window.startScheduledTest = async id => {
-    const s = await dbGet(`schedules/${id}`);
-    if (!s) return;
-    const pool = flatQuestions.filter(q => !s.subject || s.subject === 'All' || q.subject === s.subject).sort(() => Math.random() - 0.5).slice(0, Number(s.count) || 50);
-    if (!pool.length) { toast('No questions available for this schedule'); return; }
-    launchQuiz(s.title, pool, 'exam', Number(s.duration) || 45, Number(s.pos) || 1, Number(s.neg) || 0, null, id);
+  window.startScheduledTest = (id, count, mins, title) => {
+    const pool = flatQuestions.slice().sort(() => Math.random() - 0.5).slice(0, count);
+    if (!pool.length) { toast('Question bank not loaded yet'); return; }
+    launchQuiz(title, pool, 'exam', mins, 1, 0, null, id);
   };
 
-  /* ── EXAMINATION HISTORY & FULLSCREEN REVIEW ── */
+  /* ── EXAMINATION HISTORY & REVIEW ── */
   function renderHistory() {
-    const modResults = courseExamResults();
-    const modLabel = activeModule === 'nursing' ? 'NURSING' : activeModule.toUpperCase();
-    if ($('hist-course-lbl')) $('hist-course-lbl').textContent = modLabel;
-
-    $('hist-tbody').innerHTML = modResults.map(r => {
-      const globalIdx = examResults.indexOf(r);
-      return `
+    const cResults = courseExamResults();
+    $('hist-tbody').innerHTML = cResults.length ? cResults.map(r => `
       <tr>
-        <td>${new Date(r.submittedAt).toLocaleDateString('en-GB')}</td>
+        <td>${new Date(r.submittedAt || 0).toLocaleDateString()}</td>
         <td><strong>${esc(r.title)}</strong></td>
         <td>${r.marks}/${r.maxMarks}</td>
         <td>${r.correct} / ${r.wrong} / ${r.skipped}</td>
-        <td><span class="badge b-blue">${r.accuracy}%</span></td>
-        <td><button type="button" class="btn btn-ghost btn-sm" onclick="openAttemptReview(${globalIdx})"><i class="fas fa-eye"></i> Review</button></td>
-      </tr>`;
-    }).join('') || `<tr><td colspan="6" style="text-align:center;color:var(--text-muted)">No ${modLabel} examination history yet.</td></tr>`;
+        <td><span class="badge ${r.accuracy >= 70 ? 'b-green' : r.accuracy >= 45 ? 'b-amber' : 'b-red'}">${r.accuracy}%</span></td>
+        <td><button type="button" class="btn btn-ghost btn-sm" onclick="openAttemptReview('${esc(r.id)}')">Review</button></td>
+      </tr>`).join('') : '<tr><td colspan="6" style="text-align:center;color:var(--text-muted)">No attempts recorded yet for this course.</td></tr>';
   }
-
-  window.openAttemptReview = async idx => {
-    const r = examResults[idx];
-    if (!r) return;
-    const box = $('attempt-review-content');
-    box.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px"><h3 style="margin:0">${esc(r.title)}</h3><button type="button" class="btn btn-ghost btn-sm" onclick="closeAttemptReview()">Close</button></div><p style="color:var(--text-muted)">Loading question review…</p>`;
+  window.openAttemptReview = async id => {
+    const cached = await cacheGet(`review_${id}`);
+    let items = Array.isArray(cached) ? cached : null;
+    if (!items) {
+      const snap = await db.ref(`users/${currentUser.uid}/reviews/${id}`).once('value');
+      items = snap.val();
+      if (Array.isArray(items) && items.length) await cacheSet(`review_${id}`, items);
+    }
+    if (!items || !items.length) { toast('Detailed review not stored for this attempt'); return; }
+    $('attempt-review-content').innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;gap:10px;flex-wrap:wrap">
+        <h3>Detailed Exam Review</h3>
+        <button type="button" class="btn btn-ghost btn-sm" onclick="$('attempt-review-drawer').classList.remove('open')">Close</button>
+      </div>
+      ${items.map((item, i) => renderReviewItemHTML(item, i)).join('')}`;
     $('attempt-review-drawer').classList.add('open');
-
-    // Check IndexedDB cache first to prevent re-downloading review items from Firebase
-    let items = await cacheGet(`review_${r.id}`);
-    if (!items && r.id && currentUser && navigator.onLine) {
-      items = (await db.ref(`users/${currentUser.uid}/reviews/${r.id}`).once('value')).val();
-      if (items) await cacheSet(`review_${r.id}`, items);
-    }
-    const summaryHTML = `<div style="background:var(--bg-subtle);border:1px solid var(--border-subtle);border-radius:var(--radius-sm);padding:10px 14px;margin-bottom:14px;font-size:.86rem">Marks: <strong>${r.marks}/${r.maxMarks}</strong> • Correct: <strong style="color:var(--success)">${r.correct}</strong> • Wrong: <strong style="color:var(--danger)">${r.wrong}</strong> • Skipped: <strong>${r.skipped}</strong> • Accuracy: <strong>${r.accuracy}%</strong></div>`;
-
-    if (!items || !items.length) {
-      box.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px"><h3 style="margin:0">${esc(r.title)}</h3><button type="button" class="btn btn-ghost btn-sm" onclick="closeAttemptReview()">Close</button></div>${summaryHTML}<p style="color:var(--text-muted)">Question-by-question review is not stored for this older attempt.</p>`;
-      return;
-    }
-    box.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;flex-wrap:wrap;gap:8px"><h3 style="margin:0">${esc(r.title)} — Review</h3><div style="display:flex;gap:8px"><button type="button" class="btn btn-ghost btn-sm" onclick="window.print()"><i class="fas fa-print"></i> Print</button><button type="button" class="btn btn-primary btn-sm" onclick="closeAttemptReview()">Close</button></div></div>${summaryHTML}${items.map((item, i) => renderReviewItemHTML(item, i)).join('')}`;
   };
-  window.closeAttemptReview = () => $('attempt-review-drawer').classList.remove('open');
 
-  /* ── PWA INSTALL & OFFLINE SUPPORT (IN-APP / SINGLE-FILE FRIENDLY) ── */
-  let deferredInstallPrompt = null;
-  const installBtn = $('btn-install-app');
+  /* ── INSTALL APP BUTTON (OPENS https://ceemediconepal.xyz/download/) ── */
+  const INSTALL_DOWNLOAD_URL = 'https://ceemediconepal.xyz/download/';
+  $('btn-install-app').onclick = () => {
+    window.open(INSTALL_DOWNLOAD_URL, '_blank', 'noopener,noreferrer');
+  };
 
-  window.addEventListener('beforeinstallprompt', e => {
-    e.preventDefault();
-    deferredInstallPrompt = e;
-    if (installBtn) {
-      installBtn.style.display = 'inline-flex';
-      installBtn.title = 'Install CEE Medico App';
-    }
-  });
-
-  window.addEventListener('appinstalled', () => {
-    deferredInstallPrompt = null;
-    if (installBtn) installBtn.style.display = 'none';
-    toast('App installed successfully!', 'success');
-  });
-
-  if (installBtn) {
-    installBtn.onclick = async () => {
-      if (deferredInstallPrompt) {
-        deferredInstallPrompt.prompt();
-        const choice = await deferredInstallPrompt.userChoice;
-        if (choice && choice.outcome === 'accepted') toast('Installing CEE Medico…', 'success');
-        deferredInstallPrompt = null;
-      } else {
-        $('install-modal').classList.add('open');
-      }
-    };
-  }
-  $('install-modal').onclick = e => { if (e.target === $('install-modal')) $('install-modal').classList.remove('open'); };
-
-  function updateOnlineUI() {
+  /* ── ONLINE / OFFLINE INDICATOR & AUTO-SYNC ── */
+  function updateNetStatus() {
     const chip = $('offline-chip');
-    const online = navigator.onLine;
+    const isOff = !navigator.onLine;
     if (chip) {
-      chip.classList.toggle('show', !online);
-      chip.classList.toggle('show-mobile', !online);
+      chip.classList.toggle('show', isOff);
+      chip.classList.toggle('show-mobile', isOff);
     }
-    if (online && currentUser) {
-      flushSyncQueue().then(() => {
-        checkAccess(currentUser, { isLoginEvent: false }).catch(() => {});
-        loadSyllabusWithCache(false).catch(() => {});
-      }).catch(() => {});
+    if (!isOff && currentUser) {
+      flushSyncQueue().catch(() => {});
     }
   }
   window.addEventListener('online', () => {
-    updateOnlineUI();
+    updateNetStatus();
     toast('Back online — syncing changes…', 'success');
+    if (currentUser) loadSyllabusWithCache(false);
   });
   window.addEventListener('offline', () => {
-    updateOnlineUI();
-    toast('You are offline. Cached MCQs & study cards work; changes will sync later.', 'info');
+    updateNetStatus();
+    toast('You are offline — cached MCQs still work', 'info');
   });
-  updateOnlineUI();
-
-  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-    const swCode = `
-      const CACHE = 'ceemedico-shell-v2';
-      self.addEventListener('install', e => {
-        e.waitUntil(caches.open(CACHE).then(c => c.addAll([location.pathname || './'])).catch(() => {}));
-        self.skipWaiting();
-      });
-      self.addEventListener('activate', e => {
-        e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k)))));
-        self.clients.claim();
-      });
-      self.addEventListener('fetch', e => {
-        if (e.request.method !== 'GET' || e.request.url.includes('firebase')) return;
-        e.respondWith(
-          fetch(e.request).then(res => {
-            if (res && res.ok && e.request.url.startsWith(self.location.origin)) {
-              const copy = res.clone();
-              caches.open(CACHE).then(c => c.put(e.request, copy)).catch(() => {});
-            }
-            return res;
-          }).catch(() => caches.match(e.request).then(r => r || caches.match('./')))
-        );
-      });
-    `;
-    try {
-      const swBlob = new Blob([swCode], { type: 'application/javascript' });
-      navigator.serviceWorker.register(URL.createObjectURL(swBlob)).catch(() => {});
-    } catch {}
-  }
-
-  /* ── KEYBOARD SHORTCUTS ── */
-  document.addEventListener('keydown', e => {
-    if (!$('view-quiz').classList.contains('active') || !quiz) return;
-    const tag = (document.activeElement && document.activeElement.tagName) || '';
-    if (tag === 'INPUT' || tag === 'TEXTAREA') return;
-    const idx = ['a', 'b', 'c', 'd'].indexOf(e.key.toLowerCase());
-    if (idx >= 0 && quiz.questions[quiz.idx].options && idx < quiz.questions[quiz.idx].options.length) {
-      if (!(quiz.mode === 'practice' && quiz.answers[quiz.idx] !== null)) {
-        quiz.answers[quiz.idx] = idx; saveQuizState(); renderQuestion();
-      }
-    }
-    if (e.key === 'ArrowRight' && quiz.idx < quiz.questions.length - 1) { quiz.idx++; renderQuestion(); }
-    if (e.key === 'ArrowLeft' && quiz.idx > 0) { quiz.idx--; renderQuestion(); }
-  });
+  updateNetStatus();
 </script>
 </body>
 </html>
