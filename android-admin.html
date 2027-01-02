@@ -2,647 +2,954 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#0284c7">
-<title>CEE Medico Nepal - Admin</title>
-<script src="https://cdn.tailwindcss.com"></script>
-<style>
-body{font-family:Arial;background:#f1f5f9}
-.card{background:white;border:1px solid #e2e8f0;border-radius:13px;padding:18px}
-.field{width:100%;padding:11px;border:1px solid #cbd5e1;border-radius:8px}
-.btn{padding:10px 15px;border-radius:8px;font-weight:600}
-.blue{background:#0284c7;color:white}
-.dark{background:#0f172a;color:white}
-.red{background:#dc2626;color:white}
-.gray{background:#e2e8f0;color:#334155}
-nav button.active{background:#0284c7;color:white}
-</style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0284c7">
+  <title>CEE Medico Nepal | Admin Dashboard</title>
+
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <style>
+    body { background: #f1f5f9; }
+    .panel { background: white; border: 1px solid #e2e8f0; border-radius: 14px; }
+    .nav-btn.active { background: #e0f2fe; color: #0369a1; font-weight: 700; }
+    .nav-btn { display:block; width:100%; text-align:left; padding:11px 14px; border-radius:9px; }
+    .nav-btn:hover { background:#f0f9ff; }
+    input, textarea, select {
+      width:100%; border:1px solid #cbd5e1; border-radius:8px;
+      padding:10px; outline:none; background:white;
+    }
+    input:focus, textarea:focus, select:focus {
+      border-color:#0284c7; box-shadow:0 0 0 2px #bae6fd;
+    }
+    button:disabled { opacity:.5; cursor:not-allowed; }
+    .primary { background:#0284c7; color:white; padding:10px 16px; border-radius:8px; }
+    .primary:hover { background:#0369a1; }
+    .secondary { background:#e2e8f0; color:#0f172a; padding:10px 16px; border-radius:8px; }
+    .danger { background:#fee2e2; color:#b91c1c; padding:7px 11px; border-radius:7px; }
+    .small { font-size:12px; }
+    .hidden { display:none !important; }
+  </style>
 </head>
-<body>
 
-<!-- GOOGLE LOGIN -->
-<div id="loginPage" class="min-h-screen flex items-center justify-center p-5">
- <div class="card w-full max-w-md text-center shadow-lg">
-  <div class="text-5xl mb-4">🩺</div>
-  <h1 class="text-2xl font-bold">CEE Medico Nepal</h1>
-  <p class="text-slate-500 mb-7">Administrator Control Center</p>
+<body class="min-h-screen text-slate-800">
 
-  <button id="googleLogin"
-   class="w-full border rounded-xl p-3 flex justify-center items-center gap-3 font-semibold hover:bg-slate-50">
-   <img width="23" src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg">
-   Continue with Google
-  </button>
+  <!-- LOGIN SCREEN -->
+  <section id="loginScreen" class="min-h-screen flex items-center justify-center p-5">
+    <div class="panel w-full max-w-md p-8 text-center shadow-sm">
+      <div class="text-4xl mb-3">🩺</div>
+      <h1 class="text-2xl font-bold text-slate-900">CEE Medico Nepal</h1>
+      <p class="text-slate-500 mt-2 mb-7">Administrator Login</p>
 
-  <p id="loginStatus" class="text-sm text-red-600 mt-4"></p>
-  <p class="text-xs text-slate-400 mt-5">
-   Restricted access • Authorized administrator only
-  </p>
- </div>
-</div>
+      <button id="loginBtn" class="primary w-full flex items-center justify-center gap-3">
+        <span>G</span> Continue with Google
+      </button>
 
-<!-- ADMIN DASHBOARD -->
-<div id="adminPage" class="hidden">
+      <p id="loginMessage" class="text-sm text-red-600 mt-4"></p>
+      <p class="text-xs text-slate-400 mt-6">
+        Authorized administrator access only.
+      </p>
+    </div>
+  </section>
 
-<header class="dark p-4 flex flex-wrap justify-between items-center gap-3">
- <div>
-  <h1 class="text-xl font-bold">CEE Medico Nepal</h1>
-  <p class="text-xs text-slate-300">Super Admin Dashboard</p>
- </div>
- <div class="flex items-center gap-3">
-  <img id="adminPhoto" class="w-9 h-9 rounded-full">
-  <div class="text-sm">
-   <p id="adminName"></p>
-   <p class="text-xs text-green-400">Verified Admin</p>
+  <!-- DASHBOARD -->
+  <div id="dashboard" class="hidden min-h-screen">
+
+    <header class="bg-white border-b sticky top-0 z-20">
+      <div class="max-w-screen-2xl mx-auto px-4 py-3 flex justify-between items-center gap-3">
+        <div>
+          <h1 class="font-bold text-lg text-slate-900">CEE Medico Nepal</h1>
+          <p class="text-xs text-slate-500">Administration Panel</p>
+        </div>
+        <div class="flex items-center gap-3">
+          <div class="hidden sm:block text-right">
+            <p id="adminEmail" class="text-sm font-semibold"></p>
+            <p class="text-xs text-green-600">Verified administrator</p>
+          </div>
+          <button id="logoutBtn" class="secondary text-sm">Logout</button>
+        </div>
+      </div>
+    </header>
+
+    <div class="max-w-screen-2xl mx-auto p-4 grid grid-cols-1 md:grid-cols-[220px_1fr] gap-5">
+
+      <!-- SIDEBAR -->
+      <aside class="panel p-3 h-fit">
+        <p class="text-xs uppercase tracking-wider text-slate-400 px-3 py-2">Main Menu</p>
+        <button class="nav-btn active" data-page="overview">📊 Dashboard</button>
+        <button class="nav-btn" data-page="mcqs">📝 MCQ Manager</button>
+        <button class="nav-btn" data-page="import">📥 JSON Import</button>
+        <button class="nav-btn" data-page="content">📚 Content Manager</button>
+        <button class="nav-btn" data-page="settings">⚙️ Settings</button>
+      </aside>
+
+      <!-- MAIN CONTENT -->
+      <main class="min-w-0">
+
+        <!-- OVERVIEW -->
+        <section id="page-overview" class="page space-y-5">
+          <div>
+            <h2 class="text-2xl font-bold">Dashboard Overview</h2>
+            <p class="text-slate-500 text-sm">Manage your CEE Medico Nepal database.</p>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div class="panel p-5">
+              <p class="text-sm text-slate-500">Loaded MCQs</p>
+              <p id="statMcqs" class="text-3xl font-bold mt-2">—</p>
+            </div>
+            <div class="panel p-5">
+              <p class="text-sm text-slate-500">Firebase Authentication</p>
+              <p class="text-xl font-bold text-green-600 mt-2">Connected</p>
+            </div>
+            <div class="panel p-5">
+              <p class="text-sm text-slate-500">Admin Verification</p>
+              <p class="text-xl font-bold text-green-600 mt-2">Verified via RTDB</p>
+            </div>
+          </div>
+
+          <div class="panel p-5">
+            <h3 class="font-bold mb-2">Quick Actions</h3>
+            <div class="flex flex-wrap gap-2">
+              <button class="primary" data-goto="mcqs">Manage MCQs</button>
+              <button class="secondary" data-goto="import">Import JSON</button>
+              <button class="secondary" data-goto="content">Manage Content</button>
+            </div>
+          </div>
+
+          <div class="panel p-5">
+            <h3 class="font-bold mb-2">System Information</h3>
+            <p class="text-sm text-slate-600">
+              Admin access is verified using the administrator UID and
+              <code>/admins/{uid}</code> in Realtime Database.
+              Firestore is used for MCQ data.
+            </p>
+          </div>
+        </section>
+
+        <!-- MCQ MANAGER -->
+        <section id="page-mcqs" class="page hidden space-y-5">
+          <div class="flex flex-wrap justify-between gap-3 items-center">
+            <div>
+              <h2 class="text-2xl font-bold">MCQ Manager</h2>
+              <p class="text-sm text-slate-500">Create, search, edit and delete MCQs.</p>
+            </div>
+            <button id="newMcqBtn" class="primary">+ Add MCQ</button>
+          </div>
+
+          <div class="panel p-4 space-y-3">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <input id="searchMcq" placeholder="Search question, subject or chapter">
+              <select id="filterSubject">
+                <option value="">All subjects</option>
+                <option>Physics</option>
+                <option>Chemistry</option>
+                <option>Botany</option>
+                <option>Zoology</option>
+                <option>Biology</option>
+                <option>IQ</option>
+                <option>English</option>
+              </select>
+              <button id="loadMcqsBtn" class="secondary">Refresh MCQs</button>
+            </div>
+            <p id="mcqStatus" class="text-sm text-slate-500"></p>
+          </div>
+
+          <div class="panel overflow-hidden">
+            <div class="overflow-x-auto">
+              <table class="w-full text-sm">
+                <thead class="bg-slate-50 text-slate-600">
+                  <tr>
+                    <th class="p-3 text-left">Question</th>
+                    <th class="p-3 text-left">Subject</th>
+                    <th class="p-3 text-left">Chapter</th>
+                    <th class="p-3 text-left">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="mcqTable">
+                  <tr><td colspan="4" class="p-5 text-center text-slate-400">Load MCQs to begin.</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="p-3 flex flex-wrap justify-between items-center gap-2 border-t">
+              <p id="pageInfo" class="text-xs text-slate-500"></p>
+              <div class="flex gap-2">
+                <button id="prevPage" class="secondary text-sm">Previous</button>
+                <button id="nextPage" class="secondary text-sm">Next</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- MCQ FORM -->
+          <div id="mcqEditor" class="panel p-5 space-y-4 hidden">
+            <div class="flex justify-between items-center">
+              <h3 id="mcqEditorTitle" class="font-bold text-lg">Add MCQ</h3>
+              <button id="closeMcqEditor" class="secondary">Close</button>
+            </div>
+
+            <input type="hidden" id="editMcqId">
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="text-sm font-semibold">Subject</label>
+                <input id="mcqSubject" placeholder="e.g. Zoology">
+              </div>
+              <div>
+                <label class="text-sm font-semibold">Chapter</label>
+                <input id="mcqChapter" placeholder="e.g. Animal Tissue">
+              </div>
+            </div>
+
+            <div>
+              <label class="text-sm font-semibold">Question</label>
+              <textarea id="mcqQuestion" rows="3" placeholder="Enter question"></textarea>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div><label class="text-sm font-semibold">Option A</label><input id="option0"></div>
+              <div><label class="text-sm font-semibold">Option B</label><input id="option1"></div>
+              <div><label class="text-sm font-semibold">Option C</label><input id="option2"></div>
+              <div><label class="text-sm font-semibold">Option D</label><input id="option3"></div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="text-sm font-semibold">Correct Answer</label>
+                <select id="mcqCorrect">
+                  <option value="0">A</option>
+                  <option value="1">B</option>
+                  <option value="2">C</option>
+                  <option value="3">D</option>
+                </select>
+              </div>
+              <div>
+                <label class="text-sm font-semibold">Difficulty</label>
+                <select id="mcqDifficulty">
+                  <option>Medium</option>
+                  <option>Easy</option>
+                  <option>Hard</option>
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label class="text-sm font-semibold">Explanation</label>
+              <textarea id="mcqExplanation" rows="3" placeholder="Explanation (optional)"></textarea>
+            </div>
+
+            <button id="saveMcqBtn" class="primary">Save MCQ</button>
+            <p id="mcqSaveStatus" class="text-sm"></p>
+          </div>
+        </section>
+
+        <!-- JSON IMPORT -->
+        <section id="page-import" class="page hidden space-y-5">
+          <div>
+            <h2 class="text-2xl font-bold">Bulk JSON Import</h2>
+            <p class="text-sm text-slate-500">Import MCQs from one or multiple JSON files.</p>
+          </div>
+
+          <div class="panel p-5 space-y-4">
+            <div>
+              <label class="font-semibold text-sm">Select JSON files</label>
+              <input id="jsonFiles" type="file" accept=".json,application/json" multiple>
+            </div>
+
+            <div class="text-sm text-slate-600 bg-sky-50 p-3 rounded-lg">
+              <b>Supported MCQ fields:</b>
+              question, options, correct, explanation, subject, chapter.
+              Subject and chapter can also be detected from parent grouping keys.
+            </div>
+
+            <div>
+              <label class="font-semibold text-sm">Or paste JSON data</label>
+              <textarea id="jsonPaste" rows="9" placeholder='[{"question":"Example?","options":["A","B","C","D"],"correct":0,"subject":"Zoology","chapter":"Animal Tissue"}]'></textarea>
+            </div>
+
+            <div class="flex flex-wrap gap-2">
+              <button id="previewJsonBtn" class="secondary">Preview JSON</button>
+              <button id="importJsonBtn" class="primary">Import MCQs to Firestore</button>
+            </div>
+
+            <p id="importStatus" class="text-sm"></p>
+            <div id="importPreview" class="text-sm"></div>
+          </div>
+        </section>
+
+        <!-- CONTENT MANAGER -->
+        <section id="page-content" class="page hidden space-y-5">
+          <div>
+            <h2 class="text-2xl font-bold">Realtime Database Content Manager</h2>
+            <p class="text-sm text-slate-500">Read and update JSON data at an RTDB path.</p>
+          </div>
+
+          <div class="panel p-5 space-y-4">
+            <div>
+              <label class="text-sm font-semibold">Database path</label>
+              <input id="contentPath" value="site_content" placeholder="e.g. site_content/announcements">
+              <p class="small text-slate-400 mt-1">Enter a path without a leading slash.</p>
+            </div>
+
+            <div class="flex flex-wrap gap-2">
+              <button id="readContentBtn" class="secondary">Read Data</button>
+              <button id="saveContentBtn" class="primary">Save Data</button>
+              <button id="deleteContentBtn" class="danger">Delete Path</button>
+            </div>
+
+            <div>
+              <label class="text-sm font-semibold">JSON data</label>
+              <textarea id="contentJson" rows="16" class="font-mono text-sm" placeholder='{"title":"Welcome to CEE Medico Nepal"}'></textarea>
+            </div>
+            <p id="contentStatus" class="text-sm"></p>
+          </div>
+        </section>
+
+        <!-- SETTINGS -->
+        <section id="page-settings" class="page hidden space-y-5">
+          <h2 class="text-2xl font-bold">Settings</h2>
+
+          <div class="panel p-5 space-y-3">
+            <h3 class="font-bold">Administrator</h3>
+            <p class="text-sm">Authorized UID:</p>
+            <code id="adminUidDisplay" class="block bg-slate-100 p-3 rounded break-all"></code>
+            <p class="text-sm text-green-700">Admin verification: Realtime Database</p>
+            <p class="text-sm text-slate-500">Firestore custom claims are not used by this dashboard.</p>
+          </div>
+
+          <div class="panel p-5 space-y-3">
+            <h3 class="font-bold">Database collections</h3>
+            <p class="text-sm text-slate-600">MCQ collection: <code>mcq_questions</code></p>
+            <p class="text-sm text-slate-600">Import metadata collection: <code>mcq_import_batches</code></p>
+          </div>
+        </section>
+
+      </main>
+    </div>
   </div>
-  <button id="logout" class="btn red">Logout</button>
- </div>
-</header>
-
-<main class="max-w-7xl mx-auto p-4 space-y-4">
-
-<div id="notice" class="card text-sm">Administrator verified.</div>
-
-<div class="grid grid-cols-2 md:grid-cols-4 gap-3">
- <div class="card"><p class="text-xs text-slate-500">MCQs loaded</p><h2 id="mcqCount" class="text-2xl font-bold">0</h2></div>
- <div class="card"><p class="text-xs text-slate-500">Admin status</p><h2 class="text-green-600 font-bold">Verified</h2></div>
- <div class="card"><p class="text-xs text-slate-500">Authentication</p><h2 class="font-bold">Google</h2></div>
- <div class="card"><p class="text-xs text-slate-500">Database</p><h2 class="font-bold">Firebase</h2></div>
-</div>
-
-<nav class="flex flex-wrap gap-2">
- <button class="btn active" data-page="home">Dashboard</button>
- <button class="btn gray" data-page="mcqs">MCQ Manager</button>
- <button class="btn gray" data-page="bulk">JSON Import</button>
- <button class="btn gray" data-page="content">Content Manager</button>
- <button class="btn gray" data-page="users">User Manager</button>
- <button class="btn gray" data-page="settings">Settings</button>
-</nav>
-
-<!-- HOME -->
-<section id="home" class="page space-y-3">
- <div class="card">
-  <h2 class="font-bold text-lg">Welcome, Administrator</h2>
-  <p class="text-sm text-slate-500 mt-2">Manage the CEE Medico Nepal learning platform from one place.</p>
-  <p class="text-xs mt-3 break-all" id="adminUID"></p>
- </div>
- <div class="card">
-  <h3 class="font-bold mb-3">Quick actions</h3>
-  <div class="flex flex-wrap gap-2">
-   <button class="btn blue" onclick="showPage('mcqs')">Manage MCQs</button>
-   <button class="btn blue" onclick="showPage('bulk')">Upload JSON</button>
-   <button class="btn blue" onclick="showPage('content')">Manage Content</button>
-  </div>
- </div>
-</section>
-
-<!-- MCQ MANAGER -->
-<section id="mcqs" class="page hidden space-y-3">
- <div class="card space-y-3">
-  <h2 class="font-bold text-lg">Firestore MCQ Manager</h2>
-  <div class="grid md:grid-cols-3 gap-2">
-   <select id="examFilter" class="field">
-    <option value="">All Exams</option>
-    <option>CEE</option><option>NEET</option><option>IOE</option>
-   </select>
-   <input id="subjectFilter" class="field" placeholder="Subject">
-   <input id="chapterFilter" class="field" placeholder="Chapter">
-  </div>
-  <button id="loadMcqs" class="btn blue">Load MCQs</button>
-  <button id="createMcq" class="btn gray">+ New MCQ</button>
- </div>
-
- <div id="mcqForm" class="card hidden space-y-3">
-  <h3 class="font-bold">MCQ Editor</h3>
-  <input id="editId" type="hidden">
-  <select id="exam" class="field">
-   <option>CEE</option><option>NEET</option><option>IOE</option>
-  </select>
-  <input id="subject" class="field" placeholder="Subject">
-  <input id="chapter" class="field" placeholder="Chapter">
-  <textarea id="question" class="field" rows="3" placeholder="Question"></textarea>
-  <div class="grid md:grid-cols-2 gap-2">
-   <input id="o0" class="field" placeholder="Option 1">
-   <input id="o1" class="field" placeholder="Option 2">
-   <input id="o2" class="field" placeholder="Option 3">
-   <input id="o3" class="field" placeholder="Option 4">
-  </div>
-  <select id="correct" class="field">
-   <option value="0">Correct Option 1</option>
-   <option value="1">Correct Option 2</option>
-   <option value="2">Correct Option 3</option>
-   <option value="3">Correct Option 4</option>
-  </select>
-  <textarea id="explanation" class="field" placeholder="Explanation"></textarea>
-  <select id="active" class="field">
-   <option value="true">Active</option>
-   <option value="false">Inactive</option>
-  </select>
-  <div class="flex gap-2">
-   <button id="saveMcq" class="btn blue">Save MCQ</button>
-   <button id="cancelMcq" class="btn gray">Cancel</button>
-  </div>
- </div>
- <div id="mcqResults" class="space-y-3"></div>
-</section>
-
-<!-- BULK IMPORT -->
-<section id="bulk" class="page hidden">
- <div class="card space-y-3">
-  <h2 class="font-bold text-lg">Bulk JSON Import</h2>
-  <input type="file" id="jsonFile" accept=".json" class="field">
-  <textarea id="jsonText" class="field" rows="12" placeholder="Paste JSON here"></textarea>
-  <div class="grid md:grid-cols-2 gap-2">
-   <select id="bulkExam" class="field">
-    <option>CEE</option><option>NEET</option><option>IOE</option>
-   </select>
-   <input id="bulkSubject" class="field" placeholder="Default subject">
-  </div>
-  <button id="preview" class="btn gray">Validate JSON</button>
-  <button id="import" class="btn blue">Import MCQs</button>
-  <pre id="importResult" class="text-xs whitespace-pre-wrap"></pre>
- </div>
-</section>
-
-<!-- CONTENT MANAGER -->
-<section id="content" class="page hidden">
- <div class="card space-y-3">
-  <h2 class="font-bold text-lg">Realtime Database Content Manager</h2>
-  <select id="contentPath" class="field">
-   <option value="content/courses">Courses</option>
-   <option value="content/subjects">Subjects</option>
-   <option value="content/chapters">Chapters</option>
-   <option value="content/notes">Notes</option>
-   <option value="content/lectures">Lectures</option>
-   <option value="content/daily_quizzes">Daily Quizzes</option>
-   <option value="content/weekly_quizzes">Weekly Quizzes</option>
-   <option value="content/mock_tests">Mock Tests</option>
-   <option value="content/announcements">Announcements</option>
-   <option value="pricing">Pricing</option>
-   <option value="feature_flags">Feature Flags</option>
-   <option value="app_config/android">Android Settings</option>
-  </select>
-  <button id="readContent" class="btn blue">Load Data</button>
-  <input id="contentKey" class="field" placeholder="Record ID">
-  <textarea id="contentJSON" class="field font-mono" rows="15" placeholder="JSON data"></textarea>
-  <div class="flex flex-wrap gap-2">
-   <button id="saveContent" class="btn blue">Save Record</button>
-   <button id="deleteContent" class="btn red">Delete Record</button>
-  </div>
-  <p id="contentStatus" class="text-sm"></p>
- </div>
-</section>
-
-<!-- USER MANAGER -->
-<section id="users" class="page hidden">
- <div class="card space-y-3">
-  <h2 class="font-bold text-lg">User & Subscription Manager</h2>
-  <input id="userUID" class="field" placeholder="User Firebase UID">
-  <button id="readUser" class="btn blue">Load User</button>
-  <pre id="userData" class="text-xs whitespace-pre-wrap"></pre>
-  <select id="premium" class="field">
-   <option value="true">Premium</option>
-   <option value="false">Free</option>
-  </select>
-  <input id="subStatus" class="field" placeholder="Subscription status">
-  <button id="saveUser" class="btn blue">Update Subscription</button>
- </div>
-</section>
-
-<!-- SETTINGS -->
-<section id="settings" class="page hidden">
- <div class="card space-y-3">
-  <h2 class="font-bold text-lg">Platform Settings</h2>
-  <p class="text-sm text-slate-500">Manage app configuration and database backups.</p>
-  <button id="backup" class="btn blue">Download Content Backup</button>
-  <button id="backupMcqs" class="btn blue">Export Loaded MCQs</button>
-  <button id="refresh" class="btn gray">Refresh MCQs</button>
- </div>
-</section>
-
-</main>
-</div>
-
-<script type="module">
-
-import {initializeApp}
- from "https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js";
-
-import {
- getAuth,GoogleAuthProvider,signInWithPopup,
- onAuthStateChanged,signOut
-} from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
-
-import {
- getDatabase,ref,get,set,update,remove
-} from "https://www.gstatic.com/firebasejs/11.10.0/firebase-database.js";
-
-import {
- getFirestore,collection,getDocs,query,where,limit,
- addDoc,doc,updateDoc,deleteDoc,writeBatch,serverTimestamp
-} from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
-
-const firebaseConfig={
- apiKey:"AIzaSyB9bO5dWQKlCuycOWmKT2aWMHMGcIpkwkw",
- authDomain:"cee-medico-nepal-ug.firebaseapp.com",
- projectId:"cee-medico-nepal-ug",
- storageBucket:"cee-medico-nepal-ug.firebasestorage.app",
- messagingSenderId:"795779145458",
- appId:"1:795779145458:web:fba6e47aa4e64200647a6b"
-};
-
-const ADMIN_UID="J8pzODseliX1bVNc14ce5bW7awx2";
-
-const app=initializeApp(firebaseConfig);
-const auth=getAuth(app);
-const rtdb=getDatabase(app);
-const firestore=getFirestore(app);
-const provider=new GoogleAuthProvider();
-
-provider.setCustomParameters({prompt:"select_account"});
-
-const $=id=>document.getElementById(id);
-let currentUser=null;
-let mcqData=[];
-let selectedUser=null;
-let prepared=[];
-
-function notify(message,error=false){
- $("notice").textContent=message;
- $("notice").style.color=error?"#dc2626":"#15803d";
-}
-
-function safe(value){
- return String(value??"").replace(/[&<>"']/g,c=>({
- "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
- }[c]));
-}
-
-function showPage(id){
- document.querySelectorAll(".page").forEach(p=>p.classList.add("hidden"));
- $(id).classList.remove("hidden");
- document.querySelectorAll("nav button").forEach(b=>{
-  b.classList.toggle("active",b.dataset.page===id);
-  b.classList.toggle("gray",b.dataset.page!==id);
- });
-}
-
-window.showPage=showPage;
-
-document.querySelectorAll("nav button").forEach(b=>{
- b.onclick=()=>showPage(b.dataset.page);
-});
-
-// GOOGLE LOGIN
-$("googleLogin").onclick=async()=>{
- try{
-  $("loginStatus").textContent="Connecting to Google...";
-  await signInWithPopup(auth,provider);
- }catch(e){
-  $("loginStatus").textContent=e.message;
- }
-};
-
-// ADMIN VERIFICATION
-async function verifyAdmin(user){
- if(!user||user.uid!==ADMIN_UID)return false;
-
- const snap=await get(ref(rtdb,"admins/"+user.uid));
-
- if(!snap.exists()||snap.val()!==true)return false;
-
- // Firestore admin-only rules require this custom claim.
- const token=await user.getIdTokenResult(true);
-
- if(token.claims.admin!==true){
-  throw Error("Firestore admin authorization is missing. Contact the project administrator.");
- }
-
- return true;
-}
-
-onAuthStateChanged(auth,async user=>{
- if(!user){
-  currentUser=null;
-  $("adminPage").classList.add("hidden");
-  $("loginPage").classList.remove("hidden");
-  return;
- }
-
- try{
-  const allowed=await verifyAdmin(user);
-
-  if(!allowed){
-   await signOut(auth);
-   $("loginStatus").textContent="Access denied. This Google account is not authorized.";
-   return;
-  }
-
-  currentUser=user;
-  $("loginPage").classList.add("hidden");
-  $("adminPage").classList.remove("hidden");
-  $("adminName").textContent=user.displayName||user.email;
-  $("adminPhoto").src=user.photoURL||"";
-  $("adminUID").textContent="Admin UID: "+user.uid;
-  notify("Google authentication successful. Admin verified.");
-  await loadMcqs();
-
- }catch(e){
-  await signOut(auth);
-  $("loginStatus").textContent=e.message;
- }
-});
-
-$("logout").onclick=()=>signOut(auth);
-
-// MCQ MANAGEMENT
-function mcqForm(){
- const options=[0,1,2,3].map(i=>$("o"+i).value.trim()).filter(Boolean);
- const correct=Number($("correct").value);
- const question=$("question").value.trim();
-
- if(!question||!$("subject").value.trim()||!$("chapter").value.trim())
-  throw Error("Fill question, subject and chapter.");
-
- if(options.length<2||correct>=options.length)
-  throw Error("Enter at least two options and select a valid answer.");
-
- return {
-  exam:$("exam").value,
-  subject:$("subject").value.trim(),
-  chapter:$("chapter").value.trim(),
-  question,
-  options,
-  correct,
-  answer:options[correct],
-  explanation:$("explanation").value.trim(),
-  active:$("active").value==="true",
-  updatedAt:Date.now()
- };
-}
-
-function clearForm(){
- ["editId","subject","chapter","question","o0","o1","o2","o3","explanation"]
- .forEach(id=>$(id).value="");
- $("mcqForm").classList.add("hidden");
-}
-
-$("createMcq").onclick=()=>{
- clearForm();
- $("mcqForm").classList.remove("hidden");
-};
-
-$("cancelMcq").onclick=clearForm;
-
-$("saveMcq").onclick=async()=>{
- try{
-  const data=mcqForm();
-  const id=$("editId").value;
-  if(id){
-   await updateDoc(doc(firestore,"mcq_questions",id),data);
-  }else{
-   await addDoc(collection(firestore,"mcq_questions"),{
-    ...data,createdAt:serverTimestamp()
-   });
-  }
-  clearForm();
-  notify("MCQ saved.");
-  await loadMcqs();
- }catch(e){alert(e.message);}
-};
-
-async function loadMcqs(){
- try{
-  let q=query(collection(firestore,"mcq_questions"),limit(100));
-  const exam=$("examFilter").value;
-  const subject=$("subjectFilter").value.trim();
-  const chapter=$("chapterFilter").value.trim();
-
-  if(exam)q=query(q,where("exam","==",exam));
-  if(subject)q=query(q,where("subject","==",subject));
-  if(chapter)q=query(q,where("chapter","==",chapter));
-
-  const snap=await getDocs(q);
-  mcqData=snap.docs.map(d=>({id:d.id,...d.data()}));
-  $("mcqCount").textContent=mcqData.length;
-  renderMcqs();
- }catch(e){notify("MCQ error: "+e.message,true);}
-}
-
-function renderMcqs(){
- $("mcqResults").innerHTML="";
- mcqData.forEach(m=>{
-  const div=document.createElement("div");
-  div.className="card space-y-2";
-  div.innerHTML=`
-   <p class="text-xs text-sky-700">${safe(m.exam)} / ${safe(m.subject)} / ${safe(m.chapter)}</p>
-   <p class="font-bold">${safe(m.question)}</p>
-   ${(m.options||[]).map((o,i)=>`<p class="text-sm">${i+1}. ${safe(o)} ${i===m.correct?"✓":""}</p>`).join("")}
-   <p class="text-sm text-green-700">Answer: ${safe(m.answer)}</p>
-   <div class="flex gap-2">
-    <button class="btn gray edit">Edit</button>
-    <button class="btn red delete">Delete</button>
-   </div>`;
-
-  div.querySelector(".edit").onclick=()=>{
-   $("editId").value=m.id;
-   $("exam").value=m.exam;
-   $("subject").value=m.subject;
-   $("chapter").value=m.chapter;
-   $("question").value=m.question;
-   [0,1,2,3].forEach(i=>$("o"+i).value=m.options[i]||"");
-   $("correct").value=m.correct;
-   $("explanation").value=m.explanation||"";
-   $("active").value=String(m.active);
-   $("mcqForm").classList.remove("hidden");
-   window.scrollTo(0,0);
-  };
-
-  div.querySelector(".delete").onclick=async()=>{
-   if(!confirm("Delete this question permanently?"))return;
-   try{
-    await deleteDoc(doc(firestore,"mcq_questions",m.id));
-    await loadMcqs();
-   }catch(e){alert(e.message);}
-  };
-
-  $("mcqResults").appendChild(div);
- });
-}
-
-$("loadMcqs").onclick=loadMcqs;
-$("refresh").onclick=loadMcqs;
-
-// BULK JSON IMPORT
-$("jsonFile").onchange=async e=>{
- if(e.target.files[0])$("jsonText").value=await e.target.files[0].text();
-};
-
-function extract(input){
- const output=[];
-
- function walk(node,subject="",chapter=""){
-  if(Array.isArray(node)){
-   node.forEach(x=>walk(x,subject,chapter));
-   return;
-  }
-  if(!node||typeof node!=="object")return;
-
-  if(typeof node.question==="string"&&Array.isArray(node.options)){
-   const options=node.options.map(x=>String(x));
-   let correct=node.correct??node.correctIndex??0;
-   if(typeof correct==="string"&&!/^\d+$/.test(correct)){
-    correct=options.indexOf(correct);
-   }
-   output.push({
-    exam:String(node.exam||$("bulkExam").value).toUpperCase(),
-    subject:String(node.subject||subject||$("bulkSubject").value||"General"),
-    chapter:String(node.chapter||chapter||"General"),
-    question:node.question.trim(),
-    options,
-    correct:Number(correct),
-    answer:options[Number(correct)],
-    explanation:String(node.explanation||""),
-    active:node.active!==false
-   });
-   return;
-  }
-
-  for(const [key,value] of Object.entries(node)){
-   if(["metadata","config","settings"].includes(key.toLowerCase()))continue;
-   walk(value,node.subject||subject,node.chapter||chapter||key);
-  }
- }
- walk(input);
- return output;
-}
-
-$("preview").onclick=()=>{
- try{
-  const data=extract(JSON.parse($("jsonText").value));
-  const errors=[];
-  prepared=data.filter((m,i)=>{
-   let valid=["CEE","NEET","IOE"].includes(m.exam)
-    &&m.subject&&m.chapter&&m.question
-    &&m.options.length>=2
-    &&Number.isInteger(m.correct)
-    &&m.correct>=0&&m.correct<m.options.length
-    &&m.answer===m.options[m.correct]
-    &&m.options.every(o=>typeof o==="string"&&o.length>0);
-   if(!valid)errors.push("Invalid question "+(i+1));
-   return valid;
-  });
-  $("importResult").textContent=JSON.stringify({
-   total:data.length,
-   valid:prepared.length,
-   errors:errors.slice(0,30),
-   preview:prepared.slice(0,3)
-  },null,2);
- }catch(e){
-  prepared=[];
-  $("importResult").textContent=e.message;
- }
-};
-
-$("import").onclick=async()=>{
- if(!prepared.length)return alert("Validate JSON first.");
- if(!confirm("Import "+prepared.length+" questions?"))return;
-
- try{
-  let total=0;
-  for(let i=0;i<prepared.length;i+=400){
-   const batch=writeBatch(firestore);
-   prepared.slice(i,i+400).forEach(m=>{
-    batch.set(doc(collection(firestore,"mcq_questions")),{
-     ...m,createdAt:serverTimestamp()
+
+  <!-- APP SCRIPT -->
+  <script type="module">
+    import { initializeApp } from
+      "https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js";
+
+    import {
+      getAuth, GoogleAuthProvider, signInWithPopup,
+      signOut, onAuthStateChanged
+    } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
+
+    import {
+      getDatabase, ref, get, set, remove
+    } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-database.js";
+
+    import {
+      getFirestore, collection, addDoc, doc, getDoc, getDocs,
+      updateDoc, deleteDoc, query, orderBy, limit, startAfter,
+      writeBatch, serverTimestamp
+    } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
+
+    // --------------------------------------------------
+    // FIREBASE CONFIGURATION
+    // --------------------------------------------------
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyB9bO5dWQKlCuycOWmKT2aWMHMGcIpkwkw",
+      authDomain: "cee-medico-nepal-ug.firebaseapp.com",
+      projectId: "cee-medico-nepal-ug",
+      storageBucket: "cee-medico-nepal-ug.firebasestorage.app",
+      messagingSenderId: "795779145458",
+      appId: "1:795779145458:web:fba6e47aa4e64200647a6b"
+    };
+
+    const ADMIN_UID = "J8pzODseliX1bVNc14ce5bW7awx2";
+    const MCQ_COLLECTION = "mcq_questions";
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const database = getDatabase(app);
+    const db = getFirestore(app);
+    const provider = new GoogleAuthProvider();
+
+    // --------------------------------------------------
+    // DOM HELPERS
+    // --------------------------------------------------
+
+    const $ = id => document.getElementById(id);
+
+    function message(id, text, error = false) {
+      const el = $(id);
+      el.textContent = text;
+      el.className = "text-sm " + (error ? "text-red-600" : "text-green-700");
+    }
+
+    function escapeHtml(value = "") {
+      return String(value).replace(/[&<>"']/g, char => ({
+        "&":"&amp;", "<":"&lt;", ">":"&gt;",
+        '"':"&quot;", "'":"&#039;"
+      })[char]);
+    }
+
+    function showDashboard(user) {
+      $("loginScreen").classList.add("hidden");
+      $("dashboard").classList.remove("hidden");
+      $("adminEmail").textContent = user.email || user.uid;
+      $("adminUidDisplay").textContent = ADMIN_UID;
+    }
+
+    function showLogin() {
+      $("dashboard").classList.add("hidden");
+      $("loginScreen").classList.remove("hidden");
+    }
+
+    // --------------------------------------------------
+    // ADMIN VERIFICATION: REALTIME DATABASE ONLY
+    // --------------------------------------------------
+
+    async function verifyAdmin(user) {
+      if (!user || user.uid !== ADMIN_UID) {
+        throw new Error("This Google account is not the authorized admin.");
+      }
+
+      const snapshot = await get(ref(database, "admins/" + user.uid));
+
+      if (snapshot.val() !== true) {
+        throw new Error("Admin access is not enabled in Realtime Database.");
+      }
+
+      return true;
+    }
+
+    // --------------------------------------------------
+    // GOOGLE LOGIN
+    // --------------------------------------------------
+
+    $("loginBtn").addEventListener("click", async () => {
+      $("loginBtn").disabled = true;
+      message("loginMessage", "Signing in...");
+
+      try {
+        const result = await signInWithPopup(auth, provider);
+        await verifyAdmin(result.user);
+        showDashboard(result.user);
+      } catch (error) {
+        console.error(error);
+        message("loginMessage", error.message || "Login failed.", true);
+
+        if (auth.currentUser) {
+          await signOut(auth);
+        }
+      } finally {
+        $("loginBtn").disabled = false;
+      }
     });
-   });
-   await batch.commit();
-   total+=Math.min(400,prepared.length-i);
-   $("importResult").textContent="Imported "+total+"/"+prepared.length;
-  }
 
-  prepared=[];
-  $("importResult").textContent="Successfully imported "+total+" MCQs.";
-  await loadMcqs();
- }catch(e){$("importResult").textContent=e.message;}
-};
+    $("logoutBtn").addEventListener("click", async () => {
+      await signOut(auth);
+      showLogin();
+    });
 
-// REALTIME DATABASE CONTENT
-$("readContent").onclick=async()=>{
- try{
-  const snap=await get(ref(rtdb,$("contentPath").value));
-  $("contentJSON").value=JSON.stringify(snap.val()??{},null,2);
-  $("contentKey").value="";
-  $("contentStatus").textContent="Data loaded.";
- }catch(e){$("contentStatus").textContent=e.message;}
-};
+    onAuthStateChanged(auth, async user => {
+      if (!user) {
+        showLogin();
+        return;
+      }
 
-$("saveContent").onclick=async()=>{
- try{
-  const key=$("contentKey").value.trim();
-  if(!key||/[.#$\[\]/]/.test(key))throw Error("Enter a valid record key.");
-  const data=JSON.parse($("contentJSON").value);
-  await set(ref(rtdb,$("contentPath").value+"/"+key),data);
-  $("contentStatus").textContent="Saved successfully.";
- }catch(e){$("contentStatus").textContent=e.message;}
-};
+      try {
+        await verifyAdmin(user);
+        showDashboard(user);
+      } catch (error) {
+        console.error(error);
+        await signOut(auth);
+        showLogin();
+        message("loginMessage", error.message, true);
+      }
+    });
 
-$("deleteContent").onclick=async()=>{
- try{
-  const key=$("contentKey").value.trim();
-  if(!key||/[.#$\[\]/]/.test(key))throw Error("Enter a valid record key.");
-  if(!confirm("Permanently delete this record?"))return;
-  await remove(ref(rtdb,$("contentPath").value+"/"+key));
-  $("contentStatus").textContent="Deleted.";
- }catch(e){$("contentStatus").textContent=e.message;}
-};
+    // --------------------------------------------------
+    // NAVIGATION
+    // --------------------------------------------------
 
-// USER SUBSCRIPTION
-$("readUser").onclick=async()=>{
- try{
-  const uid=$("userUID").value.trim();
-  if(!uid)throw Error("Enter user UID.");
-  const snap=await get(ref(rtdb,"users/"+uid+"/profile"));
-  if(!snap.exists())throw Error("User profile not found.");
-  selectedUser=uid;
-  $("userData").textContent=JSON.stringify(snap.val(),null,2);
-  $("premium").value=String(snap.val().isPremium===true);
-  $("subStatus").value=snap.val().subscriptionStatus||"free";
- }catch(e){$("userData").textContent=e.message;}
-};
+    function openPage(page) {
+      document.querySelectorAll(".page").forEach(el => el.classList.add("hidden"));
+      $("page-" + page).classList.remove("hidden");
 
-$("saveUser").onclick=async()=>{
- try{
-  if(!selectedUser)throw Error("Load a user first.");
-  await update(ref(rtdb,"users/"+selectedUser+"/profile"),{
-   isPremium:$("premium").value==="true",
-   subscriptionStatus:$("subStatus").value
-  });
-  $("userData").textContent="Subscription updated.";
- }catch(e){alert(e.message);}
-};
+      document.querySelectorAll(".nav-btn").forEach(btn => {
+        btn.classList.toggle("active", btn.dataset.page === page);
+      });
+    }
 
-// BACKUP
-function downloadJSON(name,data){
- const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"});
- const url=URL.createObjectURL(blob);
- const a=document.createElement("a");
- a.href=url;a.download=name;a.click();
- URL.revokeObjectURL(url);
-}
+    document.querySelectorAll(".nav-btn").forEach(btn => {
+      btn.addEventListener("click", () => openPage(btn.dataset.page));
+    });
 
-$("backup").onclick=async()=>{
- try{
-  const snap=await get(ref(rtdb,"content"));
-  downloadJSON("cee-medico-content-backup.json",snap.val()??{});
- }catch(e){alert(e.message);}
-};
+    document.querySelectorAll("[data-goto]").forEach(btn => {
+      btn.addEventListener("click", () => openPage(btn.dataset.goto));
+    });
 
-$("backupMcqs").onclick=()=>{
- downloadJSON("cee-medico-mcqs.json",mcqData);
-};
+    // --------------------------------------------------
+    // MCQ MANAGER
+    // --------------------------------------------------
 
-</script>
+    let mcqRows = [];
+    let currentPage = 0;
+    const PAGE_SIZE = 30;
+
+    async function loadMcqs() {
+      $("mcqStatus").textContent = "Loading MCQs...";
+
+      try {
+        const snapshot = await getDocs(
+          query(collection(db, MCQ_COLLECTION), limit(500))
+        );
+
+        mcqRows = snapshot.docs.map(d => ({
+          id: d.id,
+          ...d.data()
+        }));
+
+        currentPage = 0;
+        renderMcqs();
+        $("statMcqs").textContent = mcqRows.length;
+        $("mcqStatus").textContent =
+          `Loaded ${mcqRows.length} MCQs. Maximum 500 per refresh.`;
+      } catch (error) {
+        console.error(error);
+        $("mcqStatus").textContent = error.message;
+      }
+    }
+
+    function renderMcqs() {
+      const search = $("searchMcq").value.toLowerCase().trim();
+      const subject = $("filterSubject").value.toLowerCase();
+
+      const filtered = mcqRows.filter(item => {
+        const question = String(item.question || "").toLowerCase();
+        const chapter = String(item.chapter || "").toLowerCase();
+        const itemSubject = String(item.subject || "").toLowerCase();
+
+        return (
+          (!search || question.includes(search) ||
+            chapter.includes(search) || itemSubject.includes(search)) &&
+          (!subject || itemSubject === subject)
+        );
+      });
+
+      const start = currentPage * PAGE_SIZE;
+      const visible = filtered.slice(start, start + PAGE_SIZE);
+
+      $("mcqTable").innerHTML = "";
+
+      if (!visible.length) {
+        $("mcqTable").innerHTML =
+          '<tr><td colspan="4" class="p-5 text-center text-slate-400">No MCQs found.</td></tr>';
+      }
+
+      visible.forEach(item => {
+        const tr = document.createElement("tr");
+        tr.className = "border-t hover:bg-slate-50";
+
+        tr.innerHTML = `
+          <td class="p-3 max-w-md">
+            <div class="font-medium">${escapeHtml(item.question || "Untitled")}</div>
+            <div class="small text-slate-400">${escapeHtml(item.id)}</div>
+          </td>
+          <td class="p-3">${escapeHtml(item.subject || "—")}</td>
+          <td class="p-3">${escapeHtml(item.chapter || "—")}</td>
+          <td class="p-3 whitespace-nowrap">
+            <button class="text-sky-700 font-semibold mr-3 edit-btn">Edit</button>
+            <button class="text-red-600 font-semibold delete-btn">Delete</button>
+          </td>
+        `;
+
+        tr.querySelector(".edit-btn").addEventListener("click", () => editMcq(item));
+        tr.querySelector(".delete-btn").addEventListener("click", () => deleteMcq(item.id));
+
+        $("mcqTable").appendChild(tr);
+      });
+
+      $("pageInfo").textContent =
+        `Page ${currentPage + 1} · ${filtered.length} matching MCQs`;
+
+      $("prevPage").disabled = currentPage === 0;
+      $("nextPage").disabled = start + PAGE_SIZE >= filtered.length;
+    }
+
+    $("loadMcqsBtn").addEventListener("click", loadMcqs);
+    $("searchMcq").addEventListener("input", () => {
+      currentPage = 0;
+      renderMcqs();
+    });
+    $("filterSubject").addEventListener("change", () => {
+      currentPage = 0;
+      renderMcqs();
+    });
+
+    $("prevPage").addEventListener("click", () => {
+      if (currentPage > 0) currentPage--;
+      renderMcqs();
+    });
+
+    $("nextPage").addEventListener("click", () => {
+      currentPage++;
+      renderMcqs();
+    });
+
+    function clearMcqForm() {
+      $("editMcqId").value = "";
+      $("mcqSubject").value = "";
+      $("mcqChapter").value = "";
+      $("mcqQuestion").value = "";
+      $("option0").value = "";
+      $("option1").value = "";
+      $("option2").value = "";
+      $("option3").value = "";
+      $("mcqCorrect").value = "0";
+      $("mcqDifficulty").value = "Medium";
+      $("mcqExplanation").value = "";
+      $("mcqEditorTitle").textContent = "Add MCQ";
+      $("mcqEditor").classList.remove("hidden");
+      message("mcqSaveStatus", "");
+      $("mcqEditor").scrollIntoView({ behavior: "smooth" });
+    }
+
+    $("newMcqBtn").addEventListener("click", clearMcqForm);
+    $("closeMcqEditor").addEventListener("click", () => {
+      $("mcqEditor").classList.add("hidden");
+    });
+
+    function editMcq(item) {
+      $("editMcqId").value = item.id;
+      $("mcqSubject").value = item.subject || "";
+      $("mcqChapter").value = item.chapter || "";
+      $("mcqQuestion").value = item.question || "";
+
+      const options = Array.isArray(item.options) ? item.options : [];
+      for (let i = 0; i < 4; i++) {
+        $("option" + i).value = options[i] ?? "";
+      }
+
+      $("mcqCorrect").value = String(normalizeCorrect(item.correct));
+      $("mcqDifficulty").value = item.difficulty || "Medium";
+      $("mcqExplanation").value = item.explanation || "";
+      $("mcqEditorTitle").textContent = "Edit MCQ";
+      $("mcqEditor").classList.remove("hidden");
+      $("mcqEditor").scrollIntoView({ behavior: "smooth" });
+    }
+
+    function normalizeCorrect(correct) {
+      if (Number.isInteger(correct)) return correct;
+      if (typeof correct === "string") {
+        const value = correct.trim().toUpperCase();
+        if (["A","B","C","D"].includes(value)) return value.charCodeAt(0) - 65;
+        const n = Number(value);
+        if (Number.isInteger(n) && n >= 0 && n <= 3) return n;
+      }
+      return 0;
+    }
+
+    function getMcqFormData() {
+      const question = $("mcqQuestion").value.trim();
+      const options = [0,1,2,3].map(i => $("option" + i).value.trim());
+
+      if (!question) throw new Error("Question is required.");
+      if (options.some(x => !x)) throw new Error("All four options are required.");
+      if (!$("mcqSubject").value.trim()) throw new Error("Subject is required.");
+      if (!$("mcqChapter").value.trim()) throw new Error("Chapter is required.");
+
+      return {
+        question,
+        options,
+        correct: Number($("mcqCorrect").value),
+        explanation: $("mcqExplanation").value.trim(),
+        subject: $("mcqSubject").value.trim(),
+        chapter: $("mcqChapter").value.trim(),
+        difficulty: $("mcqDifficulty").value,
+        updatedAt: serverTimestamp()
+      };
+    }
+
+    $("saveMcqBtn").addEventListener("click", async () => {
+      try {
+        const data = getMcqFormData();
+        const id = $("editMcqId").value;
+
+        $("saveMcqBtn").disabled = true;
+        message("mcqSaveStatus", "Saving...");
+
+        if (id) {
+          await updateDoc(doc(db, MCQ_COLLECTION, id), data);
+        } else {
+          data.createdAt = serverTimestamp();
+          await addDoc(collection(db, MCQ_COLLECTION), data);
+        }
+
+        message("mcqSaveStatus", "MCQ saved successfully.");
+        await loadMcqs();
+        setTimeout(() => $("mcqEditor").classList.add("hidden"), 700);
+      } catch (error) {
+        console.error(error);
+        message("mcqSaveStatus", error.message, true);
+      } finally {
+        $("saveMcqBtn").disabled = false;
+      }
+    });
+
+    async function deleteMcq(id) {
+      if (!confirm("Permanently delete this MCQ?")) return;
+
+      try {
+        await deleteDoc(doc(db, MCQ_COLLECTION, id));
+        await loadMcqs();
+      } catch (error) {
+        alert("Delete failed: " + error.message);
+      }
+    }
+
+    // --------------------------------------------------
+    // JSON PARSING AND IMPORT
+    // --------------------------------------------------
+
+    let parsedImport = [];
+
+    function normalizeOptions(options) {
+      if (Array.isArray(options)) return options.map(String);
+
+      if (options && typeof options === "object") {
+        return Object.keys(options)
+          .sort()
+          .map(key => String(options[key]));
+      }
+
+      return [];
+    }
+
+    function extractMcqs(input, inherited = {}) {
+      const output = [];
+
+      if (Array.isArray(input)) {
+        for (const item of input) {
+          if (item && typeof item === "object") {
+            output.push(...extractMcqs(item, inherited));
+          }
+        }
+        return output;
+      }
+
+      if (!input || typeof input !== "object") return output;
+
+      const current = { ...inherited };
+
+      if (input.subject) current.subject = input.subject;
+      if (input.chapter) current.chapter = input.chapter;
+      if (input.faculty) current.faculty = input.faculty;
+
+      if (typeof input.question === "string" && input.options) {
+        const options = normalizeOptions(input.options);
+
+        if (options.length >= 2) {
+          output.push({
+            question: input.question.trim(),
+            options,
+            correct: normalizeCorrect(input.correct ?? input.answer),
+            explanation: input.explanation || "",
+            subject: input.subject || current.subject || "",
+            chapter: input.chapter || current.chapter || "",
+            difficulty: input.difficulty || "Medium"
+          });
+        }
+        return output;
+      }
+
+      for (const [key, value] of Object.entries(input)) {
+        if (!value || typeof value !== "object") continue;
+
+        const next = { ...current };
+
+        if (/physics|chemistry|botany|zoology|biology|iq|english/i.test(key)) {
+          next.subject = key;
+        } else if (Array.isArray(value) || value.question) {
+          if (!next.chapter && !Array.isArray(value)) next.chapter = key;
+        }
+
+        output.push(...extractMcqs(value, next));
+      }
+
+      return output;
+    }
+
+    async function readImportFiles() {
+      const files = Array.from($("jsonFiles").files);
+      let all = [];
+
+      for (const file of files) {
+        const text = await file.text();
+        all.push(...extractMcqs(JSON.parse(text)));
+      }
+
+      const pasted = $("jsonPaste").value.trim();
+      if (pasted) {
+        all.push(...extractMcqs(JSON.parse(pasted)));
+      }
+
+      return all;
+    }
+
+    $("previewJsonBtn").addEventListener("click", async () => {
+      try {
+        parsedImport = await readImportFiles();
+
+        $("importPreview").innerHTML = `
+          <div class="bg-slate-50 p-4 rounded-lg">
+            <b>Detected ${parsedImport.length} MCQs</b>
+            <p class="text-slate-500 mt-1">Review a sample before importing.</p>
+            <pre class="mt-3 overflow-auto text-xs">${escapeHtml(
+              JSON.stringify(parsedImport.slice(0, 3), null, 2)
+            )}</pre>
+          </div>
+        `;
+
+        message("importStatus", "JSON parsed successfully.");
+      } catch (error) {
+        parsedImport = [];
+        message("importStatus", "JSON error: " + error.message, true);
+      }
+    });
+
+    $("importJsonBtn").addEventListener("click", async () => {
+      try {
+        if (!parsedImport.length) {
+          parsedImport = await readImportFiles();
+        }
+
+        if (!parsedImport.length) {
+          throw new Error("No valid MCQs found.");
+        }
+
+        const invalid = parsedImport.find(item =>
+          !item.question || !Array.isArray(item.options) ||
+          item.options.length < 2
+        );
+
+        if (invalid) {
+          throw new Error("Some questions have missing question text or options.");
+        }
+
+        if (!confirm(`Import ${parsedImport.length} MCQs into Firestore?`)) return;
+
+        $("importJsonBtn").disabled = true;
+        let imported = 0;
+
+        // Firestore writeBatch supports up to 500 operations.
+        for (let i = 0; i < parsedImport.length; i += 400) {
+          const chunk = parsedImport.slice(i, i + 400);
+          const batch = writeBatch(db);
+
+          chunk.forEach(item => {
+            const newRef = doc(collection(db, MCQ_COLLECTION));
+            batch.set(newRef, {
+              ...item,
+              createdAt: serverTimestamp(),
+              updatedAt: serverTimestamp(),
+              importSource: "JSON Import"
+            });
+          });
+
+          await batch.commit();
+          imported += chunk.length;
+          message("importStatus", `Imported ${imported} / ${parsedImport.length} MCQs...`);
+        }
+
+        // Import history is optional; failure here does not undo imported MCQs.
+        try {
+          await addDoc(collection(db, "mcq_import_batches"), {
+            total: imported,
+            source: "Admin JSON Import",
+            createdAt: serverTimestamp()
+          });
+        } catch (metadataError) {
+          console.warn("Import history was not saved:", metadataError);
+        }
+
+        message("importStatus", `Successfully imported ${imported} MCQs.`);
+        parsedImport = [];
+        $("jsonPaste").value = "";
+        $("jsonFiles").value = "";
+        $("importPreview").textContent = "";
+        await loadMcqs();
+
+      } catch (error) {
+        console.error(error);
+        message("importStatus", error.message, true);
+      } finally {
+        $("importJsonBtn").disabled = false;
+      }
+    });
+
+    // --------------------------------------------------
+    // REALTIME DATABASE CONTENT MANAGER
+    // --------------------------------------------------
+
+    function validDatabasePath(path) {
+      const clean = path.trim().replace(/^\/+|\/+$/g, "");
+      if (!clean) throw new Error("Enter a database path.");
+
+      if (/[.#$[\]]/.test(clean)) {
+        throw new Error("Path contains an invalid Firebase character.");
+      }
+
+      return clean;
+    }
+
+    $("readContentBtn").addEventListener("click", async () => {
+      try {
+        const path = validDatabasePath($("contentPath").value);
+        message("contentStatus", "Reading...");
+
+        const snapshot = await get(ref(database, path));
+        $("contentJson").value = JSON.stringify(snapshot.val(), null, 2);
+        message("contentStatus", snapshot.exists() ? "Data loaded." : "Path does not exist.");
+      } catch (error) {
+        message("contentStatus", error.message, true);
+      }
+    });
+
+    $("saveContentBtn").addEventListener("click", async () => {
+      try {
+        const path = validDatabasePath($("contentPath").value);
+        const value = JSON.parse($("contentJson").value);
+
+        if (!confirm(`Save data to /${path}?`)) return;
+
+        await set(ref(database, path), value);
+        message("contentStatus", "Data saved successfully.");
+      } catch (error) {
+        message("contentStatus", error.message, true);
+      }
+    });
+
+    $("deleteContentBtn").addEventListener("click", async () => {
+      try {
+        const path = validDatabasePath($("contentPath").value);
+
+        if (!confirm(`Permanently delete /${path}?`)) return;
+
+        await remove(ref(database, path));
+        $("contentJson").value = "";
+        message("contentStatus", "Path deleted.");
+      } catch (error) {
+        message("contentStatus", error.message, true);
+      }
+    });
+
+    // --------------------------------------------------
+    // INITIALIZATION
+    // --------------------------------------------------
+
+    // Load MCQs when opening the MCQ manager.
+    document.querySelector('[data-page="mcqs"]').addEventListener("click", () => {
+      if (!mcqRows.length) loadMcqs();
+    });
+
+    console.log("CEE Medico Nepal Admin initialized.");
+  </script>
 </body>
 </html>
