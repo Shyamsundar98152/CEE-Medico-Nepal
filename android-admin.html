@@ -16,6 +16,8 @@ header{display:flex;justify-content:space-between;align-items:center;padding:10p
 nav{position:fixed;bottom:0;left:0;right:0;display:flex;overflow-x:auto;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:2}
 nav button{flex:1;border:0;white-space:nowrap}nav .on{background:var(--acc);color:#fff}
 main{padding:16px 16px 100px;max-width:1000px;margin:auto}
+#login{max-width:440px;margin:10vh auto;text-align:center}
+#login-err{margin-top:12px;padding:10px 12px;border:1px solid var(--bad);border-radius:8px;color:var(--bad);background:var(--card);text-align:left;font-size:14px;overflow-wrap:anywhere}
 .row{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.row>input,.row>select{flex:1 1 150px;width:auto}
 .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin:8px 0;overflow-wrap:anywhere}
 small{color:var(--mut)}
@@ -27,7 +29,14 @@ dialog #toast{position:sticky;bottom:0}
 </style>
 </head>
 <body>
-<main id="login"><h1>CEE Medico Nepal</h1><button class="p" id="signin">Sign in with Google</button></main>
+<main id="login">
+  <h1>CEE Medico Nepal</h1>
+  <div class="card">
+    <p><small>Sign in with your authorized Google admin account.</small></p>
+    <button class="p" id="signin" style="width:100%">Sign in with Google</button>
+    <div id="login-err" role="alert" hidden></div>
+  </div>
+</main>
 <div id="app" hidden>
 <header><b>CEE Medico Nepal Admin</b><button id="signout">Sign out</button></header>
 <nav id="nav"></nav>
@@ -74,6 +83,27 @@ const opts=(a,s)=>a.map(x=>`<option${x===s?" selected":""}>${esc(x)}</option>`).
 const field=(n,v="",type="text",label=n)=>`<label>${esc(label)}</label><input name="${esc(n)}" type="${type}" value="${esc(v)}">`;
 let timer;
 function toast(t){const e=$("toast");($("dlg").open?$("dlg"):document.body).append(e);e.textContent=t;e.hidden=false;clearTimeout(timer);timer=setTimeout(()=>e.hidden=true,4500)}
+function setLoginError(msg){
+  const el=$("login-err");
+  if(!msg){el.hidden=true;el.textContent="";return;}
+  el.textContent=msg;el.hidden=false;
+}
+function formatAuthError(err){
+  const code=err?.code||"";
+  if(code==="auth/operation-not-supported-in-this-environment"){
+    return "Cannot sign in from a local file:// URL. Open this page via http://localhost or an https:// hosted domain.";
+  }
+  if(code==="auth/unauthorized-domain"){
+    return `Domain "${location.hostname}" is not authorized in Firebase Auth. Add it in Firebase Console -> Authentication -> Settings -> Authorized domains.`;
+  }
+  if(code==="auth/popup-blocked"||code==="auth/popup-closed-by-user"){
+    return "Sign-in popup was blocked or closed. Please allow popups and try again.";
+  }
+  if(code==="auth/network-request-failed"){
+    return "Network error during sign-in. Check your internet connection and try again.";
+  }
+  return err?.message||"Sign-in failed. Please try again.";
+}
 const run=f=>async e=>{if(e?.type==="submit")e.preventDefault();try{await f(e)}catch(x){console.error(x);toast(x.message)}};
 const on=(id,f,ev="click")=>$(id).addEventListener(ev,run(f));
 const read=async p=>(await R.get(R.ref(rt,p))).val();
@@ -81,20 +111,81 @@ const read=async p=>(await R.get(R.ref(rt,p))).val();
 function modal(title,html,save,del){
   $("form").innerHTML=`<h3>${esc(title)}</h3>${html}<div class="row"><button class="p">Save</button>${del?'<button type="button" class="d" id="del">Delete</button>':""}<button type="button" id="close">Close</button></div>`;
   $("close").onclick=()=>$("dlg").close();
-  if(del)$("del").onclick=run(async()=>{if(confirm("Delete permanently?")){await del();$("dlg").close();toast("Deleted")}});
+  if(del)$("del").onclick=run(async()=>{await del();$("dlg").close();toast("Deleted")});
   $("form").onsubmit=run(async()=>{const b=$("form").querySelector(".p");b.disabled=true;try{await save(new FormData($("form")))}finally{b.disabled=false}});
   $("dlg").showModal();
 }
 $("dlg").addEventListener("keydown",e=>{if((e.ctrlKey||e.metaKey)&&e.key==="Enter")$("form").requestSubmit()});
 
-/* Sign in */
-on("signin",()=>A.signInWithPopup(auth,new A.GoogleAuthProvider()));
-on("signout",()=>A.signOut(auth));
+/* Sign in & Auth initialization */
+const provider=new A.GoogleAuthProvider();
+provider.setCustomParameters({prompt:"select_account"});
+
+// Ensure local persistence so sessions survive refreshes
+A.setPersistence(auth,A.browserLocalPersistence).catch(e=>console.warn("Persistence warning:",e));
+
+// Handle redirect sign-in result if returning from Google redirect
+A.getRedirectResult(auth).catch(err=>{
+  console.error("Redirect result error:",err);
+  const msg=formatAuthError(err);
+  setLoginError(msg);
+  toast(msg);
+});
+
+on("signin",async()=>{
+  setLoginError("");
+  const btn=$("signin");
+  btn.disabled=true;
+  try{
+    if(location.protocol==="file:"){
+      throw Object.assign(new Error("Local file:// protocol is not supported by Firebase Auth. Serve this file over http://localhost or https://."),{code:"auth/operation-not-supported-in-this-environment"});
+    }
+    await A.signInWithPopup(auth,provider);
+  }catch(err){
+    // Fallback to redirect flow if popup is blocked or unsupported (e.g. Android WebView)
+    if(err?.code==="auth/popup-blocked"||err?.code==="auth/cancelled-popup-request"||err?.code==="auth/operation-not-supported-in-this-environment"){
+      if(location.protocol!=="file:"){
+        toast("Popup blocked; redirecting to Google sign-in...");
+        await A.signInWithRedirect(auth,provider);
+        return;
+      }
+    }
+    const msg=formatAuthError(err);
+    setLoginError(msg);
+    throw Error(msg);
+  }finally{
+    btn.disabled=false;
+  }
+});
+
+on("signout",async()=>{
+  setLoginError("");
+  await A.signOut(auth);
+});
+
 A.onAuthStateChanged(auth,run(async u=>{
-  $("app").hidden=true;$("login").hidden=false;if(!u)return;
-  if(await read("admins/"+u.uid)!==true){await A.signOut(auth);throw Error("This account is not an admin.")}
-  $("app").hidden=false;$("login").hidden=true;await load(true);
+  $("app").hidden=true;$("login").hidden=false;
+  if(!u)return;
+  try{
+    const isAdmin=await read("admins/"+u.uid);
+    if(isAdmin!==true){
+      await A.signOut(auth);
+      const msg=`Account ${u.email||u.uid} is not registered as an admin (admins/${u.uid} !== true).`;
+      setLoginError(msg);
+      throw Error(msg);
+    }
+    setLoginError("");
+    $("app").hidden=false;$("login").hidden=true;
+    await load(true);
+  }catch(err){
+    const msg=err?.message?.includes("Permission denied")
+      ?`Database permission denied reading admins/${u.uid}. Ensure your Firebase rules allow authenticated users to read their own admin flag.`
+      :err.message;
+    setLoginError(msg);
+    throw Error(msg);
+  }
 }));
+
 const pages=[...document.querySelectorAll("[data-p]")];
 $("nav").innerHTML=pages.map((s,i)=>`<button class="${i?"":"on"}">${s.dataset.p}</button>`).join("");
 [...$("nav").children].forEach((b,i)=>b.onclick=run(async()=>{
@@ -168,7 +259,7 @@ on("check",async()=>{
   $("import").disabled=!ready.length;
 });
 on("import",async()=>{
-  if(!confirm(`Import ${ready.length} MCQs?`))return;$("import").disabled=true;let done=0;const total=ready.length;
+  $("import").disabled=true;let done=0;const total=ready.length;
   try{while(ready.length){const b=F.writeBatch(db),part=ready.slice(0,400);part.forEach(x=>b.set(F.doc(F.collection(db,MC)),{...x,createdAt:F.serverTimestamp(),updatedAt:F.serverTimestamp()}));await b.commit();ready.splice(0,part.length);done+=part.length;toast(`Imported ${done} of ${total}`)}}
   finally{$("import").disabled=!ready.length}
   await F.addDoc(F.collection(db,"mcq_import_batches"),{total:done,createdAt:F.serverTimestamp()});await load(true);
@@ -206,7 +297,7 @@ on("find",async()=>{
     await R.update(R.ref(rt,`users/${id}/profile`),{name,role:f.get("role")||null,subscriptionStatus:f.get("subscriptionStatus")||null,isPremium:f.get("isPremium")==="1"});
     $("dlg").close();$("find").click();toast("Saved");
   });
-  $("trial").onclick=run(async()=>{if(!confirm("Start a new 3-day trial? This replaces any existing trial."))return;const now=Date.now();await R.set(R.ref(rt,`users/${id}/trial`),{startedAt:now,expiresAt:now+2592e5,plan:"TRIAL_3_DAY"});$("find").click();toast("Trial started")});
+  $("trial").onclick=run(async()=>{const now=Date.now();await R.set(R.ref(rt,`users/${id}/trial`),{startedAt:now,expiresAt:now+2592e5,plan:"TRIAL_3_DAY"});$("find").click();toast("Trial started")});
 });
 
 /* Settings */
