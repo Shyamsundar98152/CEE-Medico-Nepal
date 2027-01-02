@@ -1,250 +1,149 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="h-full">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>CEE Medico Nepal Admin</title>
-  <!-- Tailwind CSS for responsive, modern styling -->
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>CEE Medico Nepal UG — Master Admin Panel</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <!-- Google Fonts: Inter -->
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <script>
     tailwind.config = {
-      darkMode: 'media',
+      darkMode: 'class',
       theme: {
         extend: {
           fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
           colors: {
             brand: {
-              50: '#eef8f7',
-              100: '#d4efed',
-              500: '#12948e',
+              50: '#eefaf9',
+              100: '#d4f3f0',
+              500: '#14b8a6',
               600: '#0b7a75',
-              700: '#09615e',
+              700: '#095f5b',
+              900: '#063d3b',
             }
           }
         }
       }
-    }
+    };
   </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <style>
-    /* Minimal utility polish for dialogs and smooth transitions */
-    dialog::backdrop { background: rgba(0, 0, 0, 0.55); backdrop-filter: blur(2px); }
+    body { font-family: 'Inter', system-ui, sans-serif; }
     [hidden] { display: none !important; }
-    .nav-active { background-color: #0b7a75; color: #ffffff; }
-    @media (prefers-color-scheme: dark) {
-      .nav-active { background-color: #12948e; color: #ffffff; }
-    }
+    .scrollbar-thin::-webkit-scrollbar { width: 6px; height: 6px; }
+    .scrollbar-thin::-webkit-scrollbar-thumb { background: rgba(100,116,139,.35); border-radius: 9999px; }
   </style>
 </head>
-<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen font-sans antialiased">
+<body class="h-full bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 antialiased">
 
-  <!-- ===================== LOGIN VIEW ===================== -->
-  <main id="login" class="min-h-screen flex items-center justify-center p-4">
-    <div class="w-full max-w-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xl p-6 sm:p-8">
-      <div class="flex flex-col items-center text-center mb-6">
-        <div class="w-14 h-14 rounded-2xl bg-brand-600 text-white flex items-center justify-center font-bold text-xl shadow-md mb-3">
-          CM
+  <!-- ===================== LOGIN / AUTH GATE ===================== -->
+  <div id="login-screen" class="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-brand-50 via-slate-50 to-slate-100 dark:from-slate-950 dark:via-slate-900 dark:to-brand-900/20">
+    <div class="w-full max-w-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xl p-6 sm:p-8 space-y-5">
+      <div class="flex items-center gap-3">
+        <div class="w-11 h-11 rounded-xl bg-brand-600 text-white flex items-center justify-center font-bold text-lg shadow-sm">CM</div>
+        <div>
+          <h1 class="text-lg font-bold leading-tight">CEE Medico Nepal UG</h1>
+          <p class="text-xs text-slate-500 dark:text-slate-400">4-Project Master Admin Console</p>
         </div>
-        <h1 class="text-2xl font-bold tracking-tight">CEE Medico Nepal</h1>
-        <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">Admin Dashboard · Sign in with an authorized account</p>
       </div>
 
-      <!-- Google Sign-In Button -->
-      <button id="signin" type="button" class="w-full flex items-center justify-center gap-3 bg-brand-600 hover:bg-brand-700 text-white font-semibold py-3 px-4 rounded-xl shadow-sm transition active:scale-[0.99] disabled:opacity-60">
-        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-          <path d="M21.35 11.1h-9.17v2.73h6.51c-.33 3.81-3.5 5.44-6.5 5.44C8.36 19.27 5 16.25 5 12c0-4.1 3.2-7.27 7.2-7.27 3.09 0 4.9 1.97 4.9 1.97L19 4.72S16.56 2 12.1 2C6.42 2 2.03 6.8 2.03 12c0 5.05 4.13 10 10.22 10 5.35 0 9.25-3.67 9.25-9.09 0-1.15-.15-1.81-.15-1.81Z"/>
-        </svg>
+      <div id="login-error" hidden class="rounded-xl border border-red-200 dark:border-red-900/60 bg-red-50 dark:bg-red-950/50 p-3.5 text-sm text-red-700 dark:text-red-300 space-y-2"></div>
+      <div id="login-status" hidden class="rounded-xl border border-brand-200 dark:border-brand-700/40 bg-brand-50 dark:bg-brand-900/30 p-3 text-xs text-brand-700 dark:text-brand-100"></div>
+
+      <button id="btn-google-signin" type="button" class="w-full flex items-center justify-center gap-2.5 px-4 py-3 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold text-sm shadow-sm transition cursor-pointer">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor"><path d="M21.35 11.1h-9.18v2.73h6.51c-.33 3.81-3.5 5.44-6.5 5.44C8.36 19.27 5 16.25 5 12c0-4.1 3.2-7.27 7.2-7.27 3.09 0 4.9 1.97 4.9 1.97L19 4.72S16.56 2 12.1 2C6.42 2 2.03 6.8 2.03 12c0 5.05 4.13 10 10.22 10 5.35 0 9.25-3.67 9.25-9.09 0-1.15-.15-1.81-.15-1.81Z"/></svg>
         Sign in with Google
       </button>
 
-      <div class="flex items-center my-5 gap-3 text-xs text-slate-400">
-        <div class="flex-1 h-px bg-slate-200 dark:bg-slate-800"></div>
-        <span>OR EMAIL &amp; PASSWORD</span>
-        <div class="flex-1 h-px bg-slate-200 dark:bg-slate-800"></div>
+      <div class="relative flex items-center py-1">
+        <div class="flex-grow border-t border-slate-200 dark:border-slate-800"></div>
+        <span class="mx-3 text-[11px] uppercase tracking-wider text-slate-400">Or Admin Email</span>
+        <div class="flex-grow border-t border-slate-200 dark:border-slate-800"></div>
       </div>
 
-      <!-- Email / Password Login Form (Reliable fallback for sandbox/WebView) -->
-      <form id="email-login" class="space-y-4">
-        <div>
-          <label for="em" class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Admin Email</label>
-          <input id="em" type="email" required autocomplete="username" placeholder="admin@ceemedico.com"
-            class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
-        </div>
-        <div>
-          <label for="pw" class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Password</label>
-          <input id="pw" type="password" required autocomplete="current-password" placeholder="••••••••"
-            class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
-        </div>
-        <button id="email-submit" type="submit" class="w-full bg-slate-900 hover:bg-slate-800 dark:bg-slate-100 dark:hover:bg-white dark:text-slate-900 text-white font-semibold py-2.5 px-4 rounded-xl transition disabled:opacity-60">
-          Sign in with Email
-        </button>
+      <form id="email-login-form" class="space-y-3">
+        <input id="login-email" type="email" required placeholder="admin@ceemediconepal.com" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+        <input id="login-password" type="password" required placeholder="Password" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+        <button type="submit" class="w-full px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 font-medium text-sm transition cursor-pointer">Sign in with Email</button>
       </form>
 
-      <!-- Inline Error & Status Messages -->
-      <div id="login-err" role="alert" hidden class="mt-4 p-3 rounded-xl border border-red-300 dark:border-red-800 bg-red-50 dark:bg-red-950/60 text-red-700 dark:text-red-300 text-sm break-words"></div>
-      <p id="login-status" hidden class="mt-4 text-center text-xs text-slate-500 dark:text-slate-400"></p>
+      <p class="text-[11px] text-slate-400 text-center">
+        Access requires <code class="px-1 py-0.5 rounded bg-slate-100 dark:bg-slate-800">admins/{uid} === true</code> in RTDB or Firestore <code class="px-1 py-0.5 rounded bg-slate-100 dark:bg-slate-800">admins/{uid}</code>.
+      </p>
     </div>
-  </main>
+  </div>
 
-  <!-- ===================== MAIN APP VIEW ===================== -->
-  <div id="app" hidden class="min-h-screen flex flex-col">
-    <!-- Top Header -->
-    <header class="sticky top-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur border-b border-slate-200 dark:border-slate-800 px-4 py-3 flex items-center justify-between gap-3">
-      <div class="flex items-center gap-3 min-w-0">
-        <div class="w-9 h-9 rounded-xl bg-brand-600 text-white flex items-center justify-center font-bold text-sm shrink-0">CM</div>
+  <!-- ===================== MAIN DASHBOARD SHELL ===================== -->
+  <div id="app-shell" hidden class="min-h-screen flex flex-col">
+    <!-- Sticky Top Bar -->
+    <header class="sticky top-0 z-30 h-16 bg-white/90 dark:bg-slate-900/90 backdrop-blur border-b border-slate-200 dark:border-slate-800 px-3 sm:px-5 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <button id="btn-sidebar-toggle" type="button" aria-label="Toggle sidebar" class="p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
+        </button>
+        <div class="w-8 h-8 rounded-lg bg-brand-600 text-white flex items-center justify-center font-bold text-xs shrink-0">CM</div>
         <div class="min-w-0">
-          <h1 class="font-bold text-base leading-tight truncate">CEE Medico Nepal Admin</h1>
-          <p id="admin-badge" class="text-xs text-slate-500 dark:text-slate-400 truncate"></p>
+          <div class="font-bold text-sm truncate">CEE Medico Nepal Admin</div>
+          <div id="admin-badge" class="text-[11px] text-slate-500 dark:text-slate-400 truncate"></div>
         </div>
       </div>
-      <button id="signout" type="button" class="px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-800 transition shrink-0">
-        Sign out
-      </button>
+
+      <!-- 4 Firebase Status Dots -->
+      <div class="hidden lg:flex items-center gap-3 text-[11px] text-slate-500 dark:text-slate-400">
+        <span class="flex items-center gap-1.5" title="default: cee-medico-nepal-ug"><span id="dot-default" class="w-2.5 h-2.5 rounded-full bg-slate-300"></span>Main</span>
+        <span class="flex items-center gap-1.5" title="ceeContentFirebase: live-quiz-6e77b"><span id="dot-content" class="w-2.5 h-2.5 rounded-full bg-slate-300"></span>Portal</span>
+        <span class="flex items-center gap-1.5" title="weeklyQuizFirebase: nepalquiz-7d444"><span id="dot-weekly" class="w-2.5 h-2.5 rounded-full bg-slate-300"></span>Weekly</span>
+        <span class="flex items-center gap-1.5" title="mockSetsFirebase: chapter-wise-backup"><span id="dot-sets" class="w-2.5 h-2.5 rounded-full bg-slate-300"></span>Sets</span>
+      </div>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="btn-theme" type="button" title="Toggle Dark/Light Mode" class="p-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-sm cursor-pointer">🌓</button>
+        <button id="btn-signout" type="button" class="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-medium cursor-pointer">Sign out</button>
+      </div>
     </header>
 
-    <div class="flex-1 flex flex-col md:flex-row">
-      <!-- Navigation (Bottom bar on mobile, Sidebar on desktop) -->
-      <nav id="nav" class="fixed md:sticky bottom-0 md:top-[65px] left-0 right-0 md:w-56 md:h-[calc(100vh-65px)] z-20 bg-white dark:bg-slate-900 border-t md:border-t-0 md:border-r border-slate-200 dark:border-slate-800 flex md:flex-col overflow-x-auto md:overflow-y-auto p-1.5 md:p-3 gap-1 shrink-0"></nav>
+    <div class="flex flex-1 min-h-0">
+      <!-- Sidebar Overlay (Mobile) -->
+      <div id="sidebar-backdrop" hidden class="fixed inset-0 z-20 bg-black/40 md:hidden"></div>
 
-      <!-- Main Workspace -->
-      <main class="flex-1 w-full max-w-5xl mx-auto p-4 sm:p-6 pb-24 md:pb-12 space-y-6">
+      <!-- Collapsible Sidebar -->
+      <aside id="sidebar" class="fixed md:sticky top-16 left-0 z-20 h-[calc(100vh-4rem)] w-64 shrink-0 bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 overflow-y-auto scrollbar-thin transition-transform -translate-x-full md:translate-x-0">
+        <nav id="sidebar-nav" class="p-3 space-y-1"></nav>
+      </aside>
 
-        <!-- 1. MCQs Tab -->
-        <section data-p="MCQs" class="space-y-4">
-          <div class="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h2 class="text-xl font-bold">MCQ Bank</h2>
-              <p id="count" class="text-sm text-slate-500 dark:text-slate-400">Loading questions...</p>
-            </div>
-            <div class="flex gap-2">
-              <button id="reload" type="button" class="px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-800 transition">Refresh</button>
-              <button id="add" type="button" class="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold shadow-sm transition">+ Add MCQ</button>
-            </div>
-          </div>
-
-          <div class="flex flex-wrap gap-3">
-            <input id="q" type="search" placeholder="Search loaded MCQs (question, subject, chapter)..."
-              class="flex-1 min-w-[200px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
-            <select id="fe" class="w-full sm:w-44 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"></select>
-          </div>
-
-          <div id="list" class="grid gap-3"></div>
-          <div class="flex justify-center pt-2">
-            <button id="more" type="button" hidden class="px-5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-800 transition">Load more</button>
-          </div>
-        </section>
-
-        <!-- 2. Bulk Import Tab -->
-        <section data-p="Import" hidden class="space-y-4">
-          <div>
-            <h2 class="text-xl font-bold">Bulk JSON Import</h2>
-            <p class="text-sm text-slate-500 dark:text-slate-400">Upload one or more JSON files or paste JSON directly to validate and batch-import MCQs into Firestore.</p>
-          </div>
-          <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-6 space-y-4">
-            <div>
-              <label for="ie" class="block text-sm font-medium mb-1">Default exam (for items without one)</label>
-              <select id="ie" class="w-full sm:w-56 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3.5 py-2.5 text-sm"></select>
-            </div>
-            <div>
-              <label for="files" class="block text-sm font-medium mb-1">Upload JSON files</label>
-              <input id="files" type="file" accept=".json" multiple class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-brand-600 file:text-white file:text-xs file:font-semibold">
-            </div>
-            <div>
-              <label for="paste" class="block text-sm font-medium mb-1">Or paste JSON</label>
-              <textarea id="paste" rows="8" placeholder='[{"question":"...","options":["A","B","C","D"],"correct":0,"subject":"Biology","chapter":"Cell"}]'
-                class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3.5 py-2.5 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-brand-500"></textarea>
-            </div>
-            <div class="flex flex-wrap gap-2">
-              <button id="check" type="button" class="px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-800 transition">Validate JSON</button>
-              <button id="import" type="button" disabled class="px-5 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold shadow-sm transition disabled:opacity-50">Import Valid MCQs</button>
-            </div>
-          </div>
-          <div id="report" class="space-y-2"></div>
-        </section>
-
-        <!-- 3. Realtime DB Content Tab -->
-        <section data-p="Content" hidden class="space-y-4">
-          <div class="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h2 class="text-xl font-bold">App Content</h2>
-              <p class="text-sm text-slate-500 dark:text-slate-400">Manage courses, subjects, chapters, notes, lectures, quizzes, mock tests, and announcements.</p>
-            </div>
-            <button id="cadd" type="button" class="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold shadow-sm transition">+ Add item</button>
-          </div>
-          <select id="type" class="w-full sm:w-64 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3.5 py-2.5 text-sm"></select>
-          <div id="clist" class="grid gap-3"></div>
-        </section>
-
-        <!-- 4. Users Tab -->
-        <section data-p="Users" hidden class="space-y-4">
-          <div>
-            <h2 class="text-xl font-bold">User Management</h2>
-            <p class="text-sm text-slate-500 dark:text-slate-400">Database security rules permit looking up one user at a time by UID.</p>
-          </div>
-          <div class="flex flex-wrap gap-3">
-            <input id="uid" placeholder="Enter Firebase User UID..."
-              class="flex-1 min-w-[220px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3.5 py-2.5 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-brand-500">
-            <button id="find" type="button" class="px-5 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold shadow-sm transition">Open user</button>
-          </div>
-          <div id="user" class="space-y-3"></div>
-        </section>
-
-        <!-- 5. Settings Tab -->
-        <section data-p="Settings" hidden class="space-y-4">
-          <div>
-            <h2 class="text-xl font-bold">App Settings &amp; Config</h2>
-            <p class="text-sm text-slate-500 dark:text-slate-400">Manage Android version config, pricing currency, and feature flags.</p>
-          </div>
-          <select id="spath" class="w-full sm:w-64 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3.5 py-2.5 text-sm">
-            <option>app_config/android</option>
-            <option>pricing</option>
-            <option>feature_flags</option>
-          </select>
-          <div id="settings" class="space-y-3"></div>
-        </section>
-
-        <!-- 6. Leaderboards Tab -->
-        <section data-p="Ranks" hidden class="space-y-4">
-          <div>
-            <h2 class="text-xl font-bold">Quiz Leaderboards</h2>
-            <p class="text-sm text-slate-500 dark:text-slate-400">Read-only view of daily and weekly quiz rankings.</p>
-          </div>
-          <div class="flex flex-wrap gap-3">
-            <select id="period" class="w-full sm:w-40 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3.5 py-2.5 text-sm">
-              <option>daily</option>
-              <option>weekly</option>
-            </select>
-            <input id="quiz" placeholder="Quiz ID"
-              class="flex-1 min-w-[200px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
-            <button id="rank" type="button" class="px-5 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold shadow-sm transition">Show</button>
-          </div>
-          <div id="ranks" class="grid gap-2"></div>
-        </section>
-
+      <!-- Workspace Content -->
+      <main id="workspace" class="flex-1 min-w-0 p-4 sm:p-6 pb-20 max-w-7xl mx-auto w-full space-y-6">
+        <!-- Panels rendered dynamically per tab -->
       </main>
     </div>
   </div>
 
-  <!-- ===================== REUSABLE MODAL DIALOG ===================== -->
-  <dialog id="dlg" class="w-[min(680px,95vw)] max-h-[90dvh] rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-2xl p-0 overflow-hidden">
-    <form id="form" class="p-5 sm:p-6 overflow-y-auto max-h-[88dvh] space-y-3"></form>
+  <!-- Reusable Modal -->
+  <dialog id="modal" class="w-[min(760px,96vw)] max-h-[92dvh] rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 p-0 shadow-2xl backdrop:bg-black/50">
+    <form id="modal-form" class="flex flex-col max-h-[92dvh]">
+      <div class="flex items-center justify-between px-5 py-4 border-b border-slate-200 dark:border-slate-800">
+        <h3 id="modal-title" class="font-bold text-base">Edit</h3>
+        <button id="modal-close-x" type="button" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer">✕</button>
+      </div>
+      <div id="modal-body" class="p-5 overflow-y-auto scrollbar-thin space-y-4 text-sm"></div>
+      <div class="flex flex-wrap items-center justify-end gap-2 px-5 py-3.5 border-t border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 rounded-b-2xl">
+        <button id="modal-delete" type="button" hidden class="mr-auto px-4 py-2 rounded-xl border border-red-300 dark:border-red-800 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 text-xs font-semibold cursor-pointer">Delete</button>
+        <button id="modal-cancel" type="button" class="px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-medium cursor-pointer">Cancel</button>
+        <button id="modal-save" type="submit" class="px-5 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold shadow-sm cursor-pointer">Save</button>
+      </div>
+    </form>
   </dialog>
 
-  <!-- Toast Notification -->
-  <div id="toast" role="status" hidden class="fixed bottom-20 md:bottom-6 left-1/2 -translate-x-1/2 z-50 max-w-[90vw] px-4 py-2.5 rounded-xl bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 text-sm font-medium shadow-lg"></div>
+  <!-- Toast Container -->
+  <div id="toast-wrap" class="fixed bottom-4 right-4 left-4 sm:left-auto z-50 flex flex-col gap-2 max-w-sm pointer-events-none"></div>
 
-  <!-- ===================== FIREBASE APPLICATION LOGIC ===================== -->
   <script type="module">
-    const V = "https://www.gstatic.com/firebasejs/11.10.0/firebase-";
-    const { initializeApp } = await import(V + "app.js");
-    const A = await import(V + "auth.js");
-    const R = await import(V + "database.js");
-    const F = await import(V + "firestore.js");
-
-    const firebaseConfig = {
+    /* =====================================================================
+       1. FIREBASE CONFIGURATIONS (4 NAMED INSTANCES)
+       Paste your Web App keys from Firebase Console into MAIN_CONFIG below.
+       ===================================================================== */
+    const MAIN_CONFIG = {
       apiKey: "AIzaSyB9bO5dWQKlCuycOWmKT2aWMHMGcIpkwkw",
       authDomain: "cee-medico-nepal-ug.firebaseapp.com",
       databaseURL: "https://cee-medico-nepal-ug-default-rtdb.asia-southeast1.firebasedatabase.app",
@@ -254,612 +153,1189 @@
       appId: "1:795779145458:web:fba6e47aa4e64200647a6b"
     };
 
-    const app = initializeApp(firebaseConfig);
-    const auth = A.getAuth(app);
-    const rt = R.getDatabase(app);
-    const db = F.getFirestore(app);
-    const MC = "mcq_questions";
-
-    // Helper utilities
-    const $ = id => document.getElementById(id);
-    const esc = v => String(v ?? "").replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";");
-    const EXAMS = ["CEE", "NEET", "IOE"];
-    const opts = (a, s) => a.map(x => `<option${x === s ? " selected" : ""}>${esc(x)}</option>`).join("");
-    const field = (n, v = "", type = "text", label = n) => `
-      <div>
-        <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1 uppercase tracking-wide">${esc(label)}</label>
-        <input name="${esc(n)}" type="${type}" value="${esc(v)}"
-          class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
-      </div>`;
-
-    let toastTimer;
-    function toast(msg) {
-      const e = $("toast");
-      ($("dlg").open ? $("dlg") : document.body).append(e);
-      e.textContent = msg;
-      e.hidden = false;
-      clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => { e.hidden = true; }, 4500);
-    }
-
-    function setLoginError(msg) {
-      const el = $("login-err");
-      if (!msg) { el.hidden = true; el.textContent = ""; return; }
-      el.textContent = msg;
-      el.hidden = false;
-    }
-
-    function setLoginStatus(msg) {
-      const el = $("login-status");
-      if (!msg) { el.hidden = true; el.textContent = ""; return; }
-      el.textContent = msg;
-      el.hidden = false;
-    }
-
-    function formatAuthError(err) {
-      const code = err?.code || "";
-      if (code === "auth/operation-not-supported-in-this-environment") {
-        return "Google Sign-In cannot run from this environment (file://, blob:, or sandboxed preview). Use Email/Password login below or host on localhost / Firebase Hosting.";
-      }
-      if (code === "auth/unauthorized-domain") {
-        if (!location.hostname || location.protocol === "blob:") {
-          return "Google Sign-In cannot run inside a sandboxed preview (blob: URL). Use Email/Password login below, or deploy to Firebase Hosting.";
-        }
-        return `Domain "${location.hostname}" is not authorized in Firebase Auth. Add it in Firebase Console → Authentication → Settings → Authorized domains.`;
-      }
-      if (code === "auth/popup-blocked" || code === "auth/popup-closed-by-user") {
-        return "Sign-in popup was blocked or closed. Allow popups for this site or use Email/Password login below.";
-      }
-      if (code === "auth/invalid-credential" || code === "auth/wrong-password" || code === "auth/user-not-found") {
-        return "Invalid email or password.";
-      }
-      if (code === "auth/network-request-failed") {
-        return "Network error during sign-in. Check your internet connection and try again.";
-      }
-      return err?.message || "Sign-in failed. Please try again.";
-    }
-
-    const run = f => async e => {
-      if (e?.type === "submit") e.preventDefault();
-      try { await f(e); } catch (x) { console.error(x); toast(x.message || String(x)); }
+    const CONTENT_PORTAL_CONFIG = {
+      databaseURL: "https://live-quiz-6e77b-default-rtdb.asia-southeast1.firebasedatabase.app",
+      projectId: "live-quiz-6e77b"
     };
-    const on = (id, f, ev = "click") => $(id).addEventListener(ev, run(f));
-    const read = async p => (await R.get(R.ref(rt, p))).val();
 
-    // Reusable modal dialog (no native alert/confirm)
-    function modal(title, html, save, del) {
-      $("form").innerHTML = `
-        <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
-          <h3 class="text-lg font-bold">${esc(title)}</h3>
-          <button type="button" id="close-x" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800" aria-label="Close">✕</button>
-        </div>
-        <div class="space-y-3 py-1">${html}</div>
-        <div class="flex flex-wrap items-center justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
-          ${del ? '<button type="button" id="del" class="mr-auto px-4 py-2 rounded-xl border border-red-300 dark:border-red-800 text-red-600 dark:text-red-400 text-sm font-medium hover:bg-red-50 dark:hover:bg-red-950/50 transition">Delete</button>' : ""}
-          <button type="button" id="close" class="px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-800 transition">Cancel</button>
-          <button type="submit" class="px-5 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold shadow-sm transition disabled:opacity-60">Save</button>
-        </div>`;
-      const close = () => $("dlg").close();
-      $("close").onclick = close;
-      $("close-x").onclick = close;
-      if (del) {
-        $("del").onclick = run(async () => {
-          const btn = $("del");
-          btn.disabled = true;
-          try { await del(); close(); toast("Deleted"); } finally { btn.disabled = false; }
-        });
-      }
-      $("form").onsubmit = run(async () => {
-        const b = $("form").querySelector("button[type=submit]");
-        b.disabled = true;
-        try { await save(new FormData($("form"))); } finally { b.disabled = false; }
-      });
-      $("dlg").showModal();
+    const WEEKLY_QUIZ_CONFIG = {
+      databaseURL: "https://nepalquiz-7d444-default-rtdb.asia-southeast1.firebasedatabase.app",
+      projectId: "nepalquiz-7d444"
+    };
+
+    const MOCK_SETS_CONFIG = {
+      databaseURL: "https://chapter-wise-backup-default-rtdb.asia-southeast1.firebasedatabase.app",
+      projectId: "chapter-wise-backup"
+    };
+
+    /* =====================================================================
+       FIREBASE v10+ ES MODULE IMPORTS (4 Named Apps)
+       ===================================================================== */
+    const V = "https://www.gstatic.com/firebasejs/10.14.1/firebase-";
+    const { initializeApp } = await import(V + "app.js");
+    const A = await import(V + "auth.js");
+    const R = await import(V + "database.js");
+    const F = await import(V + "firestore.js");
+
+    const mainApp = initializeApp(MAIN_CONFIG);
+    const contentApp = initializeApp(CONTENT_PORTAL_CONFIG, "ceeContentFirebase");
+    const weeklyApp = initializeApp(WEEKLY_QUIZ_CONFIG, "weeklyQuizFirebase");
+    const setsApp = initializeApp(MOCK_SETS_CONFIG, "mockSetsFirebase");
+
+    const auth = A.getAuth(mainApp);
+    const db = F.getFirestore(mainApp);
+    const rtMain = R.getDatabase(mainApp);
+    const rtContent = R.getDatabase(contentApp);
+    const rtWeekly = R.getDatabase(weeklyApp);
+    const rtSets = R.getDatabase(setsApp);
+
+    /* =====================================================================
+       CORE UTILITIES & SECURITY HELPERS
+       ===================================================================== */
+    const $ = id => document.getElementById(id);
+    const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    const safeUrl = u => {
+      if (!u) return "";
+      try {
+        const p = new URL(String(u).trim());
+        return (p.protocol === "http:" || p.protocol === "https:") ? p.href : "";
+      } catch { return ""; }
+    };
+    const fmtNPT = ms => {
+      if (!ms) return "—";
+      try {
+        return new Date(Number(ms)).toLocaleString("en-GB", { timeZone: "Asia/Kathmandu", dateStyle: "medium", timeStyle: "short" }) + " NPT";
+      } catch { return String(ms); }
+    };
+    const toLocalInput = ms => {
+      if (!ms) return "";
+      const d = new Date(Number(ms));
+      if (isNaN(d)) return "";
+      return new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 16);
+    };
+    const fromLocalInput = s => s ? new Date(s).getTime() : 0;
+    const extractYouTubeId = input => {
+      const s = String(input || "").trim();
+      if (/^[A-Za-z0-9_-]{11}$/.test(s)) return s;
+      const m = s.match(/(?:v=|youtu\.be\/|embed\/|shorts\/)([A-Za-z0-9_-]{11})/);
+      return m ? m[1] : s;
+    };
+    const downloadFile = (name, content, type = "application/json") => {
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([content], { type }));
+      a.download = name;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+    };
+    const rtGet = async (rt, path) => (await R.get(R.ref(rt, path))).val();
+    const rtSet = (rt, path, val) => R.set(R.ref(rt, path), val);
+    const rtUpdate = (rt, path, val) => R.update(R.ref(rt, path), val);
+    const rtRemove = (rt, path) => R.remove(R.ref(rt, path));
+    const rtPush = (rt, path, val) => R.set(R.push(R.ref(rt, path)), val);
+
+    function toast(msg, type = "info") {
+      const el = document.createElement("div");
+      const colors = type === "error"
+        ? "bg-red-600 text-white"
+        : type === "success"
+          ? "bg-brand-600 text-white"
+          : "bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900";
+      el.className = `pointer-events-auto rounded-xl px-4 py-3 text-xs font-medium shadow-lg transition ${colors}`;
+      el.textContent = msg;
+      $("toast-wrap").append(el);
+      setTimeout(() => { el.remove(); }, 4500);
     }
 
-    $("dlg").addEventListener("keydown", e => {
-      if ((e.ctrlKey || e.metaKey) && e.key === "Enter") $("form").requestSubmit();
-    });
+    const wrap = fn => async (...args) => {
+      try { await fn(...args); }
+      catch (err) {
+        console.error(err);
+        const code = err?.code ? `[${err.code}] ` : "";
+        toast(code + (err?.message || "Unexpected error"), "error");
+      }
+    };
 
-    /* ===================== AUTHENTICATION ===================== */
-    const provider = new A.GoogleAuthProvider();
-    provider.setCustomParameters({ prompt: "select_account" });
-
-    await A.setPersistence(auth, A.browserLocalPersistence).catch(e => console.warn("Persistence warning:", e));
-
-    try {
-      setLoginStatus("Checking sign-in status...");
-      const cred = await A.getRedirectResult(auth);
-      setLoginStatus(cred?.user ? "Signed in! Verifying admin access..." : "");
-    } catch (err) {
-      setLoginStatus("");
-      const msg = formatAuthError(err);
-      setLoginError(msg);
-      toast(msg);
+    /* Modal helper */
+    function openModal({ title, html, onSave, onDelete, saveLabel = "Save" }) {
+      $("modal-title").textContent = title;
+      $("modal-body").innerHTML = html;
+      $("modal-save").textContent = saveLabel;
+      const delBtn = $("modal-delete");
+      delBtn.hidden = !onDelete;
+      delBtn.onclick = onDelete ? wrap(async () => {
+        if (!window.confirmDeleteBypass) {
+          if (delBtn.dataset.armed !== "1") {
+            delBtn.dataset.armed = "1";
+            delBtn.textContent = "Click again to confirm";
+            setTimeout(() => { delBtn.dataset.armed = ""; delBtn.textContent = "Delete"; }, 3500);
+            return;
+          }
+        }
+        delBtn.dataset.armed = "";
+        delBtn.textContent = "Delete";
+        await onDelete();
+        $("modal").close();
+      }) : null;
+      $("modal-cancel").onclick = () => $("modal").close();
+      $("modal-close-x").onclick = () => $("modal").close();
+      $("modal-form").onsubmit = async e => {
+        e.preventDefault();
+        const btn = $("modal-save");
+        btn.disabled = true;
+        try {
+          await onSave(new FormData($("modal-form")), $("modal-body"));
+        } catch (err) {
+          console.error(err);
+          toast((err?.code ? `[${err.code}] ` : "") + err.message, "error");
+        } finally {
+          btn.disabled = false;
+        }
+      };
+      $("modal").showModal();
     }
 
-    on("signin", async () => {
-      setLoginError("");
-      const btn = $("signin");
-      btn.disabled = true;
-      let popupTimer;
-      try {
-        if (["file:", "blob:", "data:"].includes(location.protocol) || !location.hostname) {
-          throw Object.assign(new Error("Google sign-in is not supported in this preview environment."), {
-            code: "auth/operation-not-supported-in-this-environment"
-          });
-        }
-        setLoginStatus("Opening Google sign-in popup...");
-        popupTimer = setTimeout(() => {
-          setLoginStatus("Still waiting for popup. Allow popups for this site or use Email / Password below.");
-        }, 6000);
-        await A.signInWithPopup(auth, provider);
-        setLoginStatus("Signed in! Verifying admin access...");
-      } catch (err) {
-        if (err?.code === "auth/popup-blocked" || err?.code === "auth/cancelled-popup-request") {
-          setLoginStatus("Popup blocked; redirecting to Google sign-in...");
-          await A.signInWithRedirect(auth, provider);
-          return;
-        }
-        setLoginStatus("");
-        const msg = formatAuthError(err);
-        setLoginError(msg);
-        throw Error(msg);
-      } finally {
-        clearTimeout(popupTimer);
-        btn.disabled = false;
-      }
-    });
+    /* Theme Toggle */
+    const setTheme = dark => {
+      document.documentElement.classList.toggle("dark", dark);
+      localStorage.setItem("cm-theme", dark ? "dark" : "light");
+    };
+    setTheme(localStorage.getItem("cm-theme") === "dark" || (!localStorage.getItem("cm-theme") && matchMedia("(prefers-color-scheme:dark)").matches));
+    $("btn-theme").onclick = () => setTheme(!document.documentElement.classList.contains("dark"));
 
-    on("email-login", async () => {
-      setLoginError("");
-      setLoginStatus("Signing in...");
-      const btn = $("email-submit");
-      btn.disabled = true;
-      try {
-        await A.signInWithEmailAndPassword(auth, $("em").value.trim(), $("pw").value);
-      } catch (err) {
-        setLoginStatus("");
-        const msg = formatAuthError(err);
-        setLoginError(msg);
-        throw Error(msg);
-      } finally {
-        btn.disabled = false;
-      }
-    }, "submit");
+    /* Sidebar Toggle */
+    const toggleSidebar = show => {
+      const sb = $("sidebar"), bd = $("sidebar-backdrop");
+      const open = typeof show === "boolean" ? show : sb.classList.contains("-translate-x-full");
+      sb.classList.toggle("-translate-x-full", !open);
+      bd.hidden = !open;
+    };
+    $("btn-sidebar-toggle").onclick = () => toggleSidebar();
+    $("sidebar-backdrop").onclick = () => toggleSidebar(false);
 
-    on("signout", async () => {
-      setLoginError("");
-      setLoginStatus("");
-      await A.signOut(auth);
-    });
+    /* Connection Status Dots */
+    function setDot(id, ok) {
+      const el = $(id);
+      if (!el) return;
+      el.className = `w-2.5 h-2.5 rounded-full ${ok ? "bg-emerald-500" : "bg-red-500"}`;
+    }
+    async function checkAllConnections() {
+      const tests = [
+        ["dot-default", () => rtGet(rtMain, "app_config/android")],
+        ["dot-content", () => rtGet(rtContent, "notes")],
+        ["dot-weekly", () => rtGet(rtWeekly, "exams")],
+        ["dot-sets", () => rtGet(rtSets, "mcq_sets")]
+      ];
+      await Promise.all(tests.map(async ([id, fn]) => {
+        try { await fn(); setDot(id, true); } catch { setDot(id, false); }
+      }));
+    }
 
-    A.onAuthStateChanged(auth, run(async u => {
-      if (!u) {
-        $("app").hidden = true;
-        $("login").hidden = false;
-        setLoginStatus("");
+    /* =====================================================================
+       AUTH & ADMIN PRIVILEGE VERIFICATION
+       ===================================================================== */
+    let currentUser = null;
+    const setLoginMsg = (err = "", status = "") => {
+      $("login-error").hidden = !err;
+      $("login-error").innerHTML = err;
+      $("login-status").hidden = !status;
+      $("login-status").textContent = status;
+    };
+
+    try { await A.setPersistence(auth, A.browserLocalPersistence); } catch {}
+    A.getRedirectResult(auth).catch(e => setLoginMsg(esc(e.message)));
+
+    $("btn-google-signin").onclick = async () => {
+      if (["blob:", "file:", "data:"].includes(location.protocol)) {
+        setLoginMsg("Google Sign-In is blocked in sandboxed preview URLs. Use the <b>Admin Email</b> form below, or host this file on localhost / Firebase Hosting.");
         return;
       }
-      setLoginStatus(`Verifying admin access for ${u.email || u.uid}...`);
+      setLoginMsg("", "Opening Google Sign-In...");
       try {
-        const isAdmin = await read("admins/" + u.uid);
-        if (isAdmin !== true) {
-          await A.signOut(auth);
-          setLoginStatus("");
-          const msg = `Account ${u.email || u.uid} is not registered as an admin (admins/${u.uid} !== true).`;
-          setLoginError(msg);
-          throw Error(msg);
+        await A.signInWithPopup(auth, new A.GoogleAuthProvider());
+      } catch (e) {
+        if (e.code === "auth/popup-blocked") {
+          setLoginMsg("", "Popup blocked — redirecting...");
+          await A.signInWithRedirect(auth, new A.GoogleAuthProvider());
+        } else {
+          setLoginMsg(esc(e.message));
         }
-        $("admin-badge").textContent = u.email || u.uid;
-        setLoginError("");
-        setLoginStatus("");
-        $("app").hidden = false;
-        $("login").hidden = true;
-        await load(true);
+      }
+    };
+
+    $("email-login-form").onsubmit = async e => {
+      e.preventDefault();
+      setLoginMsg("", "Signing in...");
+      try {
+        await A.signInWithEmailAndPassword(auth, $("login-email").value.trim(), $("login-password").value);
       } catch (err) {
-        setLoginStatus("");
-        const msg = err?.message?.includes("Permission denied")
-          ? `Permission denied reading admins/${u.uid}. Check Realtime Database rules.`
-          : err.message;
-        setLoginError(msg);
-        throw Error(msg);
+        setLoginMsg(esc(err.message));
       }
-    }));
-
-    /* ===================== NAVIGATION ===================== */
-    const pages = [...document.querySelectorAll("[data-p]")];
-    const navIcons = { MCQs: "📝", Import: "📥", Content: "📚", Users: "👤", Settings: "⚙️", Ranks: "🏆" };
-    $("nav").innerHTML = pages.map((s, i) => `
-      <button type="button" class="flex-1 md:flex-none flex items-center justify-center md:justify-start gap-2.5 px-3 py-2.5 rounded-xl text-sm font-medium whitespace-nowrap transition ${i ? "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800" : "nav-active"}">
-        <span aria-hidden="true">${navIcons[s.dataset.p] || "•"}</span>
-        <span>${s.dataset.p}</span>
-      </button>`).join("");
-
-    [...$("nav").children].forEach((b, i) => {
-      b.onclick = run(async () => {
-        pages.forEach((s, j) => { s.hidden = i !== j; });
-        [...$("nav").children].forEach(x => {
-          const active = x === b;
-          x.classList.toggle("nav-active", active);
-          x.classList.toggle("text-slate-600", !active);
-          x.classList.toggle("dark:text-slate-400", !active);
-          x.classList.toggle("hover:bg-slate-100", !active);
-          x.classList.toggle("dark:hover:bg-slate-800", !active);
-        });
-        if (i === 2) await content();
-        if (i === 4) await settings();
-      });
-    });
-
-    /* ===================== MCQs ===================== */
-    let rows = [], last = null, keep = { exam: "CEE", subject: "", chapter: "" };
-    $("fe").innerHTML = '<option value="">All exams</option>' + opts(EXAMS);
-    $("ie").innerHTML = opts(EXAMS);
-
-    async function load(reset) {
-      if (reset) { rows = []; last = null; }
-      const s = await F.getDocs(F.query(F.collection(db, MC), ...(last ? [F.startAfter(last)] : []), F.limit(200)));
-      rows.push(...s.docs.map(d => ({ id: d.id, ...d.data() })));
-      last = s.docs.at(-1) || last;
-      $("more").hidden = s.size < 200;
-      draw();
-      const n = await F.getCountFromServer(F.collection(db, MC));
-      $("count").textContent = `${rows.length} of ${n.data().count} loaded`;
-    }
-
-    function draw() {
-      const q = $("q").value.toLowerCase(), e = $("fe").value;
-      const m = rows.filter(r => (!e || r.exam === e) && `${r.question} ${r.subject} ${r.chapter}`.toLowerCase().includes(q));
-      $("list").innerHTML = m.slice(0, 200).map(r => `
-        <div tabindex="0" data-id="${esc(r.id)}" class="cursor-pointer bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-brand-500 rounded-2xl p-4 transition">
-          <div class="font-medium text-sm sm:text-base leading-snug">${esc(r.question)}</div>
-          <div class="flex flex-wrap items-center gap-2 mt-2 text-xs text-slate-500 dark:text-slate-400">
-            <span class="px-2 py-0.5 rounded-md bg-brand-50 dark:bg-brand-700/30 text-brand-700 dark:text-brand-100 font-medium">${esc(r.exam || "No exam")}</span>
-            <span>${esc(r.subject || "—")}</span>
-            <span>•</span>
-            <span>${esc(r.chapter || "—")}</span>
-            ${r.active === false ? '<span class="px-2 py-0.5 rounded-md bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 font-medium">Hidden</span>' : ""}
-          </div>
-        </div>`).join("") || '<p class="text-sm text-slate-500 dark:text-slate-400 py-8 text-center">No MCQs match your filter.</p>';
-    }
-
-    function check(x) {
-      if (!EXAMS.includes(x.exam)) throw Error("Exam must be CEE, NEET or IOE.");
-      if (!x.question || !x.subject || !x.chapter) throw Error("Question, subject and chapter are required.");
-      if (x.options.length < 2 || !(x.correct >= 0 && x.correct < x.options.length)) throw Error("Needs two or more options and a valid correct answer.");
-    }
-
-    function mcq(r) {
-      const o = r?.options || ["", "", "", ""];
-      const d = r || keep;
-      const optionRows = [...Array(Math.max(4, o.length))].map((_, i) => `
-        <div class="flex items-center gap-2.5">
-          <input type="radio" name="correct" value="${i}" aria-label="Correct option ${i + 1}" ${r && Number(r.correct) === i ? "checked" : ""}
-            class="w-4 h-4 accent-brand-600 shrink-0">
-          <input name="o${i}" placeholder="Option ${"ABCDEFGH"[i] || i + 1}" value="${esc(o[i])}"
-            class="flex-1 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
-        </div>`).join("");
-
-      modal(r ? "Edit MCQ" : "Add MCQ", `
-        <div class="grid sm:grid-cols-3 gap-3">
-          <div>
-            <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1 uppercase">Exam</label>
-            <select name="exam" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm">${opts(EXAMS, d.exam)}</select>
-          </div>
-          ${field("subject", d.subject, "text", "Subject")}
-          ${field("chapter", d.chapter, "text", "Chapter")}
-        </div>
-        <div>
-          <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1 uppercase">Question</label>
-          <textarea name="question" rows="3" required class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">${esc(r?.question)}</textarea>
-        </div>
-        <div class="space-y-2">
-          <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 uppercase">Options (select correct answer)</label>
-          ${optionRows}
-        </div>
-        <div>
-          <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1 uppercase">Explanation</label>
-          <textarea name="explanation" rows="2" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm">${esc(r?.explanation)}</textarea>
-        </div>
-        <div class="grid sm:grid-cols-2 gap-3">
-          <div>
-            <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1 uppercase">Difficulty</label>
-            <select name="difficulty" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm">${opts(["Easy", "Medium", "Hard"], r?.difficulty || "Medium")}</select>
-          </div>
-          <div>
-            <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1 uppercase">Visibility</label>
-            <select name="active" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm">
-              <option value="1">Active</option>
-              <option value="0" ${r?.active === false ? "selected" : ""}>Hidden</option>
-            </select>
-          </div>
-        </div>`,
-      async f => {
-        const all = [...f.keys()].filter(k => /^o\d+$/.test(k)).map(k => f.get(k).trim());
-        const options = all.filter(Boolean);
-        const c = f.get("correct");
-        if (c === null || !all[c]) throw Error("Select a filled option as the correct answer.");
-        const x = {};
-        for (const k of ["exam", "subject", "chapter", "question", "explanation", "difficulty"]) x[k] = f.get(k).trim();
-        const correct = all.slice(0, +c).filter(Boolean).length;
-        Object.assign(x, { options, correct, answer: options[correct], active: f.get("active") === "1", updatedAt: F.serverTimestamp() });
-        check(x);
-        if (r) await F.updateDoc(F.doc(db, MC, r.id), x);
-        else await F.addDoc(F.collection(db, MC), { ...x, createdAt: F.serverTimestamp() });
-        keep = x;
-        $("dlg").close();
-        await load(true);
-        toast("Saved");
-        if (!r) mcq();
-      }, r && (async () => { await F.deleteDoc(F.doc(db, MC, r.id)); await load(true); }));
-    }
-
-    on("add", () => mcq());
-    on("reload", () => load(true));
-    on("more", () => load());
-    on("q", draw, "input");
-    on("fe", draw, "change");
-
-    const pick = e => {
-      const c = e.target.closest("[data-id]");
-      if (c && (e.type === "click" || e.key === "Enter")) { e.preventDefault(); return c.dataset.id; }
     };
-    for (const ev of ["click", "keydown"]) {
-      on("list", e => { const id = pick(e); if (id) mcq(rows.find(r => r.id === id)); }, ev);
-      on("clist", e => { const id = pick(e); if (id) item(id); }, ev);
-    }
 
-    /* ===================== BULK IMPORT ===================== */
-    let ready = [];
-    function walk(n, ctx, out) {
-      if (!n || typeof n !== "object") return out;
-      if (Array.isArray(n)) { n.forEach(v => walk(v, ctx, out)); return out; }
-      const c = { ...ctx };
-      for (const k of ["exam", "subject", "chapter"]) if (n[k]) c[k] = String(n[k]);
-      if (n.question && n.options) {
-        const options = Object.values(n.options).map(v => String(v).trim());
-        const raw = n.correct ?? n.answer;
-        const s = String(raw ?? "").trim();
-        let i = typeof raw === "number" ? raw : options.indexOf(s);
-        if (i < 0 && /^[A-H]$/i.test(s)) i = s.toUpperCase().charCodeAt(0) - 65;
-        if (i < 0 && /^\d+$/.test(s)) i = +s;
-        out.push({ ...c, question: String(n.question).trim(), options, correct: i, answer: options[i], explanation: n.explanation || "", difficulty: n.difficulty || "Medium", active: n.active !== false });
-      } else {
-        for (const [k, v] of Object.entries(n)) {
-          const next = { ...c };
-          if (/^(physics|chemistry|botany|zoology|biology|english|iq|mathematics)$/i.test(k)) next.subject = k;
-          else if (Array.isArray(v) && !/^(questions|mcqs|data)$/i.test(k)) next.chapter = k;
-          walk(v, next, out);
-        }
+    $("btn-signout").onclick = () => A.signOut(auth);
+
+    A.onAuthStateChanged(auth, async u => {
+      if (!u) {
+        currentUser = null;
+        $("app-shell").hidden = true;
+        $("login-screen").hidden = false;
+        return;
       }
-      return out;
-    }
-
-    const stale = () => { ready = []; $("import").disabled = true; };
-    for (const id of ["files", "paste", "ie"]) $(id).addEventListener("input", stale);
-
-    on("check", async () => {
-      stale();
-      const texts = await Promise.all([...$("files").files].map(f => f.text()));
-      if ($("paste").value.trim()) texts.push($("paste").value);
-      const all = texts.flatMap(t => walk(JSON.parse(t), { exam: $("ie").value }, []));
-      const bad = [];
-      all.forEach((x, i) => {
-        try { check(x); ready.push(x); } catch (e) { bad.push(`Item ${i + 1}: ${e.message}`); }
-      });
-      $("report").innerHTML = `
-        <div class="p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-sm font-semibold">
-          ${ready.length} ready, ${bad.length} skipped
-        </div>
-        ${bad.slice(0, 10).map(b => `<div class="p-3 rounded-xl border border-red-200 dark:border-red-900 bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300 text-xs">${esc(b)}</div>`).join("")}`;
-      $("import").disabled = !ready.length;
-    });
-
-    on("import", async () => {
-      $("import").disabled = true;
-      let done = 0;
-      const total = ready.length;
+      setLoginMsg("", "Verifying admin permissions...");
+      let isAdmin = false;
       try {
-        while (ready.length) {
-          const b = F.writeBatch(db);
-          const part = ready.slice(0, 400);
-          part.forEach(x => b.set(F.doc(F.collection(db, MC)), { ...x, createdAt: F.serverTimestamp(), updatedAt: F.serverTimestamp() }));
-          await b.commit();
-          ready.splice(0, part.length);
-          done += part.length;
-          toast(`Imported ${done} of ${total}`);
-        }
-      } finally {
-        $("import").disabled = !ready.length;
+        const token = await u.getIdTokenResult();
+        if (token.claims?.admin === true) isAdmin = true;
+      } catch {}
+      if (!isAdmin) {
+        try {
+          if ((await rtGet(rtMain, `admins/${u.uid}`)) === true) isAdmin = true;
+        } catch (e) { console.warn("RTDB admin check:", e); }
       }
-      await F.addDoc(F.collection(db, "mcq_import_batches"), { total: done, createdAt: F.serverTimestamp() });
-      await load(true);
+      if (!isAdmin) {
+        try {
+          const snap = await F.getDoc(F.doc(db, "admins", u.uid));
+          if (snap.exists()) isAdmin = true;
+        } catch (e) { console.warn("Firestore admin check:", e); }
+      }
+      if (!isAdmin) {
+        setLoginMsg(`<b>Not Authorized</b><br>Your account (<code>${esc(u.uid)}</code>) is not listed as an admin.<br>Add <code>admins/${esc(u.uid)}: true</code> in Realtime Database or create doc <code>admins/${esc(u.uid)}</code> in Firestore.`);
+        await A.signOut(auth);
+        return;
+      }
+      currentUser = u;
+      $("admin-badge").textContent = `${u.email || "Admin"} · ${u.uid}`;
+      $("login-screen").hidden = true;
+      $("app-shell").hidden = false;
+      setLoginMsg("");
+      buildNav();
+      checkAllConnections();
+      navigate("overview");
     });
 
-    /* ===================== REALTIME DB CONTENT ===================== */
-    const T = {
-      courses: "title code order",
-      subjects: "title exam courseId order",
-      chapters: "title exam subject order",
-      notes: "title exam subject chapter url",
-      lectures: "title exam subject chapter url",
-      daily_quizzes: "title exam startAt endAt",
-      weekly_quizzes: "title exam startAt endAt",
-      mock_tests: "title exam startAt",
-      announcements: "title message"
-    };
-    let items = {};
-    $("type").innerHTML = opts(Object.keys(T));
+    /* =====================================================================
+       NAVIGATION DEFINITION
+       ===================================================================== */
+    const NAV = [
+      { id: "overview", label: "Overview", icon: "📊", group: "Main" },
+      { id: "appcontrol", label: "App Control", icon: "📱", group: "Main App (default)" },
+      { id: "courses", label: "Courses & Chapters", icon: "🎓", group: "Main App (default)" },
+      { id: "mcqs", label: "MCQ Bank (Firestore)", icon: "📝", group: "Main App (default)" },
+      { id: "quizzes", label: "Quizzes & Ranks", icon: "🏆", group: "Main App (default)" },
+      { id: "users", label: "Users & Reports", icon: "👤", group: "Main App (default)" },
+      { id: "primary-media", label: "Notes & Lectures", icon: "📚", group: "Main App (default)" },
+      { id: "portal", label: "Portal Notes/Videos", icon: "🎬", group: "External Projects" },
+      { id: "weekly", label: "Weekly CEE Portal", icon: "🗓️", group: "External Projects" },
+      { id: "sets", label: "Model Test Sets", icon: "🗂️", group: "External Projects" },
+      { id: "settings", label: "Settings & Backup", icon: "⚙️", group: "System" },
+    ];
 
-    async function content() {
-      items = (await read("content/" + $("type").value)) || {};
-      $("clist").innerHTML = Object.entries(items)
-        .sort((a, b) => (a[1].order ?? 0) - (b[1].order ?? 0))
-        .map(([k, v]) => `
-          <div tabindex="0" data-id="${esc(k)}" class="cursor-pointer bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-brand-500 rounded-2xl p-4 flex items-center justify-between gap-3 transition">
-            <div>
-              <div class="font-medium">${esc(v.title || v.name || k)}</div>
-              <div class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">${esc(v.exam || "")} ${v.subject ? "• " + esc(v.subject) : ""}</div>
+    let activeTab = "overview";
+    function buildNav() {
+      const groups = [...new Set(NAV.map(n => n.group))];
+      $("sidebar-nav").innerHTML = groups.map(g => `
+        <div class="pt-3 first:pt-0">
+          <div class="px-3 pb-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400">${esc(g)}</div>
+          ${NAV.filter(n => n.group === g).map(n => `
+            <button type="button" data-nav="${n.id}" class="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium transition cursor-pointer ${n.id === activeTab ? "bg-brand-600 text-white shadow-sm" : "text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"}">
+              <span>${n.icon}</span><span class="truncate">${esc(n.label)}</span>
+            </button>`).join("")}
+        </div>`).join("");
+      $("sidebar-nav").querySelectorAll("[data-nav]").forEach(b => {
+        b.onclick = () => { navigate(b.dataset.nav); if (window.innerWidth < 768) toggleSidebar(false); };
+      });
+    }
+
+    function navigate(id) {
+      activeTab = id;
+      buildNav();
+      const ws = $("workspace");
+      ws.innerHTML = `<div class="py-16 text-center text-sm text-slate-400">Loading...</div>`;
+      const handlers = {
+        overview: renderOverview,
+        appcontrol: renderAppControl,
+        courses: renderCourses,
+        mcqs: renderMCQs,
+        quizzes: renderQuizzes,
+        users: renderUsers,
+        "primary-media": renderPrimaryMedia,
+        portal: renderPortal,
+        weekly: renderWeekly,
+        sets: renderSets,
+        settings: renderSettings
+      };
+      wrap(handlers[id] || renderOverview)(ws);
+    }
+
+    const card = (label, value, sub = "") => `
+      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4">
+        <div class="text-[11px] font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">${esc(label)}</div>
+        <div class="text-2xl font-bold mt-1">${esc(value)}</div>
+        ${sub ? `<div class="text-[11px] text-slate-400 mt-1">${esc(sub)}</div>` : ""}
+      </div>`;
+
+    /* =====================================================================
+       MODULE: OVERVIEW DASHBOARD (ALL 4 PROJECTS)
+       ===================================================================== */
+    async function renderOverview(ws) {
+      const [mcqCount, courses, daily, weekly, mocks, pNotes, pLecs, wExams, wResults, mSets] = await Promise.all([
+        F.getCountFromServer(F.collection(db, "mcq_questions")).then(s => s.data().count).catch(() => "—"),
+        rtGet(rtMain, "content/courses").catch(() => ({})),
+        rtGet(rtMain, "content/daily_quizzes").catch(() => ({})),
+        rtGet(rtMain, "content/weekly_quizzes").catch(() => ({})),
+        rtGet(rtMain, "content/mock_tests").catch(() => ({})),
+        rtGet(rtContent, "notes").catch(() => ({})),
+        rtGet(rtContent, "lectures").catch(() => ({})),
+        rtGet(rtWeekly, "exams").catch(() => ({})),
+        rtGet(rtWeekly, "results").catch(() => ({})),
+        rtGet(rtSets, "mcq_sets").catch(() => ({}))
+      ]);
+
+      const activeDaily = Object.values(daily || {}).filter(x => x?.active !== false).length;
+      const activeWeekly = Object.values(weekly || {}).filter(x => x?.active !== false).length;
+      const totalParticipants = Object.values(wResults || {}).reduce((s, o) => s + Object.keys(o || {}).length, 0);
+
+      ws.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-xl font-bold">Dashboard Overview</h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Live counts across all 4 independent Firebase projects</p>
+          </div>
+          <button id="ov-refresh" class="px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-medium hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer">Refresh All</button>
+        </div>
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          ${card("Total MCQs (Firestore)", mcqCount, "cee-medico-nepal-ug")}
+          ${card("Courses", Object.keys(courses || {}).length, "content/courses")}
+          ${card("Active Quizzes", activeDaily + activeWeekly, `${Object.keys(mocks || {}).length} mock tests`)}
+          ${card("Portal Notes & Lectures", Object.keys(pNotes || {}).length + Object.keys(pLecs || {}).length, "live-quiz-6e77b")}
+          ${card("Weekly Exams", Object.keys(wExams || {}).length, "nepalquiz-7d444")}
+          ${card("Exam Participants", totalParticipants, "nepalquiz-7d444 results")}
+          ${card("Model Test Sets", Object.keys(mSets || {}).length, "chapter-wise-backup")}
+          ${card("Reports Status", "On-Demand", "Open Users & Reports tab")}
+        </div>
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5">
+          <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-3">Quick Launch</h3>
+          <div class="flex flex-wrap gap-2">
+            ${[["mcqs","+ Manage MCQs"],["appcontrol","App Version & Flags"],["portal","Portal Notes/Videos"],["weekly","Weekly Exams"],["sets","Model Test Sets"],["settings","Export / Backup"]]
+              .map(([id,lbl]) => `<button data-qnav="${id}" class="px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-medium cursor-pointer">${lbl}</button>`).join("")}
+          </div>
+        </div>`;
+      $("ov-refresh").onclick = () => { checkAllConnections(); navigate("overview"); };
+      ws.querySelectorAll("[data-qnav]").forEach(b => b.onclick = () => navigate(b.dataset.qnav));
+    }
+
+    /* =====================================================================
+       MODULE A: APP CONTROL (app_config/android, feature_flags, pricing, announcements)
+       ===================================================================== */
+    async function renderAppControl(ws) {
+      const [cfg, flags, pricing, anns] = await Promise.all([
+        rtGet(rtMain, "app_config/android").catch(() => ({})),
+        rtGet(rtMain, "feature_flags").catch(() => ({})),
+        rtGet(rtMain, "pricing").catch(() => ({})),
+        rtGet(rtMain, "content/announcements").catch(() => ({}))
+      ]);
+      const c = { latestVersionCode: 1, latestVersionName: "1.0.0", minSupportedVersionCode: 1, forceUpdate: false, updateUrl: "", updateMessage: "A new version is available.", ...(cfg || {}) };
+      const flagKeys = ["dailyQuizEnabled","weeklyMockEnabled","leaderboardEnabled","notesEnabled","lecturesEnabled","flashcardsEnabled","formulasEnabled","focusTimerEnabled","premiumGateEnabled"];
+      const pr = pricing || { currency: "NPR", allBundleYearly: 0, paymentNote: "" };
+      const planEntries = Object.entries(pr).filter(([,v]) => v && typeof v === "object" && !Array.isArray(v));
+
+      ws.innerHTML = `
+        <h2 class="text-xl font-bold">App Control</h2>
+        <div class="grid lg:grid-cols-2 gap-5">
+          <!-- App Version & Force Update -->
+          <form id="cfg-form" class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 space-y-3">
+            <h3 class="font-bold text-sm">App Version &amp; Force Update</h3>
+            <div class="grid grid-cols-2 gap-3">
+              <label class="text-xs space-y-1"><span>Latest Version Code</span><input name="latestVersionCode" type="number" value="${esc(c.latestVersionCode)}" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2"></label>
+              <label class="text-xs space-y-1"><span>Latest Version Name</span><input name="latestVersionName" value="${esc(c.latestVersionName)}" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2"></label>
             </div>
-            <span class="px-2.5 py-1 rounded-lg text-xs font-medium ${v.active === false ? "bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300" : "bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300"}">
-              ${v.active === false ? "Hidden" : "Active"}
-            </span>
-          </div>`).join("") || '<p class="text-sm text-slate-500 dark:text-slate-400 py-8 text-center">Nothing here yet. Add the first item.</p>';
-    }
+            <div class="grid grid-cols-2 gap-3 items-center">
+              <label class="text-xs space-y-1"><span>Min Supported Code</span><input name="minSupportedVersionCode" type="number" value="${esc(c.minSupportedVersionCode)}" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2"></label>
+              <label class="flex items-center gap-2 text-xs pt-5 cursor-pointer"><input name="forceUpdate" type="checkbox" ${c.forceUpdate ? "checked" : ""} class="w-4 h-4 accent-teal-600"><span>Force Update</span></label>
+            </div>
+            <label class="block text-xs space-y-1"><span>Update URL</span><input name="updateUrl" type="url" value="${esc(c.updateUrl)}" placeholder="https://play.google.com/..." class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2"></label>
+            <label class="block text-xs space-y-1"><span>Update Message</span><textarea name="updateMessage" rows="2" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2">${esc(c.updateMessage)}</textarea></label>
+            <button type="submit" class="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold cursor-pointer">Save Version Config</button>
+          </form>
 
-    const local = ms => ms ? new Date(ms - new Date(ms).getTimezoneOffset() * 6e4).toISOString().slice(0, 16) : "";
-
-    function item(id) {
-      const type = $("type").value;
-      const v = items[id] || {};
-      const keys = T[type].split(" ");
-      const isTime = k => k.endsWith("At");
-      const extra = Object.fromEntries(Object.entries(v).filter(([k]) => !keys.includes(k) && k !== "active" && k !== "createdAt"));
-
-      modal((id ? "Edit " : "Add ") + type, `
-        <div class="grid sm:grid-cols-2 gap-3">
-          ${keys.map(k => field(k, isTime(k) ? local(v[k]) : v[k], isTime(k) ? "datetime-local" : k === "order" ? "number" : "text")).join("")}
+          <!-- Live Android Update Dialog Preview -->
+          <div class="bg-slate-200/70 dark:bg-slate-800/40 rounded-2xl p-5 flex items-center justify-center">
+            <div class="w-full max-w-xs bg-white dark:bg-slate-900 rounded-2xl shadow-xl p-5 space-y-3 border border-slate-200 dark:border-slate-700">
+              <div class="text-[10px] uppercase tracking-wider font-semibold text-brand-600">Android Dialog Preview</div>
+              <div class="font-bold text-base">Update Available (v<span id="pv-ver">${esc(c.latestVersionName)}</span>)</div>
+              <p id="pv-msg" class="text-xs text-slate-500 dark:text-slate-400">${esc(c.updateMessage)}</p>
+              <div class="flex justify-end gap-2 pt-2">
+                <span id="pv-later" class="px-3 py-1.5 rounded-lg text-xs text-slate-500 ${c.forceUpdate ? "hidden" : ""}">Later</span>
+                <span class="px-3.5 py-1.5 rounded-lg bg-brand-600 text-white text-xs font-semibold">Update Now</span>
+              </div>
+            </div>
+          </div>
         </div>
-        <div>
-          <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1 uppercase">Visibility</label>
-          <select name="active" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm">
-            <option value="1">Active</option>
-            <option value="0" ${v.active === false ? "selected" : ""}>Hidden</option>
-          </select>
-        </div>
-        <div>
-          <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1 uppercase">Other fields (JSON)</label>
-          <textarea name="extra" rows="5" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-xs font-mono">${esc(JSON.stringify(extra, null, 2))}</textarea>
-        </div>`,
-      async f => {
-        const x = { ...JSON.parse(f.get("extra") || "{}"), active: f.get("active") === "1", createdAt: v.createdAt || Date.now() };
-        for (const k of keys) {
-          const s = f.get(k).trim();
-          if (s) x[k] = isTime(k) ? new Date(s).getTime() : k === "order" ? +s : s;
-        }
-        await R.set(id ? R.ref(rt, `content/${type}/${id}`) : R.push(R.ref(rt, "content/" + type)), x);
-        $("dlg").close();
-        await content();
-        toast("Saved");
-      }, id && (async () => { await R.remove(R.ref(rt, `content/${type}/${id}`)); await content(); }));
-    }
 
-    on("type", content, "change");
-    on("cadd", () => item());
-
-    /* ===================== USERS ===================== */
-    on("find", async () => {
-      $("user").innerHTML = "";
-      const id = $("uid").value.trim();
-      if (!/^[^.#$\[\]\/]+$/.test(id)) throw Error("Enter a valid Firebase UID.");
-      const u = await read("users/" + id);
-      if (!u) throw Error("No user found with that UID.");
-      const p = u.profile || {}, t = u.trial;
-      $("user").innerHTML = `
+        <!-- Feature Flags -->
         <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="font-bold text-sm">Feature Flags</h3>
+            <button id="flags-save" class="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold cursor-pointer">Save Flags</button>
+          </div>
+          <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+            ${flagKeys.map(k => `
+              <label class="flex items-center justify-between p-3 rounded-xl border border-slate-200 dark:border-slate-800 text-xs cursor-pointer">
+                <span class="font-mono">${k}</span>
+                <input type="checkbox" data-flag="${k}" ${flags?.[k] ? "checked" : ""} class="w-4 h-4 accent-teal-600">
+              </label>`).join("")}
+          </div>
+        </div>
+
+        <!-- Pricing Plans -->
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 space-y-4">
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h3 class="text-lg font-bold">${esc(p.name || "No name")}</h3>
-              <p class="text-xs font-mono text-slate-500 dark:text-slate-400">${esc(id)}</p>
-            </div>
-            <span class="px-3 py-1 rounded-full text-xs font-semibold ${p.isPremium ? "bg-brand-100 dark:bg-brand-700/40 text-brand-700 dark:text-brand-100" : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300"}">
-              ${p.isPremium ? "Premium" : "Free"}
-            </span>
+            <h3 class="font-bold text-sm">Dynamic Pricing Plans</h3>
+            <button id="plan-add" class="px-3.5 py-1.5 rounded-xl bg-brand-600 text-white text-xs font-semibold cursor-pointer">+ Add Plan</button>
           </div>
-          <div class="grid sm:grid-cols-3 gap-3 text-sm pt-2 border-t border-slate-100 dark:border-slate-800">
-            <div><span class="text-xs text-slate-500 block">Role</span>${esc(p.role || "student")}</div>
-            <div><span class="text-xs text-slate-500 block">Trial</span>${t ? "Ends " + esc(new Date(t.expiresAt).toLocaleString()) : "None"}</div>
-            <div><span class="text-xs text-slate-500 block">Quiz submissions</span>${Object.keys(u.quiz_submissions || {}).length}</div>
+          <form id="pricing-root-form" class="grid sm:grid-cols-4 gap-3 items-end">
+            <label class="text-xs space-y-1"><span>Currency</span><input name="currency" value="${esc(pr.currency || "NPR")}" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2"></label>
+            <label class="text-xs space-y-1"><span>All Bundle Yearly</span><input name="allBundleYearly" type="number" value="${esc(pr.allBundleYearly || 0)}" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2"></label>
+            <label class="text-xs space-y-1"><span>Payment Note</span><input name="paymentNote" value="${esc(pr.paymentNote || "")}" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2"></label>
+            <button type="submit" class="px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold cursor-pointer">Save Root</button>
+          </form>
+          <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            ${planEntries.map(([id, p]) => `
+              <div class="p-4 rounded-xl border border-slate-200 dark:border-slate-800 space-y-1.5 cursor-pointer hover:border-brand-500" data-plan="${esc(id)}">
+                <div class="font-bold text-sm">${esc(p.label || id)}</div>
+                <div class="text-xs text-slate-500">${esc(pr.currency || "NPR")} ${esc(p.monthlyPrice || 0)}/mo · ${esc(p.yearlyPrice || 0)}/yr</div>
+                <div class="text-[11px] text-brand-600">${esc(p.discountNote || "")}</div>
+              </div>`).join("") || '<p class="text-xs text-slate-400">No pricing plans yet.</p>'}
           </div>
-          <div class="flex flex-wrap gap-2 pt-2">
-            <button id="edit" type="button" class="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold transition">Edit access</button>
-            <button id="trial" type="button" class="px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-800 transition">Give 3-day trial</button>
-          </div>
-        </div>`;
+        </div>
 
-      $("edit").onclick = () => modal("Edit user", `
-        ${field("name", p.name, "text", "Name")}
-        ${field("role", p.role, "text", "Role")}
-        ${field("subscriptionStatus", p.subscriptionStatus, "text", "Subscription Status")}
-        <div>
-          <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1 uppercase">Premium</label>
-          <select name="isPremium" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm">
-            <option value="0">No</option>
-            <option value="1" ${p.isPremium ? "selected" : ""}>Yes</option>
-          </select>
-        </div>`,
-      async f => {
-        const name = f.get("name").trim();
-        if (!name || name.length > 100) throw Error("Name must be 1 to 100 characters.");
-        await R.update(R.ref(rt, `users/${id}/profile`), {
-          name,
-          role: f.get("role").trim() || null,
-          subscriptionStatus: f.get("subscriptionStatus").trim() || null,
-          isPremium: f.get("isPremium") === "1"
-        });
-        $("dlg").close();
-        $("find").click();
-        toast("User updated");
-      });
-
-      $("trial").onclick = run(async () => {
-        const now = Date.now();
-        await R.set(R.ref(rt, `users/${id}/trial`), { startedAt: now, expiresAt: now + 2592e5, plan: "TRIAL_3_DAY" });
-        $("find").click();
-        toast("3-day trial started");
-      });
-    });
-
-    /* ===================== SETTINGS ===================== */
-    async function settings() {
-      const path = $("spath").value;
-      const base = {
-        "app_config/android": { latestVersionCode: 1, latestVersionName: "1.0" },
-        pricing: { currency: "NPR" },
-        feature_flags: {}
-      }[path];
-      const v = { ...base, ...(await read(path)) };
-      $("settings").innerHTML = `
+        <!-- Announcements -->
         <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 space-y-3">
-          <pre class="text-xs sm:text-sm font-mono bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-4 overflow-x-auto">${esc(JSON.stringify(v, null, 2))}</pre>
-          <button id="sedit" type="button" class="px-5 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold transition">Edit JSON</button>
+          <div class="flex items-center justify-between">
+            <h3 class="font-bold text-sm">Announcements</h3>
+            <button id="ann-add" class="px-3.5 py-1.5 rounded-xl bg-brand-600 text-white text-xs font-semibold cursor-pointer">+ Add Announcement</button>
+          </div>
+          <div class="space-y-2">
+            ${Object.entries(anns || {}).map(([id, a]) => `
+              <div class="p-3 rounded-xl border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3 cursor-pointer hover:border-brand-500" data-ann="${esc(id)}">
+                <div class="min-w-0">
+                  <div class="font-semibold text-xs truncate">${esc(a.title)}</div>
+                  <div class="text-[11px] text-slate-500 truncate">${esc(a.exam || "ALL")} · ${a.active === false ? "Hidden" : "Active"}</div>
+                </div>
+                <span class="text-xs text-slate-400 shrink-0">Edit</span>
+              </div>`).join("") || '<p class="text-xs text-slate-400">No announcements.</p>'}
+          </div>
         </div>`;
 
-      $("sedit").onclick = () => modal(path, `
-        <div>
-          <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1 uppercase">Values (JSON)</label>
-          <textarea name="j" rows="10" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-xs font-mono">${esc(JSON.stringify(v, null, 2))}</textarea>
-        </div>`,
-      async f => {
-        const x = JSON.parse(f.get("j"));
-        if (path === "pricing" && typeof x.currency !== "string") throw Error("currency must be text.");
-        if (path === "app_config/android" && (typeof x.latestVersionCode !== "number" || typeof x.latestVersionName !== "string")) {
-          throw Error("latestVersionCode must be a number and latestVersionName text.");
+      const cfgForm = $("cfg-form");
+      cfgForm.addEventListener("input", () => {
+        $("pv-ver").textContent = cfgForm.latestVersionName.value;
+        $("pv-msg").textContent = cfgForm.updateMessage.value;
+        $("pv-later").classList.toggle("hidden", cfgForm.forceUpdate.checked);
+      });
+      cfgForm.onsubmit = wrap(async e => {
+        e.preventDefault();
+        const url = cfgForm.updateUrl.value.trim();
+        if (url && !safeUrl(url)) throw Error("Update URL must start with http:// or https://");
+        await rtSet(rtMain, "app_config/android", {
+          latestVersionCode: Number(cfgForm.latestVersionCode.value),
+          latestVersionName: cfgForm.latestVersionName.value.trim(),
+          minSupportedVersionCode: Number(cfgForm.minSupportedVersionCode.value),
+          forceUpdate: cfgForm.forceUpdate.checked,
+          updateUrl: url,
+          updateMessage: cfgForm.updateMessage.value.trim()
+        });
+        toast("App version config saved", "success");
+      });
+
+      $("flags-save").onclick = wrap(async () => {
+        const out = {};
+        ws.querySelectorAll("[data-flag]").forEach(el => { out[el.dataset.flag] = el.checked; });
+        await rtSet(rtMain, "feature_flags", out);
+        toast("Feature flags saved", "success");
+      });
+
+      $("pricing-root-form").onsubmit = wrap(async e => {
+        e.preventDefault();
+        const fd = new FormData(e.target);
+        await rtUpdate(rtMain, "pricing", {
+          currency: fd.get("currency").trim() || "NPR",
+          allBundleYearly: Number(fd.get("allBundleYearly") || 0),
+          paymentNote: fd.get("paymentNote").trim(),
+          updatedAt: Date.now()
+        });
+        toast("Pricing root saved", "success");
+      });
+
+      const editPlan = (id = "") => {
+        const p = id ? (pr[id] || {}) : { features: [] };
+        openModal({
+          title: id ? `Edit Plan: ${id}` : "Add Pricing Plan",
+          html: `
+            <label class="block text-xs">Plan ID (child key)<input name="planId" value="${esc(id)}" ${id ? "readonly" : "required"} class="mt-1 w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2"></label>
+            <label class="block text-xs">Label<input name="label" value="${esc(p.label || "")}" required class="mt-1 w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2"></label>
+            <div class="grid grid-cols-2 gap-3">
+              <label class="block text-xs">Monthly Price<input name="monthlyPrice" type="number" value="${esc(p.monthlyPrice || 0)}" class="mt-1 w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2"></label>
+              <label class="block text-xs">Yearly Price<input name="yearlyPrice" type="number" value="${esc(p.yearlyPrice || 0)}" class="mt-1 w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2"></label>
+            </div>
+            <label class="block text-xs">Discount Note<input name="discountNote" value="${esc(p.discountNote || "")}" class="mt-1 w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2"></label>
+            <label class="block text-xs">Features (one per line)<textarea name="features" rows="4" class="mt-1 w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2">${esc((p.features || []).join("\n"))}</textarea></label>`,
+          onSave: async fd => {
+            const pid = fd.get("planId").trim();
+            if (!pid) throw Error("Plan ID required");
+            await rtSet(rtMain, `pricing/${pid}`, {
+              label: fd.get("label").trim(),
+              monthlyPrice: Number(fd.get("monthlyPrice") || 0),
+              yearlyPrice: Number(fd.get("yearlyPrice") || 0),
+              discountNote: fd.get("discountNote").trim(),
+              features: fd.get("features").split("\n").map(x => x.trim()).filter(Boolean)
+            });
+            $("modal").close(); toast("Plan saved", "success"); renderAppControl(ws);
+          },
+          onDelete: id ? async () => { await rtRemove(rtMain, `pricing/${id}`); toast("Plan deleted"); renderAppControl(ws); } : null
+        });
+      };
+      $("plan-add").onclick = () => editPlan();
+      ws.querySelectorAll("[data-plan]").forEach(el => el.onclick = () => editPlan(el.dataset.plan));
+
+      const editAnn = (id = "") => {
+        const a = id ? (anns[id] || {}) : { exam: "ALL", active: true };
+        openModal({
+          title: id ? "Edit Announcement" : "New Announcement",
+          html: `
+            <label class="block text-xs">Title<input name="title" value="${esc(a.title || "")}" required class="mt-1 w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2"></label>
+            <label class="block text-xs">Message<textarea name="message" rows="3" required class="mt-1 w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2">${esc(a.message || "")}</textarea></label>
+            <div class="grid grid-cols-2 gap-3">
+              <label class="block text-xs">Exam<input name="exam" value="${esc(a.exam || "ALL")}" class="mt-1 w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2"></label>
+              <label class="block text-xs">Action URL<input name="actionUrl" value="${esc(a.actionUrl || "")}" class="mt-1 w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2"></label>
+            </div>
+            <label class="flex items-center gap-2 text-xs"><input type="checkbox" name="active" ${a.active !== false ? "checked" : ""} class="w-4 h-4 accent-teal-600"> Active</label>`,
+          onSave: async fd => {
+            const url = fd.get("actionUrl").trim();
+            if (url && !safeUrl(url)) throw Error("Invalid Action URL");
+            const payload = { title: fd.get("title").trim(), message: fd.get("message").trim(), exam: fd.get("exam").trim() || "ALL", actionUrl: url, active: fd.get("active") === "on", createdAt: a.createdAt || Date.now() };
+            if (id) await rtSet(rtMain, `content/announcements/${id}`, payload);
+            else await rtPush(rtMain, "content/announcements", payload);
+            $("modal").close(); toast("Announcement saved", "success"); renderAppControl(ws);
+          },
+          onDelete: id ? async () => { await rtRemove(rtMain, `content/announcements/${id}`); toast("Deleted"); renderAppControl(ws); } : null
+        });
+      };
+      $("ann-add").onclick = () => editAnn();
+      ws.querySelectorAll("[data-ann]").forEach(el => el.onclick = () => editAnn(el.dataset.ann));
+    }
+
+    /* =====================================================================
+       MODULE B: COURSES, SUBJECTS & CHAPTERS
+       ===================================================================== */
+    async function renderCourses(ws) {
+      let sub = "courses";
+      const schemas = {
+        courses: ["code","name","shortName","subtitle","examBody","category","totalQuestions","fullMarks","durationMinutes","correctMarks","negativeMarks","accentHex","order"],
+        subjects: ["exam","courseId","name","questionCount","fullMarks","summary","order"],
+        chapters: ["exam","subject","name","questionCount","order"]
+      };
+      async function draw() {
+        const data = (await rtGet(rtMain, `content/${sub}`)) || {};
+        const entries = Object.entries(data).sort((a,b) => (a[1]?.order ?? 0) - (b[1]?.order ?? 0));
+        ws.innerHTML = `
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <h2 class="text-xl font-bold">Courses, Subjects &amp; Chapters</h2>
+            <button id="cc-add" class="px-4 py-2 rounded-xl bg-brand-600 text-white text-xs font-semibold cursor-pointer">+ Add ${sub.slice(0,-1)}</button>
+          </div>
+          <div class="flex gap-2">
+            ${["courses","subjects","chapters"].map(t => `<button data-sub="${t}" class="px-4 py-2 rounded-xl text-xs font-semibold capitalize cursor-pointer ${t === sub ? "bg-brand-600 text-white" : "border border-slate-300 dark:border-slate-700"}">${t}</button>`).join("")}
+          </div>
+          <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            ${entries.map(([id, v]) => `
+              <div data-cc="${esc(id)}" class="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-brand-500 cursor-pointer space-y-1">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="font-bold text-sm truncate">${esc(v.name || v.code || id)}</span>
+                  <span class="text-[10px] px-2 py-0.5 rounded-full ${v.active === false ? "bg-amber-100 text-amber-800" : "bg-emerald-100 text-emerald-800"}">${v.active === false ? "Hidden" : "Active"}</span>
+                </div>
+                <div class="text-[11px] text-slate-500">${esc(v.exam || v.examBody || "")} · Order: ${esc(v.order ?? 0)}</div>
+              </div>`).join("") || '<p class="text-xs text-slate-400">No items found.</p>'}
+          </div>`;
+        ws.querySelectorAll("[data-sub]").forEach(b => b.onclick = () => { sub = b.dataset.sub; draw(); });
+        const edit = (id = "") => {
+          const v = id ? (data[id] || {}) : { active: true, order: entries.length + 1, accentHex: "#0b7a75" };
+          openModal({
+            title: `${id ? "Edit" : "Add"} ${sub.slice(0,-1)}`,
+            html: `<div class="grid sm:grid-cols-2 gap-3">${schemas[sub].map(k => `
+              <label class="text-xs space-y-1"><span class="capitalize">${k}</span>
+                <input name="${k}" type="${k === "accentHex" ? "color" : /(order|Count|Marks|Minutes|Questions)$/.test(k) ? "number" : "text"}" step="any" value="${esc(v[k] ?? "")}" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2 h-10">
+              </label>`).join("")}</div>
+              <div class="flex gap-4 pt-2 text-xs">
+                <label class="flex items-center gap-2"><input type="checkbox" name="active" ${v.active !== false ? "checked" : ""} class="w-4 h-4 accent-teal-600"> Active</label>
+                ${sub === "courses" ? `<label class="flex items-center gap-2"><input type="checkbox" name="isPremium" ${v.isPremium ? "checked" : ""} class="w-4 h-4 accent-teal-600"> Is Premium</label>` : ""}
+              </div>`,
+            onSave: async fd => {
+              const out = { active: fd.get("active") === "on" };
+              if (sub === "courses") out.isPremium = fd.get("isPremium") === "on";
+              schemas[sub].forEach(k => {
+                const val = fd.get(k);
+                out[k] = /(order|Count|Marks|Minutes|Questions)$/.test(k) ? Number(val || 0) : String(val || "").trim();
+              });
+              if (id) await rtSet(rtMain, `content/${sub}/${id}`, out);
+              else await rtPush(rtMain, `content/${sub}`, out);
+              $("modal").close(); toast("Saved", "success"); draw();
+            },
+            onDelete: id ? async () => { await rtRemove(rtMain, `content/${sub}/${id}`); toast("Deleted"); draw(); } : null
+          });
+        };
+        $("cc-add").onclick = () => edit();
+        ws.querySelectorAll("[data-cc]").forEach(el => el.onclick = () => edit(el.dataset.cc));
+      }
+      await draw();
+    }
+
+    /* =====================================================================
+       MODULE C: FIRESTORE MCQ QUESTION BANK
+       ===================================================================== */
+    function validateMcq(x) {
+      if (!x.exam || x.exam.length < 2 || x.exam.length > 32) throw Error("exam must be 2–32 characters");
+      if (!x.subject || x.subject.length > 120) throw Error("subject must be 1–120 characters");
+      if (!x.chapter || x.chapter.length > 160) throw Error("chapter must be 1–160 characters");
+      if (!x.question || x.question.length > 4000) throw Error("question must be 1–4000 characters");
+      if (!Array.isArray(x.options) || x.options.length < 2 || x.options.length > 6 || x.options.some(o => !String(o).trim())) throw Error("options must be 2–6 non-empty strings");
+      if (!Number.isInteger(x.correct) || x.correct < 0 || x.correct >= x.options.length) throw Error("correct must be an integer index within options");
+      x.answer = x.options[x.correct];
+      x.active = x.active !== false;
+      return x;
+    }
+
+    async function renderMCQs(ws) {
+      let rows = [], lastDoc = null;
+      ws.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-xl font-bold">MCQ Bank (Firestore)</h2>
+            <p id="mcq-count" class="text-xs text-slate-500">Loading...</p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button id="mcq-import-btn" class="px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-medium cursor-pointer">Bulk Import JSON</button>
+            <button id="mcq-add-btn" class="px-4 py-2 rounded-xl bg-brand-600 text-white text-xs font-semibold cursor-pointer">+ Add MCQ</button>
+          </div>
+        </div>
+        <div class="grid sm:grid-cols-3 gap-2">
+          <input id="mcq-q" type="search" placeholder="Search loaded MCQs..." class="rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs">
+          <input id="mcq-fe" placeholder="Filter exam (e.g. CEE)" class="rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs">
+          <select id="mcq-fa" class="rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs">
+            <option value="">All visibility</option><option value="1">Active only</option><option value="0">Hidden only</option>
+          </select>
+        </div>
+        <div id="mcq-list" class="space-y-2"></div>
+        <button id="mcq-more" hidden class="w-full py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-medium cursor-pointer">Load 30 More</button>`;
+
+      const draw = () => {
+        const q = $("mcq-q").value.toLowerCase(), fe = $("mcq-fe").value.trim().toLowerCase(), fa = $("mcq-fa").value;
+        const m = rows.filter(r =>
+          (!fe || String(r.exam || "").toLowerCase().includes(fe)) &&
+          (!fa || (fa === "1" ? r.active !== false : r.active === false)) &&
+          `${r.question} ${r.subject} ${r.chapter}`.toLowerCase().includes(q)
+        );
+        $("mcq-list").innerHTML = m.map(r => `
+          <div data-mid="${esc(r.id)}" class="p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-brand-500 cursor-pointer">
+            <div class="text-xs sm:text-sm font-medium">${esc(r.question)}</div>
+            <div class="text-[11px] text-slate-500 mt-1 flex flex-wrap gap-2">
+              <span class="px-1.5 py-0.5 rounded bg-brand-50 dark:bg-brand-900/40 text-brand-700 dark:text-brand-100">${esc(r.exam)}</span>
+              <span>${esc(r.subject)} · ${esc(r.chapter)}</span>
+              <span>Answer: ${esc(r.answer)}</span>
+              ${r.active === false ? '<span class="text-amber-600">Hidden</span>' : ""}
+            </div>
+          </div>`).join("") || '<p class="text-xs text-slate-400 py-8 text-center">No MCQs match.</p>';
+        $("mcq-list").querySelectorAll("[data-mid]").forEach(el => el.onclick = () => editMcq(rows.find(x => x.id === el.dataset.mid)));
+      };
+
+      const load = async (reset = false) => {
+        if (reset) { rows = []; lastDoc = null; }
+        const q = F.query(F.collection(db, "mcq_questions"), ...(lastDoc ? [F.startAfter(lastDoc)] : []), F.limit(30));
+        const s = await F.getDocs(q);
+        rows.push(...s.docs.map(d => ({ id: d.id, ...d.data() })));
+        lastDoc = s.docs.at(-1) || lastDoc;
+        $("mcq-more").hidden = s.size < 30;
+        const cnt = await F.getCountFromServer(F.collection(db, "mcq_questions")).catch(() => null);
+        $("mcq-count").textContent = `${rows.length} loaded${cnt ? ` of ${cnt.data().count} total` : ""}`;
+        draw();
+      };
+
+      const editMcq = (r = null) => {
+        const opts = r?.options || ["","","",""];
+        openModal({
+          title: r ? "Edit MCQ" : "Add MCQ",
+          html: `
+            <div class="grid sm:grid-cols-3 gap-2">
+              <label class="text-xs">Exam<input name="exam" value="${esc(r?.exam || "CEE")}" required class="mt-1 w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2"></label>
+              <label class="text-xs">Subject<input name="subject" value="${esc(r?.subject || "")}" required class="mt-1 w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2"></label>
+              <label class="text-xs">Chapter<input name="chapter" value="${esc(r?.chapter || "")}" required class="mt-1 w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2"></label>
+            </div>
+            <label class="block text-xs">Question<textarea name="question" rows="3" required class="mt-1 w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2">${esc(r?.question || "")}</textarea></label>
+            <div class="space-y-1.5">
+              <div class="text-xs font-medium">Options (check correct)</div>
+              ${[0,1,2,3,4,5].map(i => `
+                <div class="flex items-center gap-2">
+                  <input type="radio" name="correct" value="${i}" ${Number(r?.correct ?? 0) === i ? "checked" : ""} class="w-4 h-4 accent-teal-600">
+                  <input name="o${i}" placeholder="Option ${i+1}${i>=2?" (optional)":""}" value="${esc(opts[i] || "")}" class="flex-1 rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-1.5 text-xs">
+                </div>`).join("")}
+            </div>
+            <label class="block text-xs">Explanation<textarea name="explanation" rows="2" class="mt-1 w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2">${esc(r?.explanation || "")}</textarea></label>
+            <div class="grid sm:grid-cols-3 gap-2">
+              <label class="text-xs">Difficulty<select name="difficulty" class="mt-1 w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2"><option value="easy" ${r?.difficulty==="easy"?"selected":""}>easy</option><option value="medium" ${!r||r?.difficulty==="medium"?"selected":""}>medium</option><option value="hard" ${r?.difficulty==="hard"?"selected":""}>hard</option></select></label>
+              <label class="text-xs">Year Ref<input name="yearRef" value="${esc(r?.yearRef || "")}" class="mt-1 w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2"></label>
+              <label class="flex items-center gap-2 text-xs pt-5"><input type="checkbox" name="active" ${r?.active !== false ? "checked" : ""} class="w-4 h-4 accent-teal-600"> Active</label>
+            </div>`,
+          onSave: async fd => {
+            const rawOpts = [0,1,2,3,4,5].map(i => fd.get(`o${i}`).trim());
+            const options = rawOpts.filter(Boolean);
+            const rawC = Number(fd.get("correct"));
+            if (!rawOpts[rawC]) throw Error("Selected correct option cannot be empty.");
+            const correct = rawOpts.slice(0, rawC).filter(Boolean).length;
+            const docObj = validateMcq({
+              exam: fd.get("exam").trim(),
+              subject: fd.get("subject").trim(),
+              chapter: fd.get("chapter").trim(),
+              question: fd.get("question").trim(),
+              options, correct,
+              explanation: fd.get("explanation").trim(),
+              difficulty: fd.get("difficulty"),
+              yearRef: fd.get("yearRef").trim(),
+              active: fd.get("active") === "on",
+              updatedAt: F.serverTimestamp()
+            });
+            if (r) await F.updateDoc(F.doc(db, "mcq_questions", r.id), docObj);
+            else await F.addDoc(F.collection(db, "mcq_questions"), { ...docObj, createdAt: F.serverTimestamp() });
+            $("modal").close(); toast("MCQ saved", "success"); await load(true);
+          },
+          onDelete: r ? async () => { await F.deleteDoc(F.doc(db, "mcq_questions", r.id)); toast("MCQ deleted"); await load(true); } : null
+        });
+      };
+
+      $("mcq-add-btn").onclick = () => editMcq();
+      $("mcq-more").onclick = wrap(() => load(false));
+      $("mcq-q").oninput = draw; $("mcq-fe").oninput = draw; $("mcq-fa").onchange = draw;
+      $("mcq-import-btn").onclick = () => openModal({
+        title: "Bulk Import MCQs (JSON Array)",
+        saveLabel: "Validate & Upload",
+        html: `<p class="text-xs text-slate-500">Paste a JSON array of MCQ objects. Auto-validates schema and writes in batches of 450.</p><textarea name="json" rows="10" required placeholder='[{"exam":"CEE","subject":"Biology","chapter":"Cell","question":"...","options":["A","B","C","D"],"correct":0}]' class="w-full font-mono text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent p-3"></textarea>`,
+        onSave: async fd => {
+          const arr = JSON.parse(fd.get("json"));
+          if (!Array.isArray(arr)) throw Error("JSON must be an array.");
+          const valid = [];
+          arr.forEach((item, i) => {
+            try { valid.push(validateMcq({ ...item, correct: Number(item.correct) })); }
+            catch (e) { throw Error(`Row ${i + 1}: ${e.message}`); }
+          });
+          let done = 0;
+          for (let i = 0; i < valid.length; i += 450) {
+            const batch = F.writeBatch(db);
+            valid.slice(i, i + 450).forEach(x => batch.set(F.doc(F.collection(db, "mcq_questions")), { ...x, createdAt: F.serverTimestamp(), updatedAt: F.serverTimestamp() }));
+            await batch.commit();
+            done += Math.min(450, valid.length - i);
+          }
+          await F.addDoc(F.collection(db, "mcq_import_batches"), { total: done, createdAt: F.serverTimestamp() });
+          $("modal").close(); toast(`Imported ${done} MCQs`, "success"); await load(true);
         }
-        await R.set(R.ref(rt, path), x);
-        $("dlg").close();
-        await settings();
-        toast("Settings saved");
+      });
+      await load(true);
+    }
+
+    /* =====================================================================
+       MODULE D: MAIN SCHEDULED QUIZZES & LEADERBOARDS
+       ===================================================================== */
+    async function renderQuizzes(ws) {
+      let type = "daily_quizzes";
+      const draw = async () => {
+        const data = (await rtGet(rtMain, `content/${type}`)) || {};
+        ws.innerHTML = `
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h2 class="text-xl font-bold">Quizzes &amp; Leaderboards</h2>
+            <button id="qz-add" class="px-4 py-2 rounded-xl bg-brand-600 text-white text-xs font-semibold cursor-pointer">+ Add Quiz</button>
+          </div>
+          <div class="flex gap-2 flex-wrap">
+            ${[["daily_quizzes","Daily Quizzes"],["weekly_quizzes","Weekly Quizzes"],["mock_tests","Mock Tests"]].map(([k,l]) => `<button data-qt="${k}" class="px-3.5 py-2 rounded-xl text-xs font-semibold cursor-pointer ${k === type ? "bg-brand-600 text-white" : "border border-slate-300 dark:border-slate-700"}">${l}</button>`).join("")}
+          </div>
+          <div class="grid sm:grid-cols-2 gap-3">
+            ${Object.entries(data).map(([id, q]) => `
+              <div data-qid="${esc(id)}" class="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-brand-500 cursor-pointer space-y-1">
+                <div class="font-bold text-sm">${esc(q.title || id)}</div>
+                <div class="text-[11px] text-slate-500">${esc(q.exam || "CEE")} · ${esc(q.durationMinutes || 0)} min · ${fmtNPT(q.startAt)}</div>
+              </div>`).join("") || '<p class="text-xs text-slate-400">No quizzes.</p>'}
+          </div>
+          <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 space-y-3">
+            <h3 class="font-bold text-sm">Leaderboard Viewer (Read-only)</h3>
+            <div class="flex flex-wrap gap-2">
+              <select id="lb-period" class="rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2 text-xs"><option value="daily">daily</option><option value="weekly">weekly</option></select>
+              <input id="lb-qid" placeholder="Quiz ID" class="rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2 text-xs flex-1">
+              <button id="lb-load" class="px-4 py-2 rounded-xl bg-brand-600 text-white text-xs font-semibold cursor-pointer">Load</button>
+              <button id="lb-csv" hidden class="px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-medium cursor-pointer">Export CSV</button>
+            </div>
+            <div id="lb-out" class="space-y-1.5 text-xs"></div>
+          </div>`;
+
+        ws.querySelectorAll("[data-qt]").forEach(b => b.onclick = () => { type = b.dataset.qt; draw(); });
+        const edit = (id = "") => {
+          const q = id ? (data[id] || {}) : { exam: "CEE", durationMinutes: 30, positiveMarking: 1, negativeMarking: 0.25, active: true };
+          openModal({
+            title: `${id ? "Edit" : "Add"} ${type}`,
+            html: `
+              <label class="block text-xs">Title<input name="title" value="${esc(q.title || "")}" required class="mt-1 w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2"></label>
+              <div class="grid grid-cols-2 gap-3">
+                <label class="text-xs">Exam<input name="exam" value="${esc(q.exam || "CEE")}" class="mt-1 w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2"></label>
+                <label class="text-xs">Duration (min)<input name="durationMinutes" type="number" value="${esc(q.durationMinutes || 30)}" class="mt-1 w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2"></label>
+                <label class="text-xs">Start At<input name="startAt" type="datetime-local" value="${toLocalInput(q.startAt)}" class="mt-1 w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2"></label>
+                <label class="text-xs">End At<input name="endAt" type="datetime-local" value="${toLocalInput(q.endAt)}" class="mt-1 w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2"></label>
+              </div>
+              <label class="block text-xs">Question IDs (comma-separated)<textarea name="questionIds" rows="2" class="mt-1 w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2">${esc((q.questionIds || []).join(", "))}</textarea></label>
+              <label class="flex items-center gap-2 text-xs"><input type="checkbox" name="active" ${q.active !== false ? "checked" : ""} class="w-4 h-4 accent-teal-600"> Active</label>`,
+            onSave: async fd => {
+              const out = {
+                ...q,
+                title: fd.get("title").trim(),
+                exam: fd.get("exam").trim(),
+                durationMinutes: Number(fd.get("durationMinutes") || 30),
+                startAt: fromLocalInput(fd.get("startAt")),
+                endAt: fromLocalInput(fd.get("endAt")),
+                questionIds: fd.get("questionIds").split(",").map(s => s.trim()).filter(Boolean),
+                active: fd.get("active") === "on"
+              };
+              if (id) await rtSet(rtMain, `content/${type}/${id}`, out);
+              else await rtPush(rtMain, `content/${type}`, out);
+              $("modal").close(); toast("Quiz saved", "success"); draw();
+            },
+            onDelete: id ? async () => { await rtRemove(rtMain, `content/${type}/${id}`); toast("Deleted"); draw(); } : null
+          });
+        };
+        $("qz-add").onclick = () => edit();
+        ws.querySelectorAll("[data-qid]").forEach(el => el.onclick = () => edit(el.dataset.qid));
+
+        let lastLb = [];
+        $("lb-load").onclick = wrap(async () => {
+          const qid = $("lb-qid").value.trim();
+          if (!qid) throw Error("Enter a Quiz ID.");
+          const raw = (await rtGet(rtMain, `leaderboards/${$("lb-period").value}/${qid}`)) || {};
+          lastLb = Object.entries(raw).sort((a,b) => (b[1]?.score ?? 0) - (a[1]?.score ?? 0));
+          $("lb-csv").hidden = !lastLb.length;
+          $("lb-out").innerHTML = lastLb.map(([uid, v], i) => `<div class="flex justify-between p-2 rounded-lg bg-slate-50 dark:bg-slate-800/50"><span>${i+1}. ${esc(v.name || uid)}</span><b>${esc(v.score ?? 0)}</b></div>`).join("") || '<p class="text-slate-400">No entries.</p>';
+        });
+        $("lb-csv").onclick = () => {
+          const csv = ["Rank,UID,Name,Score", ...lastLb.map(([u,v],i) => `${i+1},"${u}","${String(v.name||"").replace(/"/g,'""')}",${v.score??0}`)].join("\n");
+          downloadFile("leaderboard.csv", csv, "text/csv");
+        };
+      };
+      await draw();
+    }
+
+    /* =====================================================================
+       MODULE E: USERS, TRIALS & REPORTS
+       ===================================================================== */
+    async function renderUsers(ws) {
+      ws.innerHTML = `
+        <h2 class="text-xl font-bold">Users, Trials &amp; Reports</h2>
+        <div class="flex gap-2">
+          <input id="usr-uid" placeholder="Enter User UID..." class="flex-1 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3.5 py-2.5 text-sm">
+          <button id="usr-find" class="px-5 py-2.5 rounded-xl bg-brand-600 text-white text-xs font-semibold cursor-pointer">Open User</button>
+        </div>
+        <div id="usr-out"></div>`;
+
+      $("usr-find").onclick = wrap(async () => {
+        const uid = $("usr-uid").value.trim();
+        if (!/^[^.#$\[\]\/]+$/.test(uid)) throw Error("Invalid UID format.");
+        const u = await rtGet(rtMain, `users/${uid}`);
+        if (!u) { $("usr-out").innerHTML = '<p class="text-xs text-slate-400">User not found.</p>'; return; }
+        const p = u.profile || {}, t = u.trial || {};
+        const setTrial = async (plan, days) => {
+          const now = Date.now();
+          await rtSet(rtMain, `users/${uid}/trial`, { plan, startedAt: now, expiresAt: now + days * 86400000 });
+          toast(`Trial set: ${plan}`, "success"); $("usr-find").click();
+        };
+        $("usr-out").innerHTML = `
+          <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 space-y-4">
+            <div class="flex flex-wrap justify-between gap-2">
+              <div><div class="font-bold text-base">${esc(p.name || "Unnamed")}</div><div class="text-xs text-slate-500 font-mono">${esc(uid)}</div></div>
+              <div class="text-xs text-right"><div>Role: <b>${esc(p.role || "student")}</b></div><div>Premium: <b>${p.isPremium ? "YES" : "NO"}</b></div></div>
+            </div>
+            <div class="text-xs text-slate-500">Trial: <b>${esc(t.plan || "NONE")}</b> · Expires: ${t.expiresAt ? fmtNPT(t.expiresAt) : "—"} · Submissions: ${Object.keys(u.quiz_submissions || {}).length} · Reports: ${Object.keys(u.reports || {}).length}</div>
+            <div class="flex flex-wrap gap-2">
+              <button id="t-3" class="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs cursor-pointer">+3 Days</button>
+              <button id="t-30" class="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs cursor-pointer">+30 Days</button>
+              <button id="t-365" class="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs cursor-pointer">+1 Year</button>
+              <button id="t-exp" class="px-3 py-1.5 rounded-lg border border-red-300 text-red-600 text-xs cursor-pointer">Expire Now</button>
+              <button id="p-edit" class="px-3 py-1.5 rounded-lg bg-brand-600 text-white text-xs font-semibold cursor-pointer">Edit Profile</button>
+            </div>
+            <p class="text-[11px] text-slate-400">Note: <code>official_results</code> and <code>leaderboards</code> are Cloud-Function read-only.</p>
+          </div>`;
+        $("t-3").onclick = wrap(() => setTrial("TRIAL_3_DAY", 3));
+        $("t-30").onclick = wrap(() => setTrial("PREMIUM", 30));
+        $("t-365").onclick = wrap(() => setTrial("PREMIUM", 365));
+        $("t-exp").onclick = wrap(() => setTrial("EXPIRED", -1));
+        $("p-edit").onclick = () => openModal({
+          title: "Edit User Profile",
+          html: `
+            <label class="block text-xs">Name<input name="name" value="${esc(p.name || "")}" required class="mt-1 w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2"></label>
+            <label class="block text-xs">Role<input name="role" value="${esc(p.role || "")}" class="mt-1 w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2"></label>
+            <label class="block text-xs">Subscription Status<input name="subscriptionStatus" value="${esc(p.subscriptionStatus || "")}" class="mt-1 w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2"></label>
+            <label class="flex items-center gap-2 text-xs"><input type="checkbox" name="isPremium" ${p.isPremium ? "checked" : ""} class="w-4 h-4 accent-teal-600"> Is Premium</label>`,
+          onSave: async fd => {
+            await rtUpdate(rtMain, `users/${uid}/profile`, { name: fd.get("name").trim(), role: fd.get("role").trim() || null, subscriptionStatus: fd.get("subscriptionStatus").trim() || null, isPremium: fd.get("isPremium") === "on" });
+            $("modal").close(); toast("Profile updated", "success"); $("usr-find").click();
+          }
+        });
       });
     }
-    on("spath", settings, "change");
 
-    /* ===================== LEADERBOARDS ===================== */
-    on("rank", async () => {
-      const id = $("quiz").value.trim();
-      if (!id) throw Error("Enter a quiz ID.");
-      const v = Object.entries((await read(`leaderboards/${$("period").value}/${id}`)) || {})
-        .sort((a, b) => (b[1].score ?? 0) - (a[1].score ?? 0));
-      $("ranks").innerHTML = v.map(([k, x], i) => `
-        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-3 flex items-center justify-between gap-3">
-          <div class="flex items-center gap-3 min-w-0">
-            <span class="w-7 h-7 rounded-lg bg-slate-100 dark:bg-slate-800 text-xs font-bold flex items-center justify-center shrink-0">${i + 1}</span>
-            <span class="font-medium truncate">${esc(x.name || k)}</span>
+    /* =====================================================================
+       MODULE F: PRIMARY RTDB NOTES & LECTURES
+       ===================================================================== */
+    async function renderPrimaryMedia(ws) {
+      let type = "notes";
+      const draw = async () => {
+        const data = (await rtGet(rtMain, `content/${type}`)) || {};
+        ws.innerHTML = `
+          <div class="flex flex-wrap justify-between gap-2">
+            <h2 class="text-xl font-bold">Primary Notes &amp; Lectures</h2>
+            <button id="pm-add" class="px-4 py-2 rounded-xl bg-brand-600 text-white text-xs font-semibold cursor-pointer">+ Add ${type.slice(0,-1)}</button>
           </div>
-          <span class="font-bold text-brand-600 dark:text-brand-100">${esc(x.score ?? 0)}</span>
-        </div>`).join("") || '<p class="text-sm text-slate-500 dark:text-slate-400 py-8 text-center">No results for this quiz.</p>';
-    });
+          <div class="flex gap-2">
+            ${["notes","lectures"].map(t => `<button data-pmt="${t}" class="px-4 py-2 rounded-xl text-xs font-semibold capitalize cursor-pointer ${t === type ? "bg-brand-600 text-white" : "border border-slate-300 dark:border-slate-700"}">${t}</button>`).join("")}
+          </div>
+          <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            ${Object.entries(data).map(([id, v]) => `
+              <div data-pmid="${esc(id)}" class="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-brand-500 cursor-pointer space-y-1">
+                <div class="font-bold text-xs truncate">${esc(v.title || id)}</div>
+                <div class="text-[11px] text-slate-500 truncate">${esc(v.exam || "")} · ${esc(v.subject || "")} · ${esc(v.chapter || "")}</div>
+              </div>`).join("") || '<p class="text-xs text-slate-400">No items.</p>'}
+          </div>`;
+        ws.querySelectorAll("[data-pmt]").forEach(b => b.onclick = () => { type = b.dataset.pmt; draw(); });
+        const edit = (id = "") => {
+          const v = id ? (data[id] || {}) : { exam: "CEE", active: true };
+          const urlField = type === "notes" ? "fileUrl" : "videoUrl";
+          openModal({
+            title: `${id ? "Edit" : "Add"} ${type.slice(0,-1)}`,
+            html: `
+              <label class="block text-xs">Title<input name="title" value="${esc(v.title || "")}" required class="mt-1 w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2"></label>
+              <div class="grid grid-cols-3 gap-2">
+                <label class="text-xs">Exam<input name="exam" value="${esc(v.exam || "CEE")}" class="mt-1 w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2"></label>
+                <label class="text-xs">Subject<input name="subject" value="${esc(v.subject || "")}" class="mt-1 w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2"></label>
+                <label class="text-xs">Chapter<input name="chapter" value="${esc(v.chapter || "")}" class="mt-1 w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2"></label>
+              </div>
+              <label class="block text-xs">${urlField}<input name="${urlField}" value="${esc(v[urlField] || "")}" class="mt-1 w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2"></label>
+              <label class="block text-xs">Summary / Description<textarea name="summary" rows="3" class="mt-1 w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2">${esc(v.summary || v.description || "")}</textarea></label>
+              <div class="flex gap-4 text-xs"><label class="flex items-center gap-2"><input type="checkbox" name="active" ${v.active !== false ? "checked" : ""} class="w-4 h-4 accent-teal-600"> Active</label><label class="flex items-center gap-2"><input type="checkbox" name="isPremium" ${v.isPremium ? "checked" : ""} class="w-4 h-4 accent-teal-600"> Premium</label></div>`,
+            onSave: async fd => {
+              const u = fd.get(urlField).trim();
+              if (u && !safeUrl(u)) throw Error("Invalid URL");
+              const out = { ...v, title: fd.get("title").trim(), exam: fd.get("exam").trim(), subject: fd.get("subject").trim(), chapter: fd.get("chapter").trim(), [urlField]: u, [type==="notes"?"summary":"description"]: fd.get("summary").trim(), active: fd.get("active")==="on", isPremium: fd.get("isPremium")==="on", createdAt: v.createdAt || Date.now() };
+              if (id) await rtSet(rtMain, `content/${type}/${id}`, out);
+              else await rtPush(rtMain, `content/${type}`, out);
+              $("modal").close(); toast("Saved", "success"); draw();
+            },
+            onDelete: id ? async () => { await rtRemove(rtMain, `content/${type}/${id}`); toast("Deleted"); draw(); } : null
+          });
+        };
+        $("pm-add").onclick = () => edit();
+        ws.querySelectorAll("[data-pmid]").forEach(el => el.onclick = () => edit(el.dataset.pmid));
+      };
+      await draw();
+    }
+
+    /* =====================================================================
+       MODULE G: PORTAL NOTES & LECTURES (ceeContentFirebase / live-quiz-6e77b)
+       ===================================================================== */
+    async function renderPortal(ws) {
+      let type = "notes";
+      const draw = async () => {
+        const data = (await rtGet(rtContent, type)) || {};
+        ws.innerHTML = `
+          <div class="flex flex-wrap justify-between gap-2">
+            <div><h2 class="text-xl font-bold">Portal Notes &amp; Lectures</h2><p class="text-[11px] text-slate-500 font-mono">live-quiz-6e77b</p></div>
+            <button id="pt-add" class="px-4 py-2 rounded-xl bg-brand-600 text-white text-xs font-semibold cursor-pointer">+ Add ${type.slice(0,-1)}</button>
+          </div>
+          <div class="flex gap-2">
+            ${["notes","lectures"].map(t => `<button data-ptt="${t}" class="px-4 py-2 rounded-xl text-xs font-semibold capitalize cursor-pointer ${t === type ? "bg-brand-600 text-white" : "border border-slate-300 dark:border-slate-700"}">${t}</button>`).join("")}
+          </div>
+          <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            ${Object.entries(data).map(([id, v]) => `
+              <div data-ptid="${esc(id)}" class="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-brand-500 cursor-pointer space-y-1.5">
+                ${type === "lectures" && v.videoId ? `<img src="https://img.youtube.com/vi/${esc(extractYouTubeId(v.videoId))}/mqdefault.jpg" alt="" class="w-full h-28 object-cover rounded-xl bg-slate-200" onerror="this.style.display='none'">` : ""}
+                <div class="font-bold text-xs truncate">${esc(v.topic || v.chapter || id)}</div>
+                <div class="text-[11px] text-slate-500 truncate">${esc(v.faculty || "")} › ${esc(v.subject || "")}</div>
+              </div>`).join("") || '<p class="text-xs text-slate-400">No items in portal.</p>'}
+          </div>`;
+        ws.querySelectorAll("[data-ptt]").forEach(b => b.onclick = () => { type = b.dataset.ptt; draw(); });
+        const edit = (id = "") => {
+          const v = id ? (data[id] || {}) : {};
+          openModal({
+            title: `${id ? "Edit" : "Add"} Portal ${type.slice(0,-1)}`,
+            html: `
+              <div class="grid grid-cols-2 gap-2">
+                <label class="text-xs">Faculty<input name="faculty" value="${esc(v.faculty || "")}" class="mt-1 w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2"></label>
+                <label class="text-xs">Subject<input name="subject" value="${esc(v.subject || "")}" class="mt-1 w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2"></label>
+                <label class="text-xs">Chapter<input name="chapter" value="${esc(v.chapter || "")}" class="mt-1 w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2"></label>
+                <label class="text-xs">Topic<input name="topic" value="${esc(v.topic || "")}" required class="mt-1 w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2"></label>
+              </div>
+              ${type === "notes"
+                ? `<label class="block text-xs">PDF URL<input name="pdfUrl" value="${esc(v.pdfUrl || "")}" class="mt-1 w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2"></label>`
+                : `<label class="block text-xs">YouTube URL or Video ID<input name="videoId" value="${esc(v.videoId || "")}" class="mt-1 w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2"></label><label class="block text-xs">Duration<input name="duration" value="${esc(v.duration || "")}" placeholder="e.g. 12:34" class="mt-1 w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2"></label>`}`,
+            onSave: async fd => {
+              const out = { faculty: fd.get("faculty").trim(), subject: fd.get("subject").trim(), chapter: fd.get("chapter").trim(), topic: fd.get("topic").trim(), createdAt: v.createdAt || Date.now() };
+              if (type === "notes") {
+                const u = fd.get("pdfUrl").trim();
+                if (u && !safeUrl(u)) throw Error("Invalid PDF URL");
+                out.pdfUrl = u; out.downloads = Number(v.downloads || 0);
+              } else {
+                out.videoId = extractYouTubeId(fd.get("videoId")); out.duration = fd.get("duration").trim(); out.views = Number(v.views || 0);
+              }
+              if (id) await rtSet(rtContent, `${type}/${id}`, out);
+              else await rtPush(rtContent, type, out);
+              $("modal").close(); toast("Portal item saved", "success"); draw();
+            },
+            onDelete: id ? async () => { await rtRemove(rtContent, `${type}/${id}`); toast("Deleted"); draw(); } : null
+          });
+        };
+        $("pt-add").onclick = () => edit();
+        ws.querySelectorAll("[data-ptid]").forEach(el => el.onclick = () => edit(el.dataset.ptid));
+      };
+      await draw();
+    }
+
+    /* =====================================================================
+       MODULE H: WEEKLY CEE EXAM PORTAL (weeklyQuizFirebase / nepalquiz-7d444)
+       ===================================================================== */
+    async function renderWeekly(ws) {
+      const exams = (await rtGet(rtWeekly, "exams")) || {};
+      const now = Date.now();
+      const statusBadge = e => now < e.startTime ? ["UPCOMING","bg-blue-100 text-blue-800"] : (now <= e.endTime && e.isActive !== false) ? ["LIVE","bg-emerald-100 text-emerald-800"] : ["CLOSED","bg-slate-200 text-slate-700"];
+
+      ws.innerHTML = `
+        <div class="flex flex-wrap justify-between gap-2">
+          <div><h2 class="text-xl font-bold">Weekly CEE Exam Portal</h2><p class="text-[11px] text-slate-500 font-mono">nepalquiz-7d444</p></div>
+          <button id="wk-add" class="px-4 py-2 rounded-xl bg-brand-600 text-white text-xs font-semibold cursor-pointer">+ Add Exam</button>
+        </div>
+        <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+          ${Object.entries(exams).map(([id, e]) => {
+            const [lbl, cls] = statusBadge(e);
+            return `<div data-wk="${esc(id)}" class="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-brand-500 cursor-pointer space-y-1.5">
+              <div class="flex justify-between gap-2"><span class="font-bold text-sm truncate">${esc(e.title || id)}</span><span class="text-[10px] px-2 py-0.5 rounded-full font-semibold ${cls}">${lbl}</span></div>
+              <div class="text-[11px] text-slate-500">Key: ${esc(e.examKey || id)} · Set: ${esc(e.questionSetId || "—")}</div>
+              <div class="text-[11px] text-slate-400">${fmtNPT(e.startTime)}</div>
+            </div>`;
+          }).join("") || '<p class="text-xs text-slate-400">No exams found.</p>'}
+        </div>`;
+
+      const edit = (id = "") => {
+        const e = id ? (exams[id] || {}) : { durationSeconds: 10800, isActive: true };
+        openModal({
+          title: id ? `Edit Exam: ${id}` : "Add Weekly Exam",
+          html: `
+            <label class="block text-xs">Title<input name="title" value="${esc(e.title || "")}" required class="mt-1 w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2"></label>
+            <div class="grid grid-cols-2 gap-2">
+              <label class="text-xs">Exam Key<input name="examKey" value="${esc(e.examKey || "")}" required class="mt-1 w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2"></label>
+              <label class="text-xs">Question Set ID<input name="questionSetId" value="${esc(e.questionSetId || "")}" class="mt-1 w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2"></label>
+              <label class="text-xs">Start Time<input name="startTime" type="datetime-local" value="${toLocalInput(e.startTime)}" class="mt-1 w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2"></label>
+              <label class="text-xs">End Time<input name="endTime" type="datetime-local" value="${toLocalInput(e.endTime)}" class="mt-1 w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2"></label>
+            </div>
+            <label class="block text-xs">Duration (seconds)<input name="durationSeconds" type="number" value="${esc(e.durationSeconds || 10800)}" class="mt-1 w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2"></label>
+            <label class="flex items-center gap-2 text-xs"><input type="checkbox" name="isActive" ${e.isActive !== false ? "checked" : ""} class="w-4 h-4 accent-teal-600"> Active</label>`,
+          onSave: async fd => {
+            const out = { title: fd.get("title").trim(), examKey: fd.get("examKey").trim(), questionSetId: fd.get("questionSetId").trim(), startTime: fromLocalInput(fd.get("startTime")), endTime: fromLocalInput(fd.get("endTime")), durationSeconds: Number(fd.get("durationSeconds") || 10800), isActive: fd.get("isActive") === "on" };
+            if (id) await rtSet(rtWeekly, `exams/${id}`, out);
+            else await rtPush(rtWeekly, "exams", out);
+            $("modal").close(); toast("Exam saved", "success"); renderWeekly(ws);
+          },
+          onDelete: id ? async () => { await rtRemove(rtWeekly, `exams/${id}`); toast("Deleted"); renderWeekly(ws); } : null
+        });
+      };
+      $("wk-add").onclick = () => edit();
+      ws.querySelectorAll("[data-wk]").forEach(el => el.onclick = () => edit(el.dataset.wk));
+    }
+
+    /* =====================================================================
+       MODULE I: MODEL TEST SETS (mockSetsFirebase / chapter-wise-backup)
+       ===================================================================== */
+    async function renderSets(ws) {
+      const sets = (await rtGet(rtSets, "mcq_sets")) || {};
+      ws.innerHTML = `
+        <div class="flex flex-wrap justify-between gap-2">
+          <div><h2 class="text-xl font-bold">Model Test Sets</h2><p class="text-[11px] text-slate-500 font-mono">chapter-wise-backup</p></div>
+          <div class="flex gap-2">
+            <button id="set-upload" class="px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-medium cursor-pointer">Bulk Upload JSON</button>
+            <button id="set-add" class="px-4 py-2 rounded-xl bg-brand-600 text-white text-xs font-semibold cursor-pointer">+ New Set</button>
+          </div>
+        </div>
+        <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+          ${Object.entries(sets).map(([k, s]) => `
+            <div data-set="${esc(k)}" class="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-brand-500 cursor-pointer space-y-1">
+              <div class="font-bold text-sm truncate">${esc(s.name || k)}</div>
+              <div class="text-[11px] text-slate-500">${esc(s.subject || "General")} · ${Array.isArray(s.questions) ? s.questions.length : 0} questions</div>
+            </div>`).join("") || '<p class="text-xs text-slate-400">No sets found.</p>'}
+        </div>`;
+
+      const edit = (key = "") => {
+        const s = key ? (sets[key] || {}) : { subject: "Mixed", questions: [] };
+        openModal({
+          title: key ? `Edit Set: ${key}` : "Create Model Test Set",
+          html: `
+            <label class="block text-xs">Set Key<input name="key" value="${esc(key)}" ${key ? "readonly" : "required"} class="mt-1 w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2"></label>
+            <div class="grid grid-cols-2 gap-2">
+              <label class="text-xs">Name<input name="name" value="${esc(s.name || "")}" required class="mt-1 w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2"></label>
+              <label class="text-xs">Subject<select name="subject" class="mt-1 w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2">${["Zoology","Botany","Physics","Chemistry","Medical","Mixed","General"].map(x => `<option ${s.subject===x?"selected":""}>${x}</option>`).join("")}</select></label>
+            </div>
+            <label class="block text-xs">Questions JSON Array<textarea name="questions" rows="8" class="mt-1 font-mono text-[11px] w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent p-2.5">${esc(JSON.stringify(s.questions || [], null, 2))}</textarea></label>`,
+          onSave: async fd => {
+            const k = fd.get("key").trim();
+            const qs = JSON.parse(fd.get("questions") || "[]");
+            if (!Array.isArray(qs)) throw Error("Questions must be a JSON array.");
+            await rtSet(rtSets, `mcq_sets/${k}`, { name: fd.get("name").trim(), subject: fd.get("subject"), uploadedAt: new Date().toISOString(), questions: qs });
+            $("modal").close(); toast("Set saved", "success"); renderSets(ws);
+          },
+          onDelete: key ? async () => { await rtRemove(rtSets, `mcq_sets/${key}`); toast("Deleted"); renderSets(ws); } : null
+        });
+      };
+      $("set-add").onclick = () => edit();
+      ws.querySelectorAll("[data-set]").forEach(el => el.onclick = () => edit(el.dataset.set));
+      $("set-upload").onclick = () => openModal({
+        title: "Bulk Upload Set JSON",
+        saveLabel: "Upload",
+        html: `<input type="file" name="file" accept=".json" required class="w-full text-xs">`,
+        onSave: async fd => {
+          const f = fd.get("file");
+          const data = JSON.parse(await f.text());
+          const key = f.name.replace(/\.json$/i, "").replace(/[^a-zA-Z0-9_-]/g, "_");
+          await rtSet(rtSets, `mcq_sets/${key}`, { name: key, subject: "Mixed", uploadedAt: new Date().toISOString(), questions: Array.isArray(data) ? data : (data.questions || []) });
+          $("modal").close(); toast(`Uploaded ${key}`, "success"); renderSets(ws);
+        }
+      });
+    }
+
+    /* =====================================================================
+       MODULE: SETTINGS & BACKUPS
+       ===================================================================== */
+    async function renderSettings(ws) {
+      ws.innerHTML = `
+        <h2 class="text-xl font-bold">Settings &amp; Backups</h2>
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 space-y-2 text-xs">
+          <div>Signed-in Admin UID: <code class="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 select-all">${esc(currentUser?.uid || "")}</code></div>
+          <div>To grant another admin access: open <b>Firebase Console → Realtime Database → Data</b> and add <code>admins/{uid}: true</code> (boolean).</div>
+        </div>
+        <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <button data-exp="main-content" class="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-brand-500 text-xs font-semibold cursor-pointer">Export Main RTDB Content</button>
+          <button data-exp="portal" class="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-brand-500 text-xs font-semibold cursor-pointer">Export Portal Notes/Videos</button>
+          <button data-exp="weekly" class="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-brand-500 text-xs font-semibold cursor-pointer">Export Weekly Exams</button>
+          <button data-exp="sets" class="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-brand-500 text-xs font-semibold cursor-pointer">Export Model Test Sets</button>
+        </div>`;
+      ws.querySelectorAll("[data-exp]").forEach(b => b.onclick = wrap(async () => {
+        const map = {
+          "main-content": [rtMain, "content"],
+          portal: [rtContent, "/"],
+          weekly: [rtWeekly, "/"],
+          sets: [rtSets, "mcq_sets"]
+        };
+        const [rt, path] = map[b.dataset.exp];
+        const data = await rtGet(rt, path);
+        downloadFile(`backup-${b.dataset.exp}-${new Date().toISOString().slice(0,10)}.json`, JSON.stringify(data || {}, null, 2));
+        toast(`Exported ${b.dataset.exp}`, "success");
+      }));
+    }
   </script>
 </body>
 </html>
