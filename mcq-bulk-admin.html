@@ -1,36 +1,202 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>CEE Medico Nepal | MCQ Bulk Admin</title>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CEE Medico Nepal | MCQ Bulk Admin</title>
 <script src="https://cdn.tailwindcss.com"></script>
-<style>body{font-family:Inter,system-ui;background:#f1f5f9}.panel{background:white;border:1px solid #e2e8f0;border-radius:16px;padding:20px;box-shadow:0 5px 20px #0f172a0a}input,select,textarea{width:100%;border:1px solid #cbd5e1;border-radius:9px;padding:10px;background:white}label{font-size:13px;font-weight:700;color:#334155;display:block;margin-bottom:6px}button{border-radius:9px;padding:10px 15px;font-weight:700}.primary{background:#1769aa;color:white}.muted{background:#e2e8f0;color:#0f172a}.danger{background:#fee2e2;color:#991b1b}pre{white-space:pre-wrap;word-break:break-word}</style></head>
-<body class="min-h-screen text-slate-800"><header class="bg-slate-900 text-white"><div class="max-w-6xl mx-auto px-4 py-4 flex justify-between items-center"><div><b class="text-xl">CEE Medico Nepal</b><div class="text-xs text-slate-300">MCQ Database • Bulk Admin</div></div><span id="authState" class="text-sm">Not signed in</span></div></header>
+<style>
+body{font-family:Inter,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#f1f5f9;color:#1e293b}
+.panel{background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:20px;box-shadow:0 5px 20px #0f172a0a}
+input,select,textarea{width:100%;border:1px solid #cbd5e1;border-radius:9px;padding:10px;background:#fff;color:#0f172a}
+label{font-size:13px;font-weight:700;color:#334155;display:block;margin-bottom:6px}
+button{border-radius:9px;padding:10px 15px;font-weight:700;cursor:pointer}
+button:disabled{opacity:.45;cursor:not-allowed}.primary{background:#1769aa;color:#fff}.muted{background:#e2e8f0;color:#0f172a}.danger{background:#fee2e2;color:#991b1b}
+pre{white-space:pre-wrap;word-break:break-word}.hidden{display:none!important}
+</style>
+</head>
+<body class="min-h-screen">
+<header class="bg-slate-900 text-white"><div class="max-w-6xl mx-auto px-4 py-4 flex justify-between items-center gap-3"><div><b class="text-xl">CEE Medico Nepal</b><div class="text-xs text-slate-300">MCQ Database • Bulk Admin</div></div><span id="authState" class="text-sm">Checking sign-in…</span></div></header>
 <main class="max-w-6xl mx-auto p-4 space-y-5">
-<section id="loginPanel" class="panel max-w-lg mx-auto mt-8"><h1 class="text-xl font-bold mb-1">Continue with Google</h1><p class="text-sm text-slate-500 mb-4">Any Google account enabled for Firebase Authentication can sign in and collaboratively upload, edit or delete MCQs.</p><button id="loginBtn" class="primary w-full">Sign in with Google</button><p id="loginMsg" class="text-sm mt-3 text-red-600"></p></section>
-<section id="appPanel" class="hidden space-y-5">
-<div class="panel flex flex-wrap gap-3 justify-between items-center"><div><h1 class="text-xl font-bold">Bulk MCQ uploader</h1><p class="text-sm text-slate-500">Upload JSON to the <code>mcq_questions</code> collection.</p></div><button id="logoutBtn" class="muted">Sign out</button></div>
-<div class="panel grid md:grid-cols-3 gap-4"><div><label>Exam</label><select id="exam"><option>CEE</option><option>NEET</option><option>IOE</option></select></div><div><label>Subject</label><input id="subject" placeholder="e.g. Biology"></div><div><label>Chapter</label><input id="chapter" placeholder="e.g. Human Physiology"></div><div class="md:col-span-3"><label>Optional topic / set name</label><input id="topic" placeholder="e.g. Nervous System – Set 1"></div></div>
-<div class="panel space-y-3"><div><h2 class="font-bold text-lg">Select JSON file or paste data</h2><p class="text-sm text-slate-500">Accepts an array of MCQs, {\"questions\":[...]}, or nested subject/chapter structures only when the questions array is explicit.</p></div><input type="file" id="file" accept=".json,application/json"><textarea id="json" rows="11" placeholder='[{"question":"...","options":["A","B","C","D"],"correct":1,"explanation":"..."}]'></textarea><div class="flex flex-wrap gap-2"><button id="sampleBtn" class="muted">Load sample</button><button id="previewBtn" class="muted">Validate & preview</button><button id="uploadBtn" class="primary" disabled>Upload to Firestore</button></div><p id="status" class="text-sm"></p></div>
-<div class="panel"><div class="flex justify-between items-center gap-2"><h2 class="font-bold">Import report</h2><span id="count" class="text-sm text-slate-500">0 questions</span></div><div id="report" class="text-sm mt-3 text-slate-600">Choose a JSON file and validate it to see a preview.</div></div>
-</section></main>
+<section class="panel max-w-lg mx-auto mt-6" id="loginPanel"><h1 class="text-xl font-bold mb-1">Google sign-in</h1><p class="text-sm text-slate-500 mb-4">Sign in to upload questions to the Firestore <code>mcq_questions</code> collection. You can validate and preview JSON without signing in.</p><button id="loginBtn" class="primary w-full">Sign in with Google</button><p id="loginMsg" class="text-sm mt-3 text-red-600"></p></section>
+<section id="appPanel" class="space-y-5">
+<div class="panel flex flex-wrap gap-3 justify-between items-center"><div><h1 class="text-xl font-bold">Bulk MCQ uploader</h1><p class="text-sm text-slate-500">Validate locally, preview, then upload in safe batches.</p></div><button id="logoutBtn" class="muted hidden">Sign out</button></div>
+<div class="panel grid md:grid-cols-3 gap-4">
+<div><label for="exam">Exam</label><select id="exam"><option value="CEE">CEE</option><option value="NEET">NEET</option><option value="IOE">IOE</option></select></div>
+<div><label for="subject">Subject</label><input id="subject" placeholder="e.g. Biology"></div>
+<div><label for="chapter">Chapter</label><input id="chapter" placeholder="e.g. Human Physiology"></div>
+<div class="md:col-span-3"><label for="topic">Optional topic / set name</label><input id="topic" placeholder="e.g. Nervous System – Set 1"></div>
+</div>
+<div class="panel space-y-3"><div><h2 class="font-bold text-lg">Choose JSON file or paste data</h2><p class="text-sm text-slate-500">Supported: a JSON array, an object containing <code>questions</code> or <code>mcqs</code>, or a subject/chapter wrapper containing one of those arrays.</p></div>
+<input type="file" id="file" accept=".json,application/json"><textarea id="json" rows="12" spellcheck="false" placeholder='[{"question":"Example question?","options":["A","B","C","D"],"correct":0,"explanation":"Explanation"}]'></textarea>
+<div class="flex flex-wrap gap-2"><button id="sampleBtn" class="muted">Load sample</button><button id="clearBtn" class="muted">Clear</button><button id="previewBtn" class="primary">Validate & preview</button><button id="uploadBtn" class="primary" disabled>Upload to Firestore</button></div>
+<p id="status" class="text-sm" aria-live="polite">Ready. Select a JSON file or paste JSON.</p></div>
+<div class="panel"><div class="flex justify-between items-center gap-2"><h2 class="font-bold">Import report</h2><span id="count" class="text-sm text-slate-500">0 questions</span></div><div id="report" class="text-sm mt-3 text-slate-600">Your validation report will appear here.</div></div>
+</section>
+</main>
 <script type="module">
-import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import {getAuth,onAuthStateChanged,GoogleAuthProvider,signInWithPopup,signOut} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import {getFirestore,collection,doc,writeBatch,getDocs,query,where,serverTimestamp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-// Your supplied Firebase web configuration. Web config is public; Security Rules provide protection.
-const firebaseConfig={apiKey: "AIzaSyB9bO5dWQKlCuycOWmKT2aWMHMGcIpkwkw",authDomain:"cee-medico-nepal-ug.firebaseapp.com",projectId:"cee-medico-nepal-ug",storageBucket:"cee-medico-nepal-ug.firebasestorage.app",messagingSenderId:"795779145458",appId:"1:795779145458:web:fba6e47aa4e64200647a6b"};
-const app=initializeApp(firebaseConfig),auth=getAuth(app),db=getFirestore(app);
-const $=id=>document.getElementById(id);let prepared=[];
-const googleProvider=new GoogleAuthProvider();googleProvider.setCustomParameters({prompt:'select_account'});
-$('loginBtn').onclick=async()=>{try{await signInWithPopup(auth,googleProvider);$('loginMsg').textContent=''}catch(e){$('loginMsg').textContent=e.message}};
-$('logoutBtn').onclick=()=>signOut(auth);
-onAuthStateChanged(auth,u=>{$('authState').textContent=u?(u.displayName||u.email):'Not signed in';$('loginPanel').classList.toggle('hidden',!!u);$('appPanel').classList.toggle('hidden',!u)});
-$('file').onchange=async e=>{const f=e.target.files[0];if(f)$('json').value=await f.text()};
-$('sampleBtn').onclick=()=>$('json').value=JSON.stringify([{question:"Which organelle is the main site of ATP production?",options:["Ribosome","Mitochondrion","Lysosome","Golgi apparatus"],correct:1,explanation:"The inner mitochondrial membrane hosts the electron transport chain."}],null,2);
-function getQuestions(data){if(Array.isArray(data))return data;if(data&&Array.isArray(data.questions))return data.questions;if(data&&Array.isArray(data.mcqs))return data.mcqs;throw Error('JSON must be an array or an object with a questions[] / mcqs[] array.');}
-function normalize(q,i,meta){if(!q||typeof q!=='object')throw Error(`Question ${i+1}: expected an object.`);const question=String(q.question??q.q??q.text??'').trim();let options=q.options??q.choices;if(!question)throw Error(`Question ${i+1}: missing question text.`);if(!Array.isArray(options)||options.length<2)throw Error(`Question ${i+1}: options must be an array with at least 2 items.`);options=options.map(x=>String(x?.text??x).trim());if(options.some(x=>!x))throw Error(`Question ${i+1}: blank option.`);let correct=q.correct??q.answerIndex??q.correctIndex??q.answer; if(typeof correct==='string'){const s=correct.trim();const letters='ABCD';if(/^[A-D]$/i.test(s))correct=letters.indexOf(s.toUpperCase());else if(/^\d+$/.test(s))correct=Number(s);else {const idx=options.findIndex(x=>x===s);correct=idx;}}if(!Number.isInteger(correct)||correct<0||correct>=options.length)throw Error(`Question ${i+1}: correct must be a zero-based index (0–${options.length-1}), A-D, or exact option text.`);return {exam:meta.exam,subject:meta.subject,chapter:meta.chapter,topic:meta.topic,question,options,correct,answer:options[correct],explanation:String(q.explanation??q.explain??''),difficulty:String(q.difficulty??'').toLowerCase(),source:String(q.source??''),tags:Array.isArray(q.tags)?q.tags:[],active:true,questionNumber:i+1,createdAt:serverTimestamp(),updatedAt:serverTimestamp()};}
-$('previewBtn').onclick=()=>{try{const data=JSON.parse($('json').value),qs=getQuestions(data),meta={exam:$('exam').value,subject:$('subject').value.trim(),chapter:$('chapter').value.trim(),topic:$('topic').value.trim()};if(!meta.subject||!meta.chapter)throw Error('Subject and chapter are required.');prepared=qs.map((q,i)=>normalize(q,i,meta));$('count').textContent=prepared.length+' questions';$('report').innerHTML=`<p class="text-green-700 font-bold">Validation passed: ${prepared.length} questions.</p><div class="mt-2 max-h-72 overflow-auto">${prepared.slice(0,5).map((q,i)=>`<div class="border-b py-2"><b>${i+1}. ${escapeHtml(q.question)}</b><div class="text-xs text-slate-500">${q.options.length} options • Correct: ${q.correct+1}</div></div>`).join('')}</div><p class="text-xs mt-2">Showing first 5 questions. Upload uses all ${prepared.length}.</p>`;$('uploadBtn').disabled=false;$('status').textContent='Ready to upload.';}catch(e){prepared=[];$('uploadBtn').disabled=true;$('report').textContent=e.message;$('status').textContent='Validation failed.';}};
-function escapeHtml(s){return s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
-$('uploadBtn').onclick=async()=>{if(!auth.currentUser||!prepared.length)return;const btn=$('uploadBtn');btn.disabled=true;let uploaded=0;try{const exam=$('exam').value,subject=$('subject').value.trim(),chapter=$('chapter').value.trim(); // stable fingerprint prevents exact duplicate uploads in the same exam/subject/chapter
-for(let start=0;start<prepared.length;start+=400){const batch=writeBatch(db);for(let i=start;i<Math.min(start+400,prepared.length);i++){const q=prepared[i];const key=await fingerprint(`${exam}|${subject}|${chapter}|${q.question}|${q.options.join('|')}`);const ref=doc(db,'mcq_questions',key);batch.set(ref,{...q,questionNumber:i+1,batchId:`${Date.now()}-${auth.currentUser.uid.slice(0,6)}`,uploadedBy:auth.currentUser.uid},{merge:true});}await batch.commit();uploaded=Math.min(start+400,prepared.length);$('status').textContent=`Uploaded ${uploaded}/${prepared.length}…`;}
-$('report').innerHTML=`<p class="text-green-700 font-bold">Upload complete: ${uploaded} questions written.</p><p>Exam: ${escapeHtml(exam)} • ${escapeHtml(subject)} • ${escapeHtml(chapter)}</p><p class="text-xs mt-2">Stable IDs make re-uploading the same question update the existing record rather than create another copy.</p>`;$('status').textContent='Done.';}catch(e){$('status').textContent=`Upload stopped after ${uploaded} records: ${e.message}`;$('report').textContent='Check Google provider settings, Firestore rules, network, and Firebase project settings.';}finally{btn.disabled=false;}};
-async function fingerprint(s){const bytes=new TextEncoder().encode(s.toLowerCase().replace(/\s+/g,' ').trim()),hash=await crypto.subtle.digest('SHA-256',bytes);return [...new Uint8Array(hash)].map(b=>b.toString(16).padStart(2,'0')).join('');}
-</script></body></html>
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
+import { getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signOut } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
+import { getFirestore, collection, doc, writeBatch, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+
+// Firebase web configuration supplied for CEE Medico Nepal.
+const firebaseConfig = {
+  apiKey: 'AIzaSyB9bO5dWQKlCuycOWmKT2aWMHMGcIpkwkw',
+  authDomain: 'cee-medico-nepal-ug.firebaseapp.com',
+  projectId: 'cee-medico-nepal-ug',
+  storageBucket: 'cee-medico-nepal-ug.firebasestorage.app',
+  messagingSenderId: '795779145458',
+  appId: '1:795779145458:web:fba6e47aa4e64200647a6b'
+};
+
+const $ = id => document.getElementById(id);
+let auth, db, currentUser = null, prepared = [];
+const setStatus = (msg, kind='normal') => {
+  $('status').textContent = msg;
+  $('status').className = 'text-sm ' + (kind==='error'?'text-red-700':kind==='success'?'text-green-700':'text-slate-600');
+};
+const escapeHtml = value => String(value).replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+
+function findQuestionArray(data) {
+  if (Array.isArray(data)) return data;
+  if (!data || typeof data !== 'object') throw new Error('The JSON root must be an array or an object containing a questions array.');
+  for (const key of ['questions','mcqs','items']) if (Array.isArray(data[key])) return data[key];
+  // Support wrappers such as {subject:{chapter:{questions:[...]}}} and arrays of chapter objects.
+  for (const value of Object.values(data)) {
+    if (Array.isArray(value)) {
+      for (const item of value) {
+        if (item && typeof item === 'object') {
+          for (const key of ['questions','mcqs','items']) if (Array.isArray(item[key])) return item[key];
+        }
+      }
+    }
+    if (value && typeof value === 'object') {
+      for (const key of ['questions','mcqs','items']) if (Array.isArray(value[key])) return value[key];
+      for (const nested of Object.values(value)) {
+        if (nested && typeof nested === 'object') for (const key of ['questions','mcqs','items']) if (Array.isArray(nested[key])) return nested[key];
+      }
+    }
+  }
+  throw new Error('Could not find a questions[], mcqs[] or items[] array. Open the JSON and check its structure.');
+}
+
+function resolveCorrect(raw, options, index) {
+  let value = raw.correct ?? raw.answerIndex ?? raw.correctIndex ?? raw.correct_answer ?? raw.answer;
+  if (value === undefined || value === null || value === '') throw new Error(`Question ${index+1}: missing correct answer.`);
+  if (typeof value === 'string') {
+    const s = value.trim();
+    if (/^[A-Z]$/i.test(s)) value = s.toUpperCase().charCodeAt(0)-65;
+    else if (/^\d+$/.test(s)) value = Number(s);
+    else {
+      const found = options.findIndex(o => o.toLowerCase() === s.toLowerCase());
+      if (found < 0) throw new Error(`Question ${index+1}: correct answer "${s}" does not match an option.`);
+      value = found;
+    }
+  }
+  if (!Number.isInteger(value)) throw new Error(`Question ${index+1}: correct must be an option index, A/B/C/D, or exact option text.`);
+  // This uploader expects zero-based indices. 1,2,3 are not automatically shifted because that could corrupt valid data.
+  if (value < 0 || value >= options.length) throw new Error(`Question ${index+1}: correct index ${value} is outside the options range (0–${options.length-1}).`);
+  return value;
+}
+
+function normalizeQuestion(q, i, meta) {
+  if (!q || typeof q !== 'object' || Array.isArray(q)) throw new Error(`Question ${i+1}: expected an object.`);
+  const question = String(q.question ?? q.q ?? q.text ?? '').trim();
+  const rawOptions = q.options ?? q.choices ?? q.answers;
+  if (!question) throw new Error(`Question ${i+1}: question text is missing.`);
+  if (!Array.isArray(rawOptions) || rawOptions.length < 2) throw new Error(`Question ${i+1}: options must be an array with at least two choices.`);
+  const options = rawOptions.map(x => String(x && typeof x === 'object' ? (x.text ?? x.option ?? '') : x).trim());
+  if (options.some(x => !x)) throw new Error(`Question ${i+1}: one or more options are blank.`);
+  const correct = resolveCorrect(q, options, i);
+  return {
+    exam: meta.exam, subject: meta.subject, chapter: meta.chapter, topic: meta.topic,
+    question, options, correct, answer: options[correct],
+    explanation: String(q.explanation ?? q.explain ?? ''),
+    difficulty: String(q.difficulty ?? '').toLowerCase(),
+    source: String(q.source ?? ''), tags: Array.isArray(q.tags) ? q.tags : [],
+    active: q.active === undefined ? true : Boolean(q.active),
+    questionNumber: i+1, createdAt: serverTimestamp(), updatedAt: serverTimestamp()
+  };
+}
+
+$('file').addEventListener('change', async e => {
+  const file = e.target.files?.[0]; if (!file) return;
+  try { $('json').value = await file.text(); setStatus(`Loaded ${file.name}. Click Validate & preview.`); }
+  catch (err) { setStatus('Could not read file: '+err.message, 'error'); }
+});
+$('sampleBtn').onclick = () => {
+  $('subject').value = $('subject').value || 'Biology'; $('chapter').value = $('chapter').value || 'Cell Biology';
+  $('json').value = JSON.stringify([{question:'Which organelle is the main site of ATP production?',options:['Ribosome','Mitochondrion','Lysosome','Golgi apparatus'],correct:1,explanation:'The electron transport chain is located in the inner mitochondrial membrane.'}],null,2);
+  setStatus('Sample loaded. Click Validate & preview.');
+};
+$('clearBtn').onclick = () => { $('json').value=''; $('file').value=''; prepared=[]; $('count').textContent='0 questions'; $('report').textContent='Your validation report will appear here.'; $('uploadBtn').disabled=true; setStatus('Cleared.'); };
+$('previewBtn').onclick = () => {
+  prepared=[]; $('uploadBtn').disabled=true;
+  try {
+    const text = $('json').value.replace(/^\uFEFF/, '').trim();
+    if (!text) throw new Error('Please choose a JSON file or paste JSON first.');
+    const data = JSON.parse(text);
+    const questions = findQuestionArray(data);
+    if (!questions.length) throw new Error('The questions array is empty.');
+    const meta = {exam:$('exam').value.trim(),subject:$('subject').value.trim(),chapter:$('chapter').value.trim(),topic:$('topic').value.trim()};
+    if (!meta.subject || !meta.chapter) throw new Error('Please enter both Subject and Chapter before validating.');
+    prepared = questions.map((q,i) => normalizeQuestion(q,i,meta));
+    $('count').textContent = `${prepared.length.toLocaleString()} questions`;
+    const preview = prepared.slice(0,8).map((q,i)=>`<div class="border-b py-2"><b>${i+1}. ${escapeHtml(q.question)}</b><div class="text-xs text-slate-500 mt-1">${q.options.length} options • Correct: ${q.correct+1} (${escapeHtml(q.options[q.correct])})</div></div>`).join('');
+    $('report').innerHTML = `<p class="text-green-700 font-bold">Validation passed: ${prepared.length.toLocaleString()} questions.</p><div class="mt-2 max-h-96 overflow-auto">${preview}</div><p class="text-xs mt-2">Showing first ${Math.min(8,prepared.length)} questions. All ${prepared.length.toLocaleString()} validated questions will be uploaded.</p>`;
+    $('uploadBtn').disabled = false;
+    setStatus('Validation successful. Sign in with Google to upload.', 'success');
+  } catch (err) {
+    prepared=[]; $('count').textContent='0 questions'; $('report').innerHTML=`<p class="font-bold text-red-700">Validation failed</p><p class="mt-1">${escapeHtml(err.message)}</p>`;
+    setStatus(err.message,'error');
+  }
+};
+
+$('loginBtn').onclick = async () => {
+  $('loginMsg').textContent='';
+  try { const provider = new GoogleAuthProvider(); provider.setCustomParameters({prompt:'select_account'}); await signInWithPopup(auth,provider); }
+  catch (e) { $('loginMsg').textContent = `${e.code || 'Error'}: ${e.message}`; }
+};
+$('logoutBtn').onclick = async () => { try { await signOut(auth); } catch(e) { setStatus(e.message,'error'); } };
+
+$('uploadBtn').onclick = async () => {
+  if (!currentUser) { setStatus('Please sign in with Google before uploading.','error'); $('loginPanel').scrollIntoView({behavior:'smooth'}); return; }
+  if (!prepared.length) { setStatus('Validate your JSON before uploading.','error'); return; }
+  const btn=$('uploadBtn'); btn.disabled=true; $('previewBtn').disabled=true;
+  let uploaded=0;
+  try {
+    const batchId = `${Date.now()}_${currentUser.uid.slice(0,8)}`;
+    for (let start=0; start<prepared.length; start+=400) {
+      const batch=writeBatch(db);
+      const end=Math.min(start+400,prepared.length);
+      for (let i=start;i<end;i++) {
+        const data={...prepared[i],questionNumber:i+1,batchId,uploadedBy:currentUser.uid};
+        const ref=doc(collection(db,'mcq_questions'));
+        batch.set(ref,data);
+      }
+      await batch.commit(); uploaded=end;
+      setStatus(`Uploaded ${uploaded.toLocaleString()} / ${prepared.length.toLocaleString()} questions…`);
+    }
+    $('report').insertAdjacentHTML('afterbegin',`<p class="text-green-700 font-bold mb-2">Upload complete: ${uploaded.toLocaleString()} questions saved.</p>`);
+    setStatus(`Done. ${uploaded.toLocaleString()} questions uploaded successfully.`,'success');
+  } catch(e) {
+    $('report').insertAdjacentHTML('afterbegin',`<p class="text-red-700 font-bold mb-2">Upload stopped after ${uploaded.toLocaleString()} questions.</p><p class="mb-2">${escapeHtml(e.code || '')} ${escapeHtml(e.message)}</p>`);
+    setStatus(`Upload failed after ${uploaded} questions: ${e.message}`,'error');
+  } finally { btn.disabled=false; $('previewBtn').disabled=false; }
+};
+
+try {
+  const app=initializeApp(firebaseConfig); auth=getAuth(app); db=getFirestore(app);
+  onAuthStateChanged(auth,user=>{
+    currentUser=user;
+    $('authState').textContent=user ? (user.displayName || user.email || 'Signed in') : 'Not signed in';
+    $('loginPanel').classList.toggle('hidden',!!user);
+    $('logoutBtn').classList.toggle('hidden',!user);
+  });
+} catch(e) {
+  $('authState').textContent='Firebase initialization error';
+  $('loginMsg').textContent=`${e.code || 'Error'}: ${e.message}`;
+  setStatus('Firebase could not initialize. Check the Firebase web configuration.','error');
+}
+</script>
+</body>
+</html>
