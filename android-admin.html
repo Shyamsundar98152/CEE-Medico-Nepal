@@ -1,381 +1,865 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>CEE Medico Nepal Admin</title>
-<style>
-:root{--bg:#eef5f4;--card:#fff;--ink:#0d2b2e;--mut:#5b7376;--line:#cfe0de;--acc:#0b7a75;--bad:#b3261e;color-scheme:light dark}
-@media(prefers-color-scheme:dark){:root{--bg:#0c1a1c;--card:#132629;--ink:#e4f1f0;--mut:#93aeb0;--line:#28454a;--acc:#1c9c95;--bad:#ff8a80}}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif}
-[hidden]{display:none!important}
-button,input,select,textarea{font:inherit;color:inherit;border:1px solid var(--line);border-radius:8px;background:var(--card);padding:10px 12px;min-height:44px}
-input,select,textarea{width:100%}button{cursor:pointer}button:disabled{opacity:.5}
-.p{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}.d{color:var(--bad)}
-label{display:block;font-size:14px;color:var(--mut);margin:10px 0 4px}
-header{display:flex;justify-content:space-between;align-items:center;padding:10px 16px;border-bottom:3px solid var(--acc);background:var(--card)}
-nav{position:fixed;bottom:0;left:0;right:0;display:flex;overflow-x:auto;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:2}
-nav button{flex:1;border:0;white-space:nowrap}nav .on{background:var(--acc);color:#fff}
-main{padding:16px 16px 100px;max-width:1000px;margin:auto}
-#login{max-width:440px;margin:10vh auto;text-align:center}
-#login-err{margin-top:12px;padding:10px 12px;border:1px solid var(--bad);border-radius:8px;color:var(--bad);background:var(--card);text-align:left;font-size:14px;overflow-wrap:anywhere}
-.row{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.row>input,.row>select{flex:1 1 150px;width:auto}
-.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin:8px 0;overflow-wrap:anywhere}
-small{color:var(--mut)}
-dialog{width:min(680px,100%);max-height:92dvh;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:16px}
-.opt{display:flex;gap:8px;margin:8px 0}.opt input[type=radio]{width:28px;flex:none}
-#toast{position:fixed;left:12px;right:12px;bottom:76px;margin:auto;max-width:520px;background:var(--ink);color:var(--bg);padding:12px;border-radius:8px;z-index:9}
-dialog #toast{position:sticky;bottom:0}
-@media(min-width:800px){nav{top:64px;right:auto;width:190px;flex-direction:column;justify-content:flex-start;border:0;border-right:1px solid var(--line)}nav button{flex:none;text-align:left}main{margin-left:max(190px,calc(50% - 500px));padding-bottom:40px}#toast{bottom:16px}}
-</style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>CEE Medico Nepal Admin</title>
+  <!-- Tailwind CSS for responsive, modern styling -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'media',
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+          colors: {
+            brand: {
+              50: '#eef8f7',
+              100: '#d4efed',
+              500: '#12948e',
+              600: '#0b7a75',
+              700: '#09615e',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    /* Minimal utility polish for dialogs and smooth transitions */
+    dialog::backdrop { background: rgba(0, 0, 0, 0.55); backdrop-filter: blur(2px); }
+    [hidden] { display: none !important; }
+    .nav-active { background-color: #0b7a75; color: #ffffff; }
+    @media (prefers-color-scheme: dark) {
+      .nav-active { background-color: #12948e; color: #ffffff; }
+    }
+  </style>
 </head>
-<body>
-<main id="login">
-  <h1>CEE Medico Nepal</h1>
-  <div class="card">
-    <p><small>Sign in with your authorized admin account.</small></p>
-    <button class="p" id="signin" style="width:100%">Sign in with Google</button>
-    <div style="margin:12px 0;color:var(--mut);font-size:13px">— or use Email / Password —</div>
-    <form id="email-login" style="text-align:left">
-      <label for="em">Admin Email</label>
-      <input id="em" type="email" required placeholder="admin@example.com" autocomplete="username">
-      <label for="pw">Password</label>
-      <input id="pw" type="password" required placeholder="••••••••" autocomplete="current-password">
-      <button class="p" type="submit" style="width:100%;margin-top:10px">Sign in with Email</button>
-    </form>
-    <div id="login-err" role="alert" hidden></div>
-    <p id="login-status" style="margin:10px 0 0;font-size:13px;color:var(--mut)" hidden></p>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen font-sans antialiased">
+
+  <!-- ===================== LOGIN VIEW ===================== -->
+  <main id="login" class="min-h-screen flex items-center justify-center p-4">
+    <div class="w-full max-w-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xl p-6 sm:p-8">
+      <div class="flex flex-col items-center text-center mb-6">
+        <div class="w-14 h-14 rounded-2xl bg-brand-600 text-white flex items-center justify-center font-bold text-xl shadow-md mb-3">
+          CM
+        </div>
+        <h1 class="text-2xl font-bold tracking-tight">CEE Medico Nepal</h1>
+        <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">Admin Dashboard · Sign in with an authorized account</p>
+      </div>
+
+      <!-- Google Sign-In Button -->
+      <button id="signin" type="button" class="w-full flex items-center justify-center gap-3 bg-brand-600 hover:bg-brand-700 text-white font-semibold py-3 px-4 rounded-xl shadow-sm transition active:scale-[0.99] disabled:opacity-60">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <path d="M21.35 11.1h-9.17v2.73h6.51c-.33 3.81-3.5 5.44-6.5 5.44C8.36 19.27 5 16.25 5 12c0-4.1 3.2-7.27 7.2-7.27 3.09 0 4.9 1.97 4.9 1.97L19 4.72S16.56 2 12.1 2C6.42 2 2.03 6.8 2.03 12c0 5.05 4.13 10 10.22 10 5.35 0 9.25-3.67 9.25-9.09 0-1.15-.15-1.81-.15-1.81Z"/>
+        </svg>
+        Sign in with Google
+      </button>
+
+      <div class="flex items-center my-5 gap-3 text-xs text-slate-400">
+        <div class="flex-1 h-px bg-slate-200 dark:bg-slate-800"></div>
+        <span>OR EMAIL &amp; PASSWORD</span>
+        <div class="flex-1 h-px bg-slate-200 dark:bg-slate-800"></div>
+      </div>
+
+      <!-- Email / Password Login Form (Reliable fallback for sandbox/WebView) -->
+      <form id="email-login" class="space-y-4">
+        <div>
+          <label for="em" class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Admin Email</label>
+          <input id="em" type="email" required autocomplete="username" placeholder="admin@ceemedico.com"
+            class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
+        </div>
+        <div>
+          <label for="pw" class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Password</label>
+          <input id="pw" type="password" required autocomplete="current-password" placeholder="••••••••"
+            class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
+        </div>
+        <button id="email-submit" type="submit" class="w-full bg-slate-900 hover:bg-slate-800 dark:bg-slate-100 dark:hover:bg-white dark:text-slate-900 text-white font-semibold py-2.5 px-4 rounded-xl transition disabled:opacity-60">
+          Sign in with Email
+        </button>
+      </form>
+
+      <!-- Inline Error & Status Messages -->
+      <div id="login-err" role="alert" hidden class="mt-4 p-3 rounded-xl border border-red-300 dark:border-red-800 bg-red-50 dark:bg-red-950/60 text-red-700 dark:text-red-300 text-sm break-words"></div>
+      <p id="login-status" hidden class="mt-4 text-center text-xs text-slate-500 dark:text-slate-400"></p>
+    </div>
+  </main>
+
+  <!-- ===================== MAIN APP VIEW ===================== -->
+  <div id="app" hidden class="min-h-screen flex flex-col">
+    <!-- Top Header -->
+    <header class="sticky top-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur border-b border-slate-200 dark:border-slate-800 px-4 py-3 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-brand-600 text-white flex items-center justify-center font-bold text-sm shrink-0">CM</div>
+        <div class="min-w-0">
+          <h1 class="font-bold text-base leading-tight truncate">CEE Medico Nepal Admin</h1>
+          <p id="admin-badge" class="text-xs text-slate-500 dark:text-slate-400 truncate"></p>
+        </div>
+      </div>
+      <button id="signout" type="button" class="px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-800 transition shrink-0">
+        Sign out
+      </button>
+    </header>
+
+    <div class="flex-1 flex flex-col md:flex-row">
+      <!-- Navigation (Bottom bar on mobile, Sidebar on desktop) -->
+      <nav id="nav" class="fixed md:sticky bottom-0 md:top-[65px] left-0 right-0 md:w-56 md:h-[calc(100vh-65px)] z-20 bg-white dark:bg-slate-900 border-t md:border-t-0 md:border-r border-slate-200 dark:border-slate-800 flex md:flex-col overflow-x-auto md:overflow-y-auto p-1.5 md:p-3 gap-1 shrink-0"></nav>
+
+      <!-- Main Workspace -->
+      <main class="flex-1 w-full max-w-5xl mx-auto p-4 sm:p-6 pb-24 md:pb-12 space-y-6">
+
+        <!-- 1. MCQs Tab -->
+        <section data-p="MCQs" class="space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 class="text-xl font-bold">MCQ Bank</h2>
+              <p id="count" class="text-sm text-slate-500 dark:text-slate-400">Loading questions...</p>
+            </div>
+            <div class="flex gap-2">
+              <button id="reload" type="button" class="px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-800 transition">Refresh</button>
+              <button id="add" type="button" class="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold shadow-sm transition">+ Add MCQ</button>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap gap-3">
+            <input id="q" type="search" placeholder="Search loaded MCQs (question, subject, chapter)..."
+              class="flex-1 min-w-[200px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
+            <select id="fe" class="w-full sm:w-44 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"></select>
+          </div>
+
+          <div id="list" class="grid gap-3"></div>
+          <div class="flex justify-center pt-2">
+            <button id="more" type="button" hidden class="px-5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-800 transition">Load more</button>
+          </div>
+        </section>
+
+        <!-- 2. Bulk Import Tab -->
+        <section data-p="Import" hidden class="space-y-4">
+          <div>
+            <h2 class="text-xl font-bold">Bulk JSON Import</h2>
+            <p class="text-sm text-slate-500 dark:text-slate-400">Upload one or more JSON files or paste JSON directly to validate and batch-import MCQs into Firestore.</p>
+          </div>
+          <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-6 space-y-4">
+            <div>
+              <label for="ie" class="block text-sm font-medium mb-1">Default exam (for items without one)</label>
+              <select id="ie" class="w-full sm:w-56 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3.5 py-2.5 text-sm"></select>
+            </div>
+            <div>
+              <label for="files" class="block text-sm font-medium mb-1">Upload JSON files</label>
+              <input id="files" type="file" accept=".json" multiple class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-brand-600 file:text-white file:text-xs file:font-semibold">
+            </div>
+            <div>
+              <label for="paste" class="block text-sm font-medium mb-1">Or paste JSON</label>
+              <textarea id="paste" rows="8" placeholder='[{"question":"...","options":["A","B","C","D"],"correct":0,"subject":"Biology","chapter":"Cell"}]'
+                class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3.5 py-2.5 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-brand-500"></textarea>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button id="check" type="button" class="px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-800 transition">Validate JSON</button>
+              <button id="import" type="button" disabled class="px-5 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold shadow-sm transition disabled:opacity-50">Import Valid MCQs</button>
+            </div>
+          </div>
+          <div id="report" class="space-y-2"></div>
+        </section>
+
+        <!-- 3. Realtime DB Content Tab -->
+        <section data-p="Content" hidden class="space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 class="text-xl font-bold">App Content</h2>
+              <p class="text-sm text-slate-500 dark:text-slate-400">Manage courses, subjects, chapters, notes, lectures, quizzes, mock tests, and announcements.</p>
+            </div>
+            <button id="cadd" type="button" class="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold shadow-sm transition">+ Add item</button>
+          </div>
+          <select id="type" class="w-full sm:w-64 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3.5 py-2.5 text-sm"></select>
+          <div id="clist" class="grid gap-3"></div>
+        </section>
+
+        <!-- 4. Users Tab -->
+        <section data-p="Users" hidden class="space-y-4">
+          <div>
+            <h2 class="text-xl font-bold">User Management</h2>
+            <p class="text-sm text-slate-500 dark:text-slate-400">Database security rules permit looking up one user at a time by UID.</p>
+          </div>
+          <div class="flex flex-wrap gap-3">
+            <input id="uid" placeholder="Enter Firebase User UID..."
+              class="flex-1 min-w-[220px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3.5 py-2.5 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-brand-500">
+            <button id="find" type="button" class="px-5 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold shadow-sm transition">Open user</button>
+          </div>
+          <div id="user" class="space-y-3"></div>
+        </section>
+
+        <!-- 5. Settings Tab -->
+        <section data-p="Settings" hidden class="space-y-4">
+          <div>
+            <h2 class="text-xl font-bold">App Settings &amp; Config</h2>
+            <p class="text-sm text-slate-500 dark:text-slate-400">Manage Android version config, pricing currency, and feature flags.</p>
+          </div>
+          <select id="spath" class="w-full sm:w-64 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3.5 py-2.5 text-sm">
+            <option>app_config/android</option>
+            <option>pricing</option>
+            <option>feature_flags</option>
+          </select>
+          <div id="settings" class="space-y-3"></div>
+        </section>
+
+        <!-- 6. Leaderboards Tab -->
+        <section data-p="Ranks" hidden class="space-y-4">
+          <div>
+            <h2 class="text-xl font-bold">Quiz Leaderboards</h2>
+            <p class="text-sm text-slate-500 dark:text-slate-400">Read-only view of daily and weekly quiz rankings.</p>
+          </div>
+          <div class="flex flex-wrap gap-3">
+            <select id="period" class="w-full sm:w-40 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3.5 py-2.5 text-sm">
+              <option>daily</option>
+              <option>weekly</option>
+            </select>
+            <input id="quiz" placeholder="Quiz ID"
+              class="flex-1 min-w-[200px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
+            <button id="rank" type="button" class="px-5 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold shadow-sm transition">Show</button>
+          </div>
+          <div id="ranks" class="grid gap-2"></div>
+        </section>
+
+      </main>
+    </div>
   </div>
-</main>
-<div id="app" hidden>
-<header><b>CEE Medico Nepal Admin</b><button id="signout">Sign out</button></header>
-<nav id="nav"></nav>
-<main>
-<section data-p="MCQs">
-<div class="row"><button class="p" id="add">Add MCQ</button><button id="reload">Refresh</button><span id="count"></span></div>
-<div class="row"><input id="q" type="search" placeholder="Search loaded MCQs"><select id="fe"></select></div>
-<div id="list"></div><button id="more">Load more</button>
-</section>
-<section data-p="Import" hidden>
-<label>Exam for items that have none</label><select id="ie"></select>
-<label>JSON files</label><input id="files" type="file" accept=".json" multiple>
-<label>Or paste JSON</label><textarea id="paste" rows="8"></textarea>
-<div class="row"><button id="check">Check</button><button class="p" id="import" disabled>Import</button></div><div id="report"></div>
-</section>
-<section data-p="Content" hidden>
-<div class="row"><select id="type"></select><button class="p" id="cadd">Add item</button></div><div id="clist"></div>
-</section>
-<section data-p="Users" hidden>
-<p><small>The database rules allow opening one user at a time, by UID.</small></p>
-<div class="row"><input id="uid" placeholder="User UID"><button class="p" id="find">Open user</button></div><div id="user"></div>
-</section>
-<section data-p="Settings" hidden>
-<div class="row"><select id="spath"><option>app_config/android</option><option>pricing</option><option>feature_flags</option></select></div>
-<div id="settings"></div>
-</section>
-<section data-p="Ranks" hidden>
-<div class="row"><select id="period"><option>daily</option><option>weekly</option></select><input id="quiz" placeholder="Quiz ID"><button class="p" id="rank">Show</button></div><div id="ranks"></div>
-</section>
-</main></div>
-<dialog id="dlg"><form id="form"></form></dialog>
-<div id="toast" role="status" hidden></div>
 
-<script type="module">
-const V="https://www.gstatic.com/firebasejs/11.10.0/firebase-";
-const {initializeApp}=await import(V+"app.js");
-const A=await import(V+"auth.js"),R=await import(V+"database.js"),F=await import(V+"firestore.js");
-const firebaseConfig={
-  apiKey:"AIzaSyB9bO5dWQKlCuycOWmKT2aWMHMGcIpkwkw",
-  authDomain:"cee-medico-nepal-ug.firebaseapp.com",
-  databaseURL:"https://cee-medico-nepal-ug-default-rtdb.firebaseio.com",
-  projectId:"cee-medico-nepal-ug",
-  storageBucket:"cee-medico-nepal-ug.firebasestorage.app",
-  messagingSenderId:"795779145458",
-  appId:"1:795779145458:web:fba6e47aa4e64200647a6b"
-};
-const app=initializeApp(firebaseConfig);
-const auth=A.getAuth(app),rt=R.getDatabase(app),db=F.getFirestore(app),MC="mcq_questions";
-const $=id=>document.getElementById(id);
-const esc=v=>String(v??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
-const EXAMS=["CEE","NEET","IOE"];
-const opts=(a,s)=>a.map(x=>`<option${x===s?" selected":""}>${esc(x)}</option>`).join("");
-const field=(n,v="",type="text",label=n)=>`<label>${esc(label)}</label><input name="${esc(n)}" type="${type}" value="${esc(v)}">`;
-let timer;
-function toast(t){const e=$("toast");($("dlg").open?$("dlg"):document.body).append(e);e.textContent=t;e.hidden=false;clearTimeout(timer);timer=setTimeout(()=>e.hidden=true,4500)}
-function setLoginError(msg){
-  const el=$("login-err");
-  if(!msg){el.hidden=true;el.textContent="";return;}
-  el.textContent=msg;el.hidden=false;
-}
-function setLoginStatus(msg){
-  const el=$("login-status");
-  if(!msg){el.hidden=true;el.textContent="";return;}
-  el.textContent=msg;el.hidden=false;
-}
-function formatAuthError(err){
-  const code=err?.code||"";
-  if(code==="auth/operation-not-supported-in-this-environment"){
-    return "Cannot use Google popup/redirect from this environment (e.g. file:// or sandboxed iframe). Use Email/Password login below or open via http://localhost / https://.";
-  }
-  if(code==="auth/unauthorized-domain"){
-    return `Domain "${location.hostname}" is not authorized in Firebase Auth. Add it in Firebase Console -> Authentication -> Settings -> Authorized domains.`;
-  }
-  if(code==="auth/popup-blocked"||code==="auth/popup-closed-by-user"){
-    return "Sign-in popup was blocked or closed. Please allow popups or use Email/Password login below.";
-  }
-  if(code==="auth/invalid-credential"||code==="auth/wrong-password"||code==="auth/user-not-found"){
-    return "Invalid email or password.";
-  }
-  if(code==="auth/network-request-failed"){
-    return "Network error during sign-in. Check your internet connection and try again.";
-  }
-  return err?.message||"Sign-in failed. Please try again.";
-}
-const run=f=>async e=>{if(e?.type==="submit")e.preventDefault();try{await f(e)}catch(x){console.error(x);toast(x.message)}};
-const on=(id,f,ev="click")=>$(id).addEventListener(ev,run(f));
-const read=async p=>(await R.get(R.ref(rt,p))).val();
+  <!-- ===================== REUSABLE MODAL DIALOG ===================== -->
+  <dialog id="dlg" class="w-[min(680px,95vw)] max-h-[90dvh] rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-2xl p-0 overflow-hidden">
+    <form id="form" class="p-5 sm:p-6 overflow-y-auto max-h-[88dvh] space-y-3"></form>
+  </dialog>
 
-function modal(title,html,save,del){
-  $("form").innerHTML=`<h3>${esc(title)}</h3>${html}<div class="row"><button class="p">Save</button>${del?'<button type="button" class="d" id="del">Delete</button>':""}<button type="button" id="close">Close</button></div>`;
-  $("close").onclick=()=>$("dlg").close();
-  if(del)$("del").onclick=run(async()=>{await del();$("dlg").close();toast("Deleted")});
-  $("form").onsubmit=run(async()=>{const b=$("form").querySelector(".p");b.disabled=true;try{await save(new FormData($("form")))}finally{b.disabled=false}});
-  $("dlg").showModal();
-}
-$("dlg").addEventListener("keydown",e=>{if((e.ctrlKey||e.metaKey)&&e.key==="Enter")$("form").requestSubmit()});
+  <!-- Toast Notification -->
+  <div id="toast" role="status" hidden class="fixed bottom-20 md:bottom-6 left-1/2 -translate-x-1/2 z-50 max-w-[90vw] px-4 py-2.5 rounded-xl bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 text-sm font-medium shadow-lg"></div>
 
-/* Sign in & Auth initialization */
-const provider=new A.GoogleAuthProvider();
-provider.setCustomParameters({prompt:"select_account"});
+  <!-- ===================== FIREBASE APPLICATION LOGIC ===================== -->
+  <script type="module">
+    const V = "https://www.gstatic.com/firebasejs/11.10.0/firebase-";
+    const { initializeApp } = await import(V + "app.js");
+    const A = await import(V + "auth.js");
+    const R = await import(V + "database.js");
+    const F = await import(V + "firestore.js");
 
-// Ensure local persistence so sessions survive refreshes & redirects
-await A.setPersistence(auth,A.browserLocalPersistence).catch(e=>console.warn("Persistence warning:",e));
+    const firebaseConfig = {
+      apiKey: "AIzaSyB9bO5dWQKlCuycOWmKT2aWMHMGcIpkwkw",
+      authDomain: "cee-medico-nepal-ug.firebaseapp.com",
+      databaseURL: "https://cee-medico-nepal-ug-default-rtdb.firebaseio.com",
+      projectId: "cee-medico-nepal-ug",
+      storageBucket: "cee-medico-nepal-ug.firebasestorage.app",
+      messagingSenderId: "795779145458",
+      appId: "1:795779145458:web:fba6e47aa4e64200647a6b"
+    };
 
-// Handle redirect sign-in result BEFORE attaching listener so we don't flash logged-out state
-try{
-  setLoginStatus("Checking sign-in status...");
-  const cred=await A.getRedirectResult(auth);
-  if(cred?.user){
-    setLoginStatus("Signed in! Verifying admin access...");
-  }else{
-    setLoginStatus("");
-  }
-}catch(err){
-  setLoginStatus("");
-  console.error("Redirect result error:",err);
-  const msg=formatAuthError(err);
-  setLoginError(msg);
-  toast(msg);
-}
+    const app = initializeApp(firebaseConfig);
+    const auth = A.getAuth(app);
+    const rt = R.getDatabase(app);
+    const db = F.getFirestore(app);
+    const MC = "mcq_questions";
 
-on("signin",async()=>{
-  setLoginError("");
-  const btn=$("signin");
-  btn.disabled=true;
-  try{
-    if(location.protocol==="file:"){
-      throw Object.assign(new Error("Local file:// protocol is not supported for Google sign-in."),{code:"auth/operation-not-supported-in-this-environment"});
+    // Helper utilities
+    const $ = id => document.getElementById(id);
+    const esc = v => String(v ?? "").replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";");
+    const EXAMS = ["CEE", "NEET", "IOE"];
+    const opts = (a, s) => a.map(x => `<option${x === s ? " selected" : ""}>${esc(x)}</option>`).join("");
+    const field = (n, v = "", type = "text", label = n) => `
+      <div>
+        <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1 uppercase tracking-wide">${esc(label)}</label>
+        <input name="${esc(n)}" type="${type}" value="${esc(v)}"
+          class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
+      </div>`;
+
+    let toastTimer;
+    function toast(msg) {
+      const e = $("toast");
+      ($("dlg").open ? $("dlg") : document.body).append(e);
+      e.textContent = msg;
+      e.hidden = false;
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { e.hidden = true; }, 4500);
     }
-    setLoginStatus("Opening Google sign-in...");
-    await A.signInWithPopup(auth,provider);
-  }catch(err){
-    // Fallback to redirect flow if popup is blocked or unsupported (e.g. Android WebView)
-    if(err?.code==="auth/popup-blocked"||err?.code==="auth/cancelled-popup-request"){
-      setLoginStatus("Popup blocked; redirecting to Google sign-in...");
-      await A.signInWithRedirect(auth,provider);
-      return;
+
+    function setLoginError(msg) {
+      const el = $("login-err");
+      if (!msg) { el.hidden = true; el.textContent = ""; return; }
+      el.textContent = msg;
+      el.hidden = false;
     }
-    setLoginStatus("");
-    const msg=formatAuthError(err);
-    setLoginError(msg);
-    throw Error(msg);
-  }finally{
-    btn.disabled=false;
-  }
-});
 
-on("email-login",async()=>{
-  setLoginError("");
-  setLoginStatus("Signing in...");
-  try{
-    await A.signInWithEmailAndPassword(auth,$("em").value.trim(),$("pw").value);
-  }catch(err){
-    setLoginStatus("");
-    const msg=formatAuthError(err);
-    setLoginError(msg);
-    throw Error(msg);
-  }
-},"submit");
+    function setLoginStatus(msg) {
+      const el = $("login-status");
+      if (!msg) { el.hidden = true; el.textContent = ""; return; }
+      el.textContent = msg;
+      el.hidden = false;
+    }
 
-on("signout",async()=>{
-  setLoginError("");
-  setLoginStatus("");
-  await A.signOut(auth);
-});
+    function formatAuthError(err) {
+      const code = err?.code || "";
+      if (code === "auth/operation-not-supported-in-this-environment") {
+        return "Google Sign-In cannot run from this environment (file://, blob:, or sandboxed preview). Use Email/Password login below or host on localhost / Firebase Hosting.";
+      }
+      if (code === "auth/unauthorized-domain") {
+        if (!location.hostname || location.protocol === "blob:") {
+          return "Google Sign-In cannot run inside a sandboxed preview (blob: URL). Use Email/Password login below, or deploy to Firebase Hosting.";
+        }
+        return `Domain "${location.hostname}" is not authorized in Firebase Auth. Add it in Firebase Console → Authentication → Settings → Authorized domains.`;
+      }
+      if (code === "auth/popup-blocked" || code === "auth/popup-closed-by-user") {
+        return "Sign-in popup was blocked or closed. Allow popups for this site or use Email/Password login below.";
+      }
+      if (code === "auth/invalid-credential" || code === "auth/wrong-password" || code === "auth/user-not-found") {
+        return "Invalid email or password.";
+      }
+      if (code === "auth/network-request-failed") {
+        return "Network error during sign-in. Check your internet connection and try again.";
+      }
+      return err?.message || "Sign-in failed. Please try again.";
+    }
 
-A.onAuthStateChanged(auth,run(async u=>{
-  if(!u){
-    $("app").hidden=true;$("login").hidden=false;
-    setLoginStatus("");
-    return;
-  }
-  setLoginStatus(`Verifying admin access for ${u.email||u.uid}...`);
-  try{
-    const isAdmin=await read("admins/"+u.uid);
-    if(isAdmin!==true){
-      await A.signOut(auth);
+    const run = f => async e => {
+      if (e?.type === "submit") e.preventDefault();
+      try { await f(e); } catch (x) { console.error(x); toast(x.message || String(x)); }
+    };
+    const on = (id, f, ev = "click") => $(id).addEventListener(ev, run(f));
+    const read = async p => (await R.get(R.ref(rt, p))).val();
+
+    // Reusable modal dialog (no native alert/confirm)
+    function modal(title, html, save, del) {
+      $("form").innerHTML = `
+        <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
+          <h3 class="text-lg font-bold">${esc(title)}</h3>
+          <button type="button" id="close-x" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800" aria-label="Close">✕</button>
+        </div>
+        <div class="space-y-3 py-1">${html}</div>
+        <div class="flex flex-wrap items-center justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
+          ${del ? '<button type="button" id="del" class="mr-auto px-4 py-2 rounded-xl border border-red-300 dark:border-red-800 text-red-600 dark:text-red-400 text-sm font-medium hover:bg-red-50 dark:hover:bg-red-950/50 transition">Delete</button>' : ""}
+          <button type="button" id="close" class="px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-800 transition">Cancel</button>
+          <button type="submit" class="px-5 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold shadow-sm transition disabled:opacity-60">Save</button>
+        </div>`;
+      const close = () => $("dlg").close();
+      $("close").onclick = close;
+      $("close-x").onclick = close;
+      if (del) {
+        $("del").onclick = run(async () => {
+          const btn = $("del");
+          btn.disabled = true;
+          try { await del(); close(); toast("Deleted"); } finally { btn.disabled = false; }
+        });
+      }
+      $("form").onsubmit = run(async () => {
+        const b = $("form").querySelector("button[type=submit]");
+        b.disabled = true;
+        try { await save(new FormData($("form"))); } finally { b.disabled = false; }
+      });
+      $("dlg").showModal();
+    }
+
+    $("dlg").addEventListener("keydown", e => {
+      if ((e.ctrlKey || e.metaKey) && e.key === "Enter") $("form").requestSubmit();
+    });
+
+    /* ===================== AUTHENTICATION ===================== */
+    const provider = new A.GoogleAuthProvider();
+    provider.setCustomParameters({ prompt: "select_account" });
+
+    await A.setPersistence(auth, A.browserLocalPersistence).catch(e => console.warn("Persistence warning:", e));
+
+    try {
+      setLoginStatus("Checking sign-in status...");
+      const cred = await A.getRedirectResult(auth);
+      setLoginStatus(cred?.user ? "Signed in! Verifying admin access..." : "");
+    } catch (err) {
       setLoginStatus("");
-      const msg=`Account ${u.email||u.uid} is not registered as an admin (admins/${u.uid} !== true).`;
+      const msg = formatAuthError(err);
       setLoginError(msg);
-      throw Error(msg);
+      toast(msg);
     }
-    setLoginError("");
-    setLoginStatus("");
-    $("app").hidden=false;$("login").hidden=true;
-    await load(true);
-  }catch(err){
-    setLoginStatus("");
-    const msg=err?.message?.includes("Permission denied")
-      ?`Database permission denied reading admins/${u.uid}. Ensure your Firebase rules allow authenticated users to read their own admin flag.`
-      :err.message;
-    setLoginError(msg);
-    throw Error(msg);
-  }
-}));
 
-const pages=[...document.querySelectorAll("[data-p]")];
-$("nav").innerHTML=pages.map((s,i)=>`<button class="${i?"":"on"}">${s.dataset.p}</button>`).join("");
-[...$("nav").children].forEach((b,i)=>b.onclick=run(async()=>{
-  pages.forEach((s,j)=>s.hidden=i!==j);[...$("nav").children].forEach(x=>x.classList.toggle("on",x===b));
-  if(i===2)await content();if(i===4)await settings();
-}));
+    on("signin", async () => {
+      setLoginError("");
+      const btn = $("signin");
+      btn.disabled = true;
+      let popupTimer;
+      try {
+        if (["file:", "blob:", "data:"].includes(location.protocol) || !location.hostname) {
+          throw Object.assign(new Error("Google sign-in is not supported in this preview environment."), {
+            code: "auth/operation-not-supported-in-this-environment"
+          });
+        }
+        setLoginStatus("Opening Google sign-in popup...");
+        popupTimer = setTimeout(() => {
+          setLoginStatus("Still waiting for popup. Allow popups for this site or use Email / Password below.");
+        }, 6000);
+        await A.signInWithPopup(auth, provider);
+        setLoginStatus("Signed in! Verifying admin access...");
+      } catch (err) {
+        if (err?.code === "auth/popup-blocked" || err?.code === "auth/cancelled-popup-request") {
+          setLoginStatus("Popup blocked; redirecting to Google sign-in...");
+          await A.signInWithRedirect(auth, provider);
+          return;
+        }
+        setLoginStatus("");
+        const msg = formatAuthError(err);
+        setLoginError(msg);
+        throw Error(msg);
+      } finally {
+        clearTimeout(popupTimer);
+        btn.disabled = false;
+      }
+    });
 
-/* MCQs */
-let rows=[],last=null,keep={exam:"CEE",subject:"",chapter:""};
-$("fe").innerHTML='<option value="">All exams</option>'+opts(EXAMS);$("ie").innerHTML=opts(EXAMS);
-async function load(reset){
-  if(reset){rows=[];last=null}
-  const s=await F.getDocs(F.query(F.collection(db,MC),...(last?[F.startAfter(last)]:[]),F.limit(200)));
-  rows.push(...s.docs.map(d=>({id:d.id,...d.data()})));last=s.docs.at(-1)||last;$("more").hidden=s.size<200;draw();
-  const n=await F.getCountFromServer(F.collection(db,MC));$("count").textContent=`${rows.length} of ${n.data().count} loaded`;
-}
-function draw(){
-  const q=$("q").value.toLowerCase(),e=$("fe").value;
-  const m=rows.filter(r=>(!e||r.exam===e)&&`${r.question} ${r.subject} ${r.chapter}`.toLowerCase().includes(q));
-  $("list").innerHTML=m.slice(0,200).map(r=>`<div class="card" tabindex="0" data-id="${esc(r.id)}">${esc(r.question)}<br><small>${esc(r.exam||"No exam")}, ${esc(r.subject)}, ${esc(r.chapter)}${r.active===false?", hidden from students":""}</small></div>`).join("")||"<p>No MCQs match.</p>";
-}
-function mcq(r){
-  const o=r?.options||["","","",""],d=r||keep;
-  modal(r?"Edit MCQ":"Add MCQ",`<label>Exam</label><select name="exam">${opts(EXAMS,d.exam)}</select>${field("subject",d.subject)}${field("chapter",d.chapter)}<label>Question</label><textarea name="question" rows="3" required>${esc(r?.question)}</textarea><label>Options (select the correct one)</label>${[...Array(Math.max(4,o.length))].map((_,i)=>`<div class="opt"><input type="radio" name="correct" value="${i}" aria-label="Correct option ${i+1}" ${r&&Number(r.correct)===i?"checked":""}><input name="o${i}" placeholder="Option ${"ABCDEFGH"[i]||i+1}" value="${esc(o[i])}"></div>`).join("")}<label>Explanation</label><textarea name="explanation">${esc(r?.explanation)}</textarea><label>Difficulty</label><select name="difficulty">${opts(["Easy","Medium","Hard"],r?.difficulty||"Medium")}</select><label>Visibility</label><select name="active"><option value="1">Active</option><option value="0" ${r?.active===false?"selected":""}>Hidden</option></select>`,
-  async f=>{
-    const all=[...f.keys()].filter(k=>/^o\d+$/.test(k)).map(k=>f.get(k).trim()),options=all.filter(Boolean),c=f.get("correct");
-    if(c===null||!all[c])throw Error("Select a filled option as the correct answer.");
-    const x={};for(const k of ["exam","subject","chapter","question","explanation","difficulty"])x[k]=f.get(k).trim();
-    const correct=all.slice(0,+c).filter(Boolean).length;
-    Object.assign(x,{options,correct,answer:options[correct],active:f.get("active")==="1",updatedAt:F.serverTimestamp()});
-    check(x);
-    if(r)await F.updateDoc(F.doc(db,MC,r.id),x);else await F.addDoc(F.collection(db,MC),{...x,createdAt:F.serverTimestamp()});
-    keep=x;$("dlg").close();await load(true);toast("Saved");if(!r)mcq();
-  },r&&(async()=>{await F.deleteDoc(F.doc(db,MC,r.id));await load(true)}));
-}
-function check(x){
-  if(!EXAMS.includes(x.exam))throw Error("Exam must be CEE, NEET or IOE.");
-  if(!x.question||!x.subject||!x.chapter)throw Error("Question, subject and chapter are required.");
-  if(x.options.length<2||!(x.correct>=0&&x.correct<x.options.length))throw Error("Needs two or more options and a valid correct answer.");
-}
-on("add",()=>mcq());on("reload",()=>load(true));on("more",()=>load());on("q",draw,"input");on("fe",draw,"change");
-const pick=e=>{const c=e.target.closest("[data-id]");if(c&&(e.type==="click"||e.key==="Enter")){e.preventDefault();return c.dataset.id}};
-for(const ev of ["click","keydown"]){on("list",e=>{const id=pick(e);if(id)mcq(rows.find(r=>r.id===id))},ev);on("clist",e=>{const id=pick(e);if(id)item(id)},ev)}
+    on("email-login", async () => {
+      setLoginError("");
+      setLoginStatus("Signing in...");
+      const btn = $("email-submit");
+      btn.disabled = true;
+      try {
+        await A.signInWithEmailAndPassword(auth, $("em").value.trim(), $("pw").value);
+      } catch (err) {
+        setLoginStatus("");
+        const msg = formatAuthError(err);
+        setLoginError(msg);
+        throw Error(msg);
+      } finally {
+        btn.disabled = false;
+      }
+    }, "submit");
 
-/* Import */
-let ready=[];
-function walk(n,ctx,out){
-  if(!n||typeof n!=="object")return out;
-  if(Array.isArray(n)){n.forEach(v=>walk(v,ctx,out));return out}
-  const c={...ctx};for(const k of ["exam","subject","chapter"])if(n[k])c[k]=String(n[k]);
-  if(n.question&&n.options){
-    const options=Object.values(n.options).map(v=>String(v).trim()),raw=n.correct??n.answer,s=String(raw??"").trim();
-    let i=typeof raw==="number"?raw:options.indexOf(s);
-    if(i<0&&/^[A-H]$/i.test(s))i=s.toUpperCase().charCodeAt(0)-65;
-    if(i<0&&/^\d+$/.test(s))i=+s;
-    out.push({...c,question:String(n.question).trim(),options,correct:i,answer:options[i],explanation:n.explanation||"",difficulty:n.difficulty||"Medium",active:n.active!==false});
-  }else for(const [k,v] of Object.entries(n)){
-    const next={...c};
-    if(/^(physics|chemistry|botany|zoology|biology|english|iq|mathematics)$/i.test(k))next.subject=k;else if(Array.isArray(v)&&!/^(questions|mcqs|data)$/i.test(k))next.chapter=k;
-    walk(v,next,out);
-  }
-  return out;
-}
-const stale=()=>{ready=[];$("import").disabled=true};
-for(const id of ["files","paste","ie"])$(id).addEventListener("input",stale);
-on("check",async()=>{
-  stale();const texts=await Promise.all([...$("files").files].map(f=>f.text()));if($("paste").value.trim())texts.push($("paste").value);
-  const all=texts.flatMap(t=>walk(JSON.parse(t),{exam:$("ie").value},[])),bad=[];
-  all.forEach((x,i)=>{try{check(x);ready.push(x)}catch(e){bad.push(`Item ${i+1}: ${e.message}`)}});
-  $("report").innerHTML=`<p><b>${ready.length} ready, ${bad.length} skipped</b></p>${bad.slice(0,10).map(b=>`<div class="card d">${esc(b)}</div>`).join("")}`;
-  $("import").disabled=!ready.length;
-});
-on("import",async()=>{
-  $("import").disabled=true;let done=0;const total=ready.length;
-  try{while(ready.length){const b=F.writeBatch(db),part=ready.slice(0,400);part.forEach(x=>b.set(F.doc(F.collection(db,MC)),{...x,createdAt:F.serverTimestamp(),updatedAt:F.serverTimestamp()}));await b.commit();ready.splice(0,part.length);done+=part.length;toast(`Imported ${done} of ${total}`)}}
-  finally{$("import").disabled=!ready.length}
-  await F.addDoc(F.collection(db,"mcq_import_batches"),{total:done,createdAt:F.serverTimestamp()});await load(true);
-});
+    on("signout", async () => {
+      setLoginError("");
+      setLoginStatus("");
+      await A.signOut(auth);
+    });
 
-/* Realtime Database content */
-const T={courses:"title code order",subjects:"title exam courseId order",chapters:"title exam subject order",notes:"title exam subject chapter url",lectures:"title exam subject chapter url",daily_quizzes:"title exam startAt endAt",weekly_quizzes:"title exam startAt endAt",mock_tests:"title exam startAt",announcements:"title message"};
-let items={};
-$("type").innerHTML=opts(Object.keys(T));
-async function content(){
-  items=await read("content/"+$("type").value)||{};
-  $("clist").innerHTML=Object.entries(items).sort((a,b)=>(a[1].order??0)-(b[1].order??0)).map(([k,v])=>`<div class="card" tabindex="0" data-id="${esc(k)}">${esc(v.title||v.name||k)}<br><small>${v.active===false?"Hidden":"Active"}</small></div>`).join("")||"<p>Nothing here yet. Add the first item.</p>";
-}
-const local=ms=>ms?new Date(ms-new Date(ms).getTimezoneOffset()*6e4).toISOString().slice(0,16):"";
-function item(id){
-  const type=$("type").value,v=items[id]||{},keys=T[type].split(" "),isTime=k=>k.endsWith("At");
-  const extra=Object.fromEntries(Object.entries(v).filter(([k])=>!keys.includes(k)&&k!=="active"&&k!=="createdAt"));
-  modal((id?"Edit ":"Add ")+type,keys.map(k=>field(k,isTime(k)?local(v[k]):v[k],isTime(k)?"datetime-local":k==="order"?"number":"text")).join("")+`<label>Visibility</label><select name="active"><option value="1">Active</option><option value="0" ${v.active===false?"selected":""}>Hidden</option></select><label>Other fields (JSON, such as quiz questions)</label><textarea name="extra" rows="5">${esc(JSON.stringify(extra,null,2))}</textarea>`,
-  async f=>{
-    const x={...JSON.parse(f.get("extra")||"{}"),active:f.get("active")==="1",createdAt:v.createdAt||Date.now()};
-    for(const k of keys){const s=f.get(k).trim();if(s)x[k]=isTime(k)?new Date(s).getTime():k==="order"?+s:s}
-    await R.set(id?R.ref(rt,`content/${type}/${id}`):R.push(R.ref(rt,"content/"+type)),x);$("dlg").close();await content();toast("Saved");
-  },id&&(async()=>{await R.remove(R.ref(rt,`content/${type}/${id}`));await content()}));
-}
-on("type",content,"change");on("cadd",()=>item());
+    A.onAuthStateChanged(auth, run(async u => {
+      if (!u) {
+        $("app").hidden = true;
+        $("login").hidden = false;
+        setLoginStatus("");
+        return;
+      }
+      setLoginStatus(`Verifying admin access for ${u.email || u.uid}...`);
+      try {
+        const isAdmin = await read("admins/" + u.uid);
+        if (isAdmin !== true) {
+          await A.signOut(auth);
+          setLoginStatus("");
+          const msg = `Account ${u.email || u.uid} is not registered as an admin (admins/${u.uid} !== true).`;
+          setLoginError(msg);
+          throw Error(msg);
+        }
+        $("admin-badge").textContent = u.email || u.uid;
+        setLoginError("");
+        setLoginStatus("");
+        $("app").hidden = false;
+        $("login").hidden = true;
+        await load(true);
+      } catch (err) {
+        setLoginStatus("");
+        const msg = err?.message?.includes("Permission denied")
+          ? `Permission denied reading admins/${u.uid}. Check Realtime Database rules.`
+          : err.message;
+        setLoginError(msg);
+        throw Error(msg);
+      }
+    }));
 
-/* Users */
-on("find",async()=>{
-  $("user").innerHTML="";const id=$("uid").value.trim();if(!/^[^.#$\[\]\/]+$/.test(id))throw Error("Enter a valid UID.");
-  const u=await read("users/"+id);if(!u)throw Error("No user with that UID.");
-  const p=u.profile||{},t=u.trial;
-  $("user").innerHTML=`<div class="card"><b>${esc(p.name||"No name")}</b><br><small>Trial: ${t?"ends "+esc(new Date(t.expiresAt).toLocaleString()):"none"}. Submissions: ${Object.keys(u.quiz_submissions||{}).length}</small></div><div class="row"><button id="edit" class="p">Edit access</button><button id="trial">Give 3-day trial</button></div>`;
-  $("edit").onclick=()=>modal("Edit user",field("name",p.name)+field("role",p.role)+field("subscriptionStatus",p.subscriptionStatus)+`<label>Premium</label><select name="isPremium"><option value="0">No</option><option value="1" ${p.isPremium?"selected":""}>Yes</option></select>`,async f=>{
-    const name=f.get("name").trim();if(!name||name.length>100)throw Error("Name must be 1 to 100 characters.");
-    await R.update(R.ref(rt,`users/${id}/profile`),{name,role:f.get("role")||null,subscriptionStatus:f.get("subscriptionStatus")||null,isPremium:f.get("isPremium")==="1"});
-    $("dlg").close();$("find").click();toast("Saved");
-  });
-  $("trial").onclick=run(async()=>{const now=Date.now();await R.set(R.ref(rt,`users/${id}/trial`),{startedAt:now,expiresAt:now+2592e5,plan:"TRIAL_3_DAY"});$("find").click();toast("Trial started")});
-});
+    /* ===================== NAVIGATION ===================== */
+    const pages = [...document.querySelectorAll("[data-p]")];
+    const navIcons = { MCQs: "📝", Import: "📥", Content: "📚", Users: "👤", Settings: "⚙️", Ranks: "🏆" };
+    $("nav").innerHTML = pages.map((s, i) => `
+      <button type="button" class="flex-1 md:flex-none flex items-center justify-center md:justify-start gap-2.5 px-3 py-2.5 rounded-xl text-sm font-medium whitespace-nowrap transition ${i ? "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800" : "nav-active"}">
+        <span aria-hidden="true">${navIcons[s.dataset.p] || "•"}</span>
+        <span>${s.dataset.p}</span>
+      </button>`).join("");
 
-/* Settings */
-async function settings(){
-  const path=$("spath").value,base={"app_config/android":{latestVersionCode:1,latestVersionName:"1.0"},pricing:{currency:"NPR"},feature_flags:{}}[path];
-  const v={...base,...await read(path)};
-  $("settings").innerHTML=`<div class="card">${Object.entries(v).map(([k,x])=>`<small>${esc(k)}</small><br>${esc(JSON.stringify(x))}<br>`).join("")||"No values yet."}</div><button class="p" id="sedit">Edit</button>`;
-  $("sedit").onclick=()=>modal(path,`<label>Values (JSON)</label><textarea name="j" rows="10">${esc(JSON.stringify(v,null,2))}</textarea>`,async f=>{
-    const x=JSON.parse(f.get("j"));
-    if(path==="pricing"&&typeof x.currency!=="string")throw Error("currency must be text.");
-    if(path==="app_config/android"&&(typeof x.latestVersionCode!=="number"||typeof x.latestVersionName!=="string"))throw Error("latestVersionCode must be a number and latestVersionName text.");
-    await R.set(R.ref(rt,path),x);$("dlg").close();await settings();toast("Saved");
-  });
-}
-on("spath",settings,"change");
+    [...$("nav").children].forEach((b, i) => {
+      b.onclick = run(async () => {
+        pages.forEach((s, j) => { s.hidden = i !== j; });
+        [...$("nav").children].forEach(x => {
+          const active = x === b;
+          x.classList.toggle("nav-active", active);
+          x.classList.toggle("text-slate-600", !active);
+          x.classList.toggle("dark:text-slate-400", !active);
+          x.classList.toggle("hover:bg-slate-100", !active);
+          x.classList.toggle("dark:hover:bg-slate-800", !active);
+        });
+        if (i === 2) await content();
+        if (i === 4) await settings();
+      });
+    });
 
-/* Leaderboards (read only) */
-on("rank",async()=>{
-  const id=$("quiz").value.trim();if(!id)throw Error("Enter a quiz ID.");
-  const v=Object.entries(await read(`leaderboards/${$("period").value}/${id}`)||{}).sort((a,b)=>(b[1].score??0)-(a[1].score??0));
-  $("ranks").innerHTML=v.map(([k,x],i)=>`<div class="card">${i+1}. ${esc(x.name||k)}: ${esc(x.score)}</div>`).join("")||"<p>No results for this quiz.</p>";
-});
-</script>
+    /* ===================== MCQs ===================== */
+    let rows = [], last = null, keep = { exam: "CEE", subject: "", chapter: "" };
+    $("fe").innerHTML = '<option value="">All exams</option>' + opts(EXAMS);
+    $("ie").innerHTML = opts(EXAMS);
+
+    async function load(reset) {
+      if (reset) { rows = []; last = null; }
+      const s = await F.getDocs(F.query(F.collection(db, MC), ...(last ? [F.startAfter(last)] : []), F.limit(200)));
+      rows.push(...s.docs.map(d => ({ id: d.id, ...d.data() })));
+      last = s.docs.at(-1) || last;
+      $("more").hidden = s.size < 200;
+      draw();
+      const n = await F.getCountFromServer(F.collection(db, MC));
+      $("count").textContent = `${rows.length} of ${n.data().count} loaded`;
+    }
+
+    function draw() {
+      const q = $("q").value.toLowerCase(), e = $("fe").value;
+      const m = rows.filter(r => (!e || r.exam === e) && `${r.question} ${r.subject} ${r.chapter}`.toLowerCase().includes(q));
+      $("list").innerHTML = m.slice(0, 200).map(r => `
+        <div tabindex="0" data-id="${esc(r.id)}" class="cursor-pointer bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-brand-500 rounded-2xl p-4 transition">
+          <div class="font-medium text-sm sm:text-base leading-snug">${esc(r.question)}</div>
+          <div class="flex flex-wrap items-center gap-2 mt-2 text-xs text-slate-500 dark:text-slate-400">
+            <span class="px-2 py-0.5 rounded-md bg-brand-50 dark:bg-brand-700/30 text-brand-700 dark:text-brand-100 font-medium">${esc(r.exam || "No exam")}</span>
+            <span>${esc(r.subject || "—")}</span>
+            <span>•</span>
+            <span>${esc(r.chapter || "—")}</span>
+            ${r.active === false ? '<span class="px-2 py-0.5 rounded-md bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 font-medium">Hidden</span>' : ""}
+          </div>
+        </div>`).join("") || '<p class="text-sm text-slate-500 dark:text-slate-400 py-8 text-center">No MCQs match your filter.</p>';
+    }
+
+    function check(x) {
+      if (!EXAMS.includes(x.exam)) throw Error("Exam must be CEE, NEET or IOE.");
+      if (!x.question || !x.subject || !x.chapter) throw Error("Question, subject and chapter are required.");
+      if (x.options.length < 2 || !(x.correct >= 0 && x.correct < x.options.length)) throw Error("Needs two or more options and a valid correct answer.");
+    }
+
+    function mcq(r) {
+      const o = r?.options || ["", "", "", ""];
+      const d = r || keep;
+      const optionRows = [...Array(Math.max(4, o.length))].map((_, i) => `
+        <div class="flex items-center gap-2.5">
+          <input type="radio" name="correct" value="${i}" aria-label="Correct option ${i + 1}" ${r && Number(r.correct) === i ? "checked" : ""}
+            class="w-4 h-4 accent-brand-600 shrink-0">
+          <input name="o${i}" placeholder="Option ${"ABCDEFGH"[i] || i + 1}" value="${esc(o[i])}"
+            class="flex-1 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
+        </div>`).join("");
+
+      modal(r ? "Edit MCQ" : "Add MCQ", `
+        <div class="grid sm:grid-cols-3 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1 uppercase">Exam</label>
+            <select name="exam" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm">${opts(EXAMS, d.exam)}</select>
+          </div>
+          ${field("subject", d.subject, "text", "Subject")}
+          ${field("chapter", d.chapter, "text", "Chapter")}
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1 uppercase">Question</label>
+          <textarea name="question" rows="3" required class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">${esc(r?.question)}</textarea>
+        </div>
+        <div class="space-y-2">
+          <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 uppercase">Options (select correct answer)</label>
+          ${optionRows}
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1 uppercase">Explanation</label>
+          <textarea name="explanation" rows="2" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm">${esc(r?.explanation)}</textarea>
+        </div>
+        <div class="grid sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1 uppercase">Difficulty</label>
+            <select name="difficulty" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm">${opts(["Easy", "Medium", "Hard"], r?.difficulty || "Medium")}</select>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1 uppercase">Visibility</label>
+            <select name="active" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm">
+              <option value="1">Active</option>
+              <option value="0" ${r?.active === false ? "selected" : ""}>Hidden</option>
+            </select>
+          </div>
+        </div>`,
+      async f => {
+        const all = [...f.keys()].filter(k => /^o\d+$/.test(k)).map(k => f.get(k).trim());
+        const options = all.filter(Boolean);
+        const c = f.get("correct");
+        if (c === null || !all[c]) throw Error("Select a filled option as the correct answer.");
+        const x = {};
+        for (const k of ["exam", "subject", "chapter", "question", "explanation", "difficulty"]) x[k] = f.get(k).trim();
+        const correct = all.slice(0, +c).filter(Boolean).length;
+        Object.assign(x, { options, correct, answer: options[correct], active: f.get("active") === "1", updatedAt: F.serverTimestamp() });
+        check(x);
+        if (r) await F.updateDoc(F.doc(db, MC, r.id), x);
+        else await F.addDoc(F.collection(db, MC), { ...x, createdAt: F.serverTimestamp() });
+        keep = x;
+        $("dlg").close();
+        await load(true);
+        toast("Saved");
+        if (!r) mcq();
+      }, r && (async () => { await F.deleteDoc(F.doc(db, MC, r.id)); await load(true); }));
+    }
+
+    on("add", () => mcq());
+    on("reload", () => load(true));
+    on("more", () => load());
+    on("q", draw, "input");
+    on("fe", draw, "change");
+
+    const pick = e => {
+      const c = e.target.closest("[data-id]");
+      if (c && (e.type === "click" || e.key === "Enter")) { e.preventDefault(); return c.dataset.id; }
+    };
+    for (const ev of ["click", "keydown"]) {
+      on("list", e => { const id = pick(e); if (id) mcq(rows.find(r => r.id === id)); }, ev);
+      on("clist", e => { const id = pick(e); if (id) item(id); }, ev);
+    }
+
+    /* ===================== BULK IMPORT ===================== */
+    let ready = [];
+    function walk(n, ctx, out) {
+      if (!n || typeof n !== "object") return out;
+      if (Array.isArray(n)) { n.forEach(v => walk(v, ctx, out)); return out; }
+      const c = { ...ctx };
+      for (const k of ["exam", "subject", "chapter"]) if (n[k]) c[k] = String(n[k]);
+      if (n.question && n.options) {
+        const options = Object.values(n.options).map(v => String(v).trim());
+        const raw = n.correct ?? n.answer;
+        const s = String(raw ?? "").trim();
+        let i = typeof raw === "number" ? raw : options.indexOf(s);
+        if (i < 0 && /^[A-H]$/i.test(s)) i = s.toUpperCase().charCodeAt(0) - 65;
+        if (i < 0 && /^\d+$/.test(s)) i = +s;
+        out.push({ ...c, question: String(n.question).trim(), options, correct: i, answer: options[i], explanation: n.explanation || "", difficulty: n.difficulty || "Medium", active: n.active !== false });
+      } else {
+        for (const [k, v] of Object.entries(n)) {
+          const next = { ...c };
+          if (/^(physics|chemistry|botany|zoology|biology|english|iq|mathematics)$/i.test(k)) next.subject = k;
+          else if (Array.isArray(v) && !/^(questions|mcqs|data)$/i.test(k)) next.chapter = k;
+          walk(v, next, out);
+        }
+      }
+      return out;
+    }
+
+    const stale = () => { ready = []; $("import").disabled = true; };
+    for (const id of ["files", "paste", "ie"]) $(id).addEventListener("input", stale);
+
+    on("check", async () => {
+      stale();
+      const texts = await Promise.all([...$("files").files].map(f => f.text()));
+      if ($("paste").value.trim()) texts.push($("paste").value);
+      const all = texts.flatMap(t => walk(JSON.parse(t), { exam: $("ie").value }, []));
+      const bad = [];
+      all.forEach((x, i) => {
+        try { check(x); ready.push(x); } catch (e) { bad.push(`Item ${i + 1}: ${e.message}`); }
+      });
+      $("report").innerHTML = `
+        <div class="p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-sm font-semibold">
+          ${ready.length} ready, ${bad.length} skipped
+        </div>
+        ${bad.slice(0, 10).map(b => `<div class="p-3 rounded-xl border border-red-200 dark:border-red-900 bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300 text-xs">${esc(b)}</div>`).join("")}`;
+      $("import").disabled = !ready.length;
+    });
+
+    on("import", async () => {
+      $("import").disabled = true;
+      let done = 0;
+      const total = ready.length;
+      try {
+        while (ready.length) {
+          const b = F.writeBatch(db);
+          const part = ready.slice(0, 400);
+          part.forEach(x => b.set(F.doc(F.collection(db, MC)), { ...x, createdAt: F.serverTimestamp(), updatedAt: F.serverTimestamp() }));
+          await b.commit();
+          ready.splice(0, part.length);
+          done += part.length;
+          toast(`Imported ${done} of ${total}`);
+        }
+      } finally {
+        $("import").disabled = !ready.length;
+      }
+      await F.addDoc(F.collection(db, "mcq_import_batches"), { total: done, createdAt: F.serverTimestamp() });
+      await load(true);
+    });
+
+    /* ===================== REALTIME DB CONTENT ===================== */
+    const T = {
+      courses: "title code order",
+      subjects: "title exam courseId order",
+      chapters: "title exam subject order",
+      notes: "title exam subject chapter url",
+      lectures: "title exam subject chapter url",
+      daily_quizzes: "title exam startAt endAt",
+      weekly_quizzes: "title exam startAt endAt",
+      mock_tests: "title exam startAt",
+      announcements: "title message"
+    };
+    let items = {};
+    $("type").innerHTML = opts(Object.keys(T));
+
+    async function content() {
+      items = (await read("content/" + $("type").value)) || {};
+      $("clist").innerHTML = Object.entries(items)
+        .sort((a, b) => (a[1].order ?? 0) - (b[1].order ?? 0))
+        .map(([k, v]) => `
+          <div tabindex="0" data-id="${esc(k)}" class="cursor-pointer bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-brand-500 rounded-2xl p-4 flex items-center justify-between gap-3 transition">
+            <div>
+              <div class="font-medium">${esc(v.title || v.name || k)}</div>
+              <div class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">${esc(v.exam || "")} ${v.subject ? "• " + esc(v.subject) : ""}</div>
+            </div>
+            <span class="px-2.5 py-1 rounded-lg text-xs font-medium ${v.active === false ? "bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300" : "bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300"}">
+              ${v.active === false ? "Hidden" : "Active"}
+            </span>
+          </div>`).join("") || '<p class="text-sm text-slate-500 dark:text-slate-400 py-8 text-center">Nothing here yet. Add the first item.</p>';
+    }
+
+    const local = ms => ms ? new Date(ms - new Date(ms).getTimezoneOffset() * 6e4).toISOString().slice(0, 16) : "";
+
+    function item(id) {
+      const type = $("type").value;
+      const v = items[id] || {};
+      const keys = T[type].split(" ");
+      const isTime = k => k.endsWith("At");
+      const extra = Object.fromEntries(Object.entries(v).filter(([k]) => !keys.includes(k) && k !== "active" && k !== "createdAt"));
+
+      modal((id ? "Edit " : "Add ") + type, `
+        <div class="grid sm:grid-cols-2 gap-3">
+          ${keys.map(k => field(k, isTime(k) ? local(v[k]) : v[k], isTime(k) ? "datetime-local" : k === "order" ? "number" : "text")).join("")}
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1 uppercase">Visibility</label>
+          <select name="active" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm">
+            <option value="1">Active</option>
+            <option value="0" ${v.active === false ? "selected" : ""}>Hidden</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1 uppercase">Other fields (JSON)</label>
+          <textarea name="extra" rows="5" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-xs font-mono">${esc(JSON.stringify(extra, null, 2))}</textarea>
+        </div>`,
+      async f => {
+        const x = { ...JSON.parse(f.get("extra") || "{}"), active: f.get("active") === "1", createdAt: v.createdAt || Date.now() };
+        for (const k of keys) {
+          const s = f.get(k).trim();
+          if (s) x[k] = isTime(k) ? new Date(s).getTime() : k === "order" ? +s : s;
+        }
+        await R.set(id ? R.ref(rt, `content/${type}/${id}`) : R.push(R.ref(rt, "content/" + type)), x);
+        $("dlg").close();
+        await content();
+        toast("Saved");
+      }, id && (async () => { await R.remove(R.ref(rt, `content/${type}/${id}`)); await content(); }));
+    }
+
+    on("type", content, "change");
+    on("cadd", () => item());
+
+    /* ===================== USERS ===================== */
+    on("find", async () => {
+      $("user").innerHTML = "";
+      const id = $("uid").value.trim();
+      if (!/^[^.#$\[\]\/]+$/.test(id)) throw Error("Enter a valid Firebase UID.");
+      const u = await read("users/" + id);
+      if (!u) throw Error("No user found with that UID.");
+      const p = u.profile || {}, t = u.trial;
+      $("user").innerHTML = `
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-lg font-bold">${esc(p.name || "No name")}</h3>
+              <p class="text-xs font-mono text-slate-500 dark:text-slate-400">${esc(id)}</p>
+            </div>
+            <span class="px-3 py-1 rounded-full text-xs font-semibold ${p.isPremium ? "bg-brand-100 dark:bg-brand-700/40 text-brand-700 dark:text-brand-100" : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300"}">
+              ${p.isPremium ? "Premium" : "Free"}
+            </span>
+          </div>
+          <div class="grid sm:grid-cols-3 gap-3 text-sm pt-2 border-t border-slate-100 dark:border-slate-800">
+            <div><span class="text-xs text-slate-500 block">Role</span>${esc(p.role || "student")}</div>
+            <div><span class="text-xs text-slate-500 block">Trial</span>${t ? "Ends " + esc(new Date(t.expiresAt).toLocaleString()) : "None"}</div>
+            <div><span class="text-xs text-slate-500 block">Quiz submissions</span>${Object.keys(u.quiz_submissions || {}).length}</div>
+          </div>
+          <div class="flex flex-wrap gap-2 pt-2">
+            <button id="edit" type="button" class="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold transition">Edit access</button>
+            <button id="trial" type="button" class="px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-800 transition">Give 3-day trial</button>
+          </div>
+        </div>`;
+
+      $("edit").onclick = () => modal("Edit user", `
+        ${field("name", p.name, "text", "Name")}
+        ${field("role", p.role, "text", "Role")}
+        ${field("subscriptionStatus", p.subscriptionStatus, "text", "Subscription Status")}
+        <div>
+          <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1 uppercase">Premium</label>
+          <select name="isPremium" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm">
+            <option value="0">No</option>
+            <option value="1" ${p.isPremium ? "selected" : ""}>Yes</option>
+          </select>
+        </div>`,
+      async f => {
+        const name = f.get("name").trim();
+        if (!name || name.length > 100) throw Error("Name must be 1 to 100 characters.");
+        await R.update(R.ref(rt, `users/${id}/profile`), {
+          name,
+          role: f.get("role").trim() || null,
+          subscriptionStatus: f.get("subscriptionStatus").trim() || null,
+          isPremium: f.get("isPremium") === "1"
+        });
+        $("dlg").close();
+        $("find").click();
+        toast("User updated");
+      });
+
+      $("trial").onclick = run(async () => {
+        const now = Date.now();
+        await R.set(R.ref(rt, `users/${id}/trial`), { startedAt: now, expiresAt: now + 2592e5, plan: "TRIAL_3_DAY" });
+        $("find").click();
+        toast("3-day trial started");
+      });
+    });
+
+    /* ===================== SETTINGS ===================== */
+    async function settings() {
+      const path = $("spath").value;
+      const base = {
+        "app_config/android": { latestVersionCode: 1, latestVersionName: "1.0" },
+        pricing: { currency: "NPR" },
+        feature_flags: {}
+      }[path];
+      const v = { ...base, ...(await read(path)) };
+      $("settings").innerHTML = `
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 space-y-3">
+          <pre class="text-xs sm:text-sm font-mono bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-4 overflow-x-auto">${esc(JSON.stringify(v, null, 2))}</pre>
+          <button id="sedit" type="button" class="px-5 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold transition">Edit JSON</button>
+        </div>`;
+
+      $("sedit").onclick = () => modal(path, `
+        <div>
+          <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1 uppercase">Values (JSON)</label>
+          <textarea name="j" rows="10" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-xs font-mono">${esc(JSON.stringify(v, null, 2))}</textarea>
+        </div>`,
+      async f => {
+        const x = JSON.parse(f.get("j"));
+        if (path === "pricing" && typeof x.currency !== "string") throw Error("currency must be text.");
+        if (path === "app_config/android" && (typeof x.latestVersionCode !== "number" || typeof x.latestVersionName !== "string")) {
+          throw Error("latestVersionCode must be a number and latestVersionName text.");
+        }
+        await R.set(R.ref(rt, path), x);
+        $("dlg").close();
+        await settings();
+        toast("Settings saved");
+      });
+    }
+    on("spath", settings, "change");
+
+    /* ===================== LEADERBOARDS ===================== */
+    on("rank", async () => {
+      const id = $("quiz").value.trim();
+      if (!id) throw Error("Enter a quiz ID.");
+      const v = Object.entries((await read(`leaderboards/${$("period").value}/${id}`)) || {})
+        .sort((a, b) => (b[1].score ?? 0) - (a[1].score ?? 0));
+      $("ranks").innerHTML = v.map(([k, x], i) => `
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-3 flex items-center justify-between gap-3">
+          <div class="flex items-center gap-3 min-w-0">
+            <span class="w-7 h-7 rounded-lg bg-slate-100 dark:bg-slate-800 text-xs font-bold flex items-center justify-center shrink-0">${i + 1}</span>
+            <span class="font-medium truncate">${esc(x.name || k)}</span>
+          </div>
+          <span class="font-bold text-brand-600 dark:text-brand-100">${esc(x.score ?? 0)}</span>
+        </div>`).join("") || '<p class="text-sm text-slate-500 dark:text-slate-400 py-8 text-center">No results for this quiz.</p>';
+    });
+  </script>
 </body>
 </html>
