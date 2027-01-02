@@ -32,9 +32,18 @@ dialog #toast{position:sticky;bottom:0}
 <main id="login">
   <h1>CEE Medico Nepal</h1>
   <div class="card">
-    <p><small>Sign in with your authorized Google admin account.</small></p>
+    <p><small>Sign in with your authorized admin account.</small></p>
     <button class="p" id="signin" style="width:100%">Sign in with Google</button>
+    <div style="margin:12px 0;color:var(--mut);font-size:13px">— or use Email / Password —</div>
+    <form id="email-login" style="text-align:left">
+      <label for="em">Admin Email</label>
+      <input id="em" type="email" required placeholder="admin@example.com" autocomplete="username">
+      <label for="pw">Password</label>
+      <input id="pw" type="password" required placeholder="••••••••" autocomplete="current-password">
+      <button class="p" type="submit" style="width:100%;margin-top:10px">Sign in with Email</button>
+    </form>
     <div id="login-err" role="alert" hidden></div>
+    <p id="login-status" style="margin:10px 0 0;font-size:13px;color:var(--mut)" hidden></p>
   </div>
 </main>
 <div id="app" hidden>
@@ -74,7 +83,16 @@ dialog #toast{position:sticky;bottom:0}
 const V="https://www.gstatic.com/firebasejs/11.10.0/firebase-";
 const {initializeApp}=await import(V+"app.js");
 const A=await import(V+"auth.js"),R=await import(V+"database.js"),F=await import(V+"firestore.js");
-const app=initializeApp({apiKey:"AIzaSyB9bO5dWQKlCuycOWmKT2aWMHMGcIpkwkw",authDomain:"cee-medico-nepal-ug.firebaseapp.com",projectId:"cee-medico-nepal-ug",storageBucket:"cee-medico-nepal-ug.firebasestorage.app",messagingSenderId:"795779145458",appId:"1:795779145458:web:fba6e47aa4e64200647a6b"});
+const firebaseConfig={
+  apiKey:"AIzaSyB9bO5dWQKlCuycOWmKT2aWMHMGcIpkwkw",
+  authDomain:"cee-medico-nepal-ug.firebaseapp.com",
+  databaseURL:"https://cee-medico-nepal-ug-default-rtdb.firebaseio.com",
+  projectId:"cee-medico-nepal-ug",
+  storageBucket:"cee-medico-nepal-ug.firebasestorage.app",
+  messagingSenderId:"795779145458",
+  appId:"1:795779145458:web:fba6e47aa4e64200647a6b"
+};
+const app=initializeApp(firebaseConfig);
 const auth=A.getAuth(app),rt=R.getDatabase(app),db=F.getFirestore(app),MC="mcq_questions";
 const $=id=>document.getElementById(id);
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
@@ -88,16 +106,24 @@ function setLoginError(msg){
   if(!msg){el.hidden=true;el.textContent="";return;}
   el.textContent=msg;el.hidden=false;
 }
+function setLoginStatus(msg){
+  const el=$("login-status");
+  if(!msg){el.hidden=true;el.textContent="";return;}
+  el.textContent=msg;el.hidden=false;
+}
 function formatAuthError(err){
   const code=err?.code||"";
   if(code==="auth/operation-not-supported-in-this-environment"){
-    return "Cannot sign in from a local file:// URL. Open this page via http://localhost or an https:// hosted domain.";
+    return "Cannot use Google popup/redirect from this environment (e.g. file:// or sandboxed iframe). Use Email/Password login below or open via http://localhost / https://.";
   }
   if(code==="auth/unauthorized-domain"){
     return `Domain "${location.hostname}" is not authorized in Firebase Auth. Add it in Firebase Console -> Authentication -> Settings -> Authorized domains.`;
   }
   if(code==="auth/popup-blocked"||code==="auth/popup-closed-by-user"){
-    return "Sign-in popup was blocked or closed. Please allow popups and try again.";
+    return "Sign-in popup was blocked or closed. Please allow popups or use Email/Password login below.";
+  }
+  if(code==="auth/invalid-credential"||code==="auth/wrong-password"||code==="auth/user-not-found"){
+    return "Invalid email or password.";
   }
   if(code==="auth/network-request-failed"){
     return "Network error during sign-in. Check your internet connection and try again.";
@@ -121,16 +147,25 @@ $("dlg").addEventListener("keydown",e=>{if((e.ctrlKey||e.metaKey)&&e.key==="Ente
 const provider=new A.GoogleAuthProvider();
 provider.setCustomParameters({prompt:"select_account"});
 
-// Ensure local persistence so sessions survive refreshes
-A.setPersistence(auth,A.browserLocalPersistence).catch(e=>console.warn("Persistence warning:",e));
+// Ensure local persistence so sessions survive refreshes & redirects
+await A.setPersistence(auth,A.browserLocalPersistence).catch(e=>console.warn("Persistence warning:",e));
 
-// Handle redirect sign-in result if returning from Google redirect
-A.getRedirectResult(auth).catch(err=>{
+// Handle redirect sign-in result BEFORE attaching listener so we don't flash logged-out state
+try{
+  setLoginStatus("Checking sign-in status...");
+  const cred=await A.getRedirectResult(auth);
+  if(cred?.user){
+    setLoginStatus("Signed in! Verifying admin access...");
+  }else{
+    setLoginStatus("");
+  }
+}catch(err){
+  setLoginStatus("");
   console.error("Redirect result error:",err);
   const msg=formatAuthError(err);
   setLoginError(msg);
   toast(msg);
-});
+}
 
 on("signin",async()=>{
   setLoginError("");
@@ -138,18 +173,18 @@ on("signin",async()=>{
   btn.disabled=true;
   try{
     if(location.protocol==="file:"){
-      throw Object.assign(new Error("Local file:// protocol is not supported by Firebase Auth. Serve this file over http://localhost or https://."),{code:"auth/operation-not-supported-in-this-environment"});
+      throw Object.assign(new Error("Local file:// protocol is not supported for Google sign-in."),{code:"auth/operation-not-supported-in-this-environment"});
     }
+    setLoginStatus("Opening Google sign-in...");
     await A.signInWithPopup(auth,provider);
   }catch(err){
     // Fallback to redirect flow if popup is blocked or unsupported (e.g. Android WebView)
-    if(err?.code==="auth/popup-blocked"||err?.code==="auth/cancelled-popup-request"||err?.code==="auth/operation-not-supported-in-this-environment"){
-      if(location.protocol!=="file:"){
-        toast("Popup blocked; redirecting to Google sign-in...");
-        await A.signInWithRedirect(auth,provider);
-        return;
-      }
+    if(err?.code==="auth/popup-blocked"||err?.code==="auth/cancelled-popup-request"){
+      setLoginStatus("Popup blocked; redirecting to Google sign-in...");
+      await A.signInWithRedirect(auth,provider);
+      return;
     }
+    setLoginStatus("");
     const msg=formatAuthError(err);
     setLoginError(msg);
     throw Error(msg);
@@ -158,26 +193,47 @@ on("signin",async()=>{
   }
 });
 
+on("email-login",async()=>{
+  setLoginError("");
+  setLoginStatus("Signing in...");
+  try{
+    await A.signInWithEmailAndPassword(auth,$("em").value.trim(),$("pw").value);
+  }catch(err){
+    setLoginStatus("");
+    const msg=formatAuthError(err);
+    setLoginError(msg);
+    throw Error(msg);
+  }
+},"submit");
+
 on("signout",async()=>{
   setLoginError("");
+  setLoginStatus("");
   await A.signOut(auth);
 });
 
 A.onAuthStateChanged(auth,run(async u=>{
-  $("app").hidden=true;$("login").hidden=false;
-  if(!u)return;
+  if(!u){
+    $("app").hidden=true;$("login").hidden=false;
+    setLoginStatus("");
+    return;
+  }
+  setLoginStatus(`Verifying admin access for ${u.email||u.uid}...`);
   try{
     const isAdmin=await read("admins/"+u.uid);
     if(isAdmin!==true){
       await A.signOut(auth);
+      setLoginStatus("");
       const msg=`Account ${u.email||u.uid} is not registered as an admin (admins/${u.uid} !== true).`;
       setLoginError(msg);
       throw Error(msg);
     }
     setLoginError("");
+    setLoginStatus("");
     $("app").hidden=false;$("login").hidden=true;
     await load(true);
   }catch(err){
+    setLoginStatus("");
     const msg=err?.message?.includes("Permission denied")
       ?`Database permission denied reading admins/${u.uid}. Ensure your Firebase rules allow authenticated users to read their own admin flag.`
       :err.message;
